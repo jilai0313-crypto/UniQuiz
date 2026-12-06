@@ -3,15 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UniQuiz · 大学全课程个人刷题库 V1</title>
+  <title>UniQuiz · 大学全课程智能刷题库 V2</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-    body {
+        body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
@@ -87,7 +86,7 @@
           <i data-lucide="graduation-cap" class="w-4 h-4"></i>
         </div>
         <span class="font-bold text-slate-900 tracking-tight truncate">UniQuiz</span>
-        <span class="hidden sm:inline-block text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">V1 自用版</span>
+        <span class="hidden sm:inline-block text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">V2 智能版</span>
       </div>
 
       <nav class="flex items-center gap-1" id="main-nav">
@@ -138,8 +137,9 @@
     const LOCAL_ACCOUNTS_KEY = 'uniquiz_v1_local_accounts_2026';
     const CLOUD_CFG_KEY = 'uniquiz_v1_cloud_cfg_2026';
     // 如果已创建 Supabase 项目，也可以直接填在这里再部署，所有设备打开即可免配置登录：
-  const DEFAULT_SUPABASE_URL = 'https://asqzjbrawkujzwbmoqyj.supabase.co';
-  const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_PkJ9CLllZOWN8ovkET1cCA_K-Xle1wN';
+    const DEFAULT_SUPABASE_URL = 'https://asqzjbrawkujzwbmoqyj.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = '';
+
     const TYPE_META = {
       single_choice: { label: '单选题', color: 'bg-blue-50 text-blue-700 border-blue-200' },
       multi_choice:  { label: '多选题', color: 'bg-violet-50 text-violet-700 border-violet-200' },
@@ -333,6 +333,11 @@
 
     // ==================== App State ====================
     let cloudSyncTimer = null;
+    let autoNextTimer = null;
+    let examInterval = null;
+    let pyodideInstance = null;
+    let touchStartX = 0;
+    let touchStartY = 0;
     let state = {
       auth: {
         email: null,       // logged-in email (null = guest)
@@ -345,17 +350,24 @@
         anonKey: DEFAULT_SUPABASE_ANON_KEY
       },
       syncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'error'
+      lastSyncError: '',
       courses: [],
       questions: [],
       // per-question user records: { [qid]: { attempts, correctCount, wrongCount, inWrongBook, favorite, lastResult } }
       records: {},
       activeView: 'dashboard', // 'dashboard' | 'practice' | 'wrongbook' | 'bank'
-      // dashboard filters
+      // user UX preferences
+      prefs: {
+        instantGrade: true,
+        autoNextOnCorrect: true
+      },
+      // dashboard filters & diagnostics
       dashFilter: { courseId: 'all', chapter: 'all', type: 'all', onlyUnattempted: false },
+      diagCourseId: 'c_python',
       // persisted practice sessions keyed by sessionKey (e.g. 'course:c_python')
       savedSessions: {},
       lastSessionKey: null,
-      // active practice session
+      // active practice / mock exam session
       session: {
         key: null,
         title: '综合练习',
@@ -364,8 +376,22 @@
         studyMode: false,
         shuffleOptions: false,
         showNav: false,
+        // Mock exam mode fields
+        isExam: false,
+        examDurationSec: 0,
+        examRemainingSec: 0,
+        examFinished: false,
+        examStartedAt: null,
         // per-session runtime answers: { [qid]: { submitted, isCorrect, userChoice, userBlanks, userText, selfGrade, optionOrder } }
         answers: {}
+      },
+      // Pyodide runner UI state
+      pyRunner: {
+        openQid: null,
+        code: '',
+        output: '',
+        running: false,
+        loadingRuntime: false
       },
       // wrongbook view
       wbTab: 'wrong', // 'wrong' | 'favorite'
@@ -606,7 +632,6 @@
     }
 
     function buildSyncPayload() {
-      // Only sync user's custom courses/questions + notes + records + savedSessions to keep cloud payload lean
       const builtinQIds = new Set(INITIAL_QUESTIONS.map(q => q.id));
       const notes = {};
       state.questions.forEach(q => { if (q.note) notes[q.id] = q.note; });
@@ -616,42 +641,99 @@
         notes,
         records: state.records,
         savedSessions: state.savedSessions,
-        lastSessionKey: state.lastSessionKey
+        lastSessionKey: state.lastSessionKey,
+        prefs: state.prefs
       };
     }
 
-    function applyCloudPayload(payload) {
+    function mergeRecordsMap(localMap, remoteMap) {
+      const merged = { ...(localMap || {}) };
+      Object.entries(remoteMap || {}).forEach(([qid, r]) => {
+        const l = merged[qid];
+        if (!l) {
+          merged[qid] = r;
+        } else {
+          const lTime = l.updatedAt || 0;
+          const rTime = r.updatedAt || 0;
+          if (rTime > lTime || (rTime === lTime && (r.attempts || 0) > (l.attempts || 0))) {
+            merged[qid] = { ...l, ...r };
+          }
+        }
+      });
+      return merged;
+    }
+
+    function mergeSessionsMap(localMap, remoteMap) {
+      const merged = { ...(localMap || {}) };
+      Object.entries(remoteMap || {}).forEach(([k, rs]) => {
+        const ls = merged[k];
+        if (!ls || (rs.updatedAt || 0) > (ls.updatedAt || 0)) {
+          merged[k] = rs;
+        }
+      });
+      return merged;
+    }
+
+    function applyCloudPayload(payload, mergeWithCurrent = false) {
       if (!payload || typeof payload !== 'object') return;
       const baseCourses = JSON.parse(JSON.stringify(INITIAL_COURSES));
       const baseQuestions = JSON.parse(JSON.stringify(INITIAL_QUESTIONS));
-      const notes = payload.notes || {};
+
+      const localNotes = {};
+      if (mergeWithCurrent) {
+        state.questions.forEach(q => { if (q.note) localNotes[q.id] = q.note; });
+      }
+      const notes = { ...localNotes, ...(payload.notes || {}) };
       baseQuestions.forEach(q => { if (notes[q.id]) q.note = notes[q.id]; });
 
-      const customCourses = Array.isArray(payload.customCourses) ? payload.customCourses : [];
-      const customQuestions = Array.isArray(payload.customQuestions) ? payload.customQuestions : [];
+      const builtinCIds = new Set(INITIAL_COURSES.map(c => c.id));
+      const builtinQIds = new Set(INITIAL_QUESTIONS.map(q => q.id));
+      const localCustomC = mergeWithCurrent ? state.courses.filter(c => !builtinCIds.has(c.id)) : [];
+      const localCustomQ = mergeWithCurrent ? state.questions.filter(q => !builtinQIds.has(q.id)) : [];
+
+      const cMap = new Map();
+      [...localCustomC, ...(Array.isArray(payload.customCourses) ? payload.customCourses : [])].forEach(c => cMap.set(c.id, c));
+      const qMap = new Map();
+      [...localCustomQ, ...(Array.isArray(payload.customQuestions) ? payload.customQuestions : [])].forEach(q => qMap.set(q.id, q));
+
+      const mergedRecords = mergeWithCurrent ? mergeRecordsMap(state.records, payload.records) : (payload.records || {});
+      const mergedSessions = mergeWithCurrent ? mergeSessionsMap(state.savedSessions, payload.savedSessions) : (payload.savedSessions || {});
+      if (payload.prefs) state.prefs = { ...state.prefs, ...payload.prefs };
 
       hydrateUserData({
-        courses: [...customCourses, ...baseCourses],
-        questions: [...customQuestions, ...baseQuestions],
-        records: payload.records || {},
-        savedSessions: payload.savedSessions || {},
-        lastSessionKey: payload.lastSessionKey || null
+        courses: [...cMap.values(), ...baseCourses],
+        questions: [...qMap.values(), ...baseQuestions],
+        records: mergedRecords,
+        savedSessions: mergedSessions,
+        lastSessionKey: payload.lastSessionKey || state.lastSessionKey || null
       });
-      // Cache locally under this account too
-      try {
-        localStorage.setItem(getActiveStorageKey(), JSON.stringify({
-          courses: state.courses,
-          questions: state.questions,
-          records: state.records,
-          savedSessions: state.savedSessions,
-          lastSessionKey: state.lastSessionKey
-        }));
-      } catch (e) {}
+      kvSet(getActiveStorageKey(), { isLeanPayload: true, ...buildSyncPayload() });
     }
 
-    async function pullFromCloud() {
+    async function refreshCloudTokenIfNeeded() {
+      if (!state.auth.refreshToken || !hasCloudConfig()) return false;
+      try {
+        const res = await fetch(`${state.cloudConfig.url}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: { 'apikey': state.cloudConfig.anonKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: state.auth.refreshToken })
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (data.access_token) {
+          state.auth.accessToken = data.access_token;
+          if (data.refresh_token) state.auth.refreshToken = data.refresh_token;
+          saveAuthSession();
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    async function pullFromCloud(retried = false) {
       if (state.auth.mode !== 'cloud' || !hasCloudConfig() || !state.auth.accessToken || !state.auth.userId) return;
       state.syncStatus = 'syncing';
+      state.lastSyncError = '';
       updateAccountBadge();
       try {
         const res = await fetch(`${state.cloudConfig.url}/rest/v1/user_study_data?user_id=eq.${encodeURIComponent(state.auth.userId)}&select=payload,updated_at`, {
@@ -660,22 +742,31 @@
             'Authorization': 'Bearer ' + state.auth.accessToken
           }
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (res.status === 401 && !retried && await refreshCloudTokenIfNeeded()) {
+          return pullFromCloud(true);
+        }
+        if (!res.ok) {
+          const txt = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status} ${txt.slice(0, 120)}`);
+        }
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length && rows[0].payload) {
-          applyCloudPayload(rows[0].payload);
+          applyCloudPayload(rows[0].payload, true);
         }
         state.syncStatus = 'synced';
+        state.lastSyncError = '';
         render();
       } catch (e) {
         state.syncStatus = 'error';
+        state.lastSyncError = e.message || '网络异常';
         updateAccountBadge();
       }
     }
 
-    async function pushToCloud(silent = true) {
+    async function pushToCloud(silent = true, retried = false) {
       if (state.auth.mode !== 'cloud' || !hasCloudConfig() || !state.auth.accessToken || !state.auth.userId) return;
       state.syncStatus = 'syncing';
+      state.lastSyncError = '';
       updateAccountBadge();
       try {
         const res = await fetch(`${state.cloudConfig.url}/rest/v1/user_study_data?on_conflict=user_id`, {
@@ -693,14 +784,22 @@
             updated_at: new Date().toISOString()
           })
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (res.status === 401 && !retried && await refreshCloudTokenIfNeeded()) {
+          return pushToCloud(silent, true);
+        }
+        if (!res.ok) {
+          const txt = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status} ${txt.slice(0, 120)}`);
+        }
         state.syncStatus = 'synced';
+        state.lastSyncError = '';
         updateAccountBadge();
         if (!silent) showToast('已同步到云端', 'success');
       } catch (e) {
         state.syncStatus = 'error';
+        state.lastSyncError = e.message || '网络异常';
         updateAccountBadge();
-        if (!silent) showToast('云端同步失败，已保存在本地', 'error');
+        if (!silent) showToast('同步失败：' + state.lastSyncError, 'error');
       }
     }
 
@@ -804,7 +903,45 @@
     }
 
     function getRecord(qid) {
-      return state.records[qid] || { attempts: 0, correctCount: 0, wrongCount: 0, inWrongBook: false, favorite: false, lastResult: null };
+      return state.records[qid] || {
+        attempts: 0, correctCount: 0, wrongCount: 0,
+        inWrongBook: false, favorite: false, lastResult: null,
+        easeFactor: 2.5, intervalDays: 0, repetitions: 0, nextReviewAt: 0, updatedAt: 0
+      };
+    }
+
+    function isDueForReview(qid) {
+      const rec = getRecord(qid);
+      if (rec.inWrongBook) return true;
+      if (rec.attempts > 0 && rec.nextReviewAt && rec.nextReviewAt <= Date.now()) return true;
+      return false;
+    }
+
+    function applySrsUpdate(rec, quality) {
+      // quality: 1 = forgot/wrong, 3 = hard/fuzzy, 4 = good, 5 = easy/instant
+      const dayMs = 24 * 60 * 60 * 1000;
+      let ef = rec.easeFactor || 2.5;
+      let reps = rec.repetitions || 0;
+      let interval = rec.intervalDays || 0;
+
+      if (quality < 3) {
+        reps = 0;
+        interval = 0;
+        rec.inWrongBook = true;
+        rec.nextReviewAt = Date.now(); // due immediately
+      } else {
+        if (reps === 0) interval = quality === 5 ? 3 : 1;
+        else if (reps === 1) interval = quality === 5 ? 6 : 3;
+        else interval = Math.max(1, Math.round(interval * ef * (quality === 3 ? 0.8 : quality === 5 ? 1.25 : 1)));
+        reps += 1;
+        ef = Math.max(1.3, ef + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
+        rec.nextReviewAt = Date.now() + interval * dayMs;
+        if (quality >= 4 && reps >= 2) rec.inWrongBook = false;
+      }
+      rec.easeFactor = Number(ef.toFixed(2));
+      rec.repetitions = reps;
+      rec.intervalDays = interval;
+      rec.updatedAt = Date.now();
     }
 
     function daysUntil(dateStr) {
@@ -941,20 +1078,108 @@
       return state.session.answers[qid];
     }
 
-    function recordOutcome(qid, isCorrect) {
+    function recordOutcome(qid, isCorrect, qualityOverride = null) {
       const rec = getRecord(qid);
       rec.attempts += 1;
       if (isCorrect) {
         rec.correctCount += 1;
         rec.lastResult = 'correct';
+        applySrsUpdate(rec, qualityOverride || 4);
       } else {
         rec.wrongCount += 1;
         rec.inWrongBook = true;
         rec.lastResult = 'wrong';
+        applySrsUpdate(rec, qualityOverride || 1);
       }
       state.records[qid] = rec;
       saveState();
       updateNavBadges();
+    }
+
+    function stopTimers() {
+      if (autoNextTimer) { clearTimeout(autoNextTimer); autoNextTimer = null; }
+      if (examInterval) { clearInterval(examInterval); examInterval = null; }
+    }
+
+    function startMockExam(courseId, count = 20, minutes = 30) {
+      stopTimers();
+      let pool = state.questions.filter(q => courseId === 'all' || q.courseId === courseId);
+      if (!pool.length) { showToast('当前课程暂无题目', 'error'); return; }
+      // Fisher-Yates shuffle
+      pool = [...pool];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const picked = pool.slice(0, Math.min(count, pool.length)).map(q => q.id);
+      const cName = courseId === 'all' ? '全科综合' : getCourseById(courseId).name;
+      state.session = {
+        key: 'exam:' + Date.now(),
+        title: `${cName} · 限时模考 (${picked.length}题)`,
+        queue: picked,
+        index: 0,
+        studyMode: false,
+        shuffleOptions: true,
+        showNav: false,
+        isExam: true,
+        examDurationSec: minutes * 60,
+        examRemainingSec: minutes * 60,
+        examFinished: false,
+        examStartedAt: Date.now(),
+        answers: {}
+      };
+      state.activeView = 'practice';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      examInterval = setInterval(() => {
+        if (!state.session.isExam || state.session.examFinished || state.activeView !== 'practice') return;
+        state.session.examRemainingSec = Math.max(0, state.session.examRemainingSec - 1);
+        const el = document.getElementById('exam-timer-text');
+        if (el) el.textContent = formatSec(state.session.examRemainingSec);
+        if (state.session.examRemainingSec <= 0) {
+          finishMockExam();
+        }
+      }, 1000);
+    }
+
+    function formatSec(sec) {
+      const m = Math.floor(sec / 60);
+      const r = sec % 60;
+      return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function gradeQuestionSilent(q, ans) {
+      if (q.type === 'single_choice' || q.type === 'multi_choice' || q.type === 'true_false') {
+        if (!ans.userChoice || !ans.userChoice.length) return false;
+        const u = [...ans.userChoice].sort((a, b) => a - b);
+        const k = [...q.answer].sort((a, b) => a - b);
+        return u.length === k.length && u.every((v, i) => v === k[i]);
+      } else if (q.type === 'fill_blank') {
+        for (let i = 0; i < q.answer.length; i++) {
+          const acc = (Array.isArray(q.answer[i]) ? q.answer[i] : [q.answer[i]]).map(normalizeBlank);
+          if (!acc.includes(normalizeBlank((ans.userBlanks || [])[i]))) return false;
+        }
+        return true;
+      } else {
+        return Boolean(ans.userText && ans.userText.trim().length > 0);
+      }
+    }
+
+    function finishMockExam() {
+      stopTimers();
+      state.session.examFinished = true;
+      state.session.queue.forEach(qid => {
+        const q = state.questions.find(x => x.id === qid);
+        if (!q) return;
+        const ans = ensureSessionAnswer(qid);
+        const ok = gradeQuestionSilent(q, ans);
+        ans.submitted = true;
+        ans.isCorrect = ok;
+        recordOutcome(qid, ok);
+      });
+      saveState();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     // ==================== Navigation & Top Render ====================
@@ -1016,6 +1241,55 @@
       renderMathIn(root);
       if (state.activeView === 'practice') {
         window.scrollTo(0, prevScrollY);
+      }
+    }
+
+    // ==================== Embedded Python Runner (Pyodide, Lazy-Loaded) ====================
+    function extractPythonCodeFromQuestion(q) {
+      const m = (q.stem || '').match(/```(?:python)?\n([\s\S]*?)```/);
+      if (m) return m[1].trim();
+      // Fallback: extract multi-line code lines from stem
+      const lines = (q.stem || '').split('\n').slice(1).filter(l => l.trim());
+      if (lines.length) return lines.join('\n');
+      return '# 在这里输入或粘贴 Python 代码进行实跑验证\nprint("Hello UniQuiz!")';
+    }
+
+    function loadPyodideScript() {
+      return new Promise((resolve, reject) => {
+        if (typeof window.loadPyodide === 'function') return resolve();
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js';
+        sc.onload = () => resolve();
+        sc.onerror = () => reject(new Error('无法加载 Pyodide 运行环境（请检查网络连接）'));
+        document.head.appendChild(sc);
+      });
+    }
+
+    async function runPythonSnippet(code) {
+      state.pyRunner.running = true;
+      state.pyRunner.output = pyodideInstance ? '正在运行...' : '首次运行正在加载浏览器 Python 引擎（约 5–10 秒，后续秒运行）...';
+      render();
+      try {
+        if (!pyodideInstance) {
+          state.pyRunner.loadingRuntime = true;
+          await loadPyodideScript();
+          pyodideInstance = await window.loadPyodide();
+          state.pyRunner.loadingRuntime = false;
+        }
+        let stdoutBuf = '';
+        pyodideInstance.setStdout({ batched: txt => { stdoutBuf += txt + '\n'; } });
+        pyodideInstance.setStderr({ batched: txt => { stdoutBuf += '[Error] ' + txt + '\n'; } });
+        const result = await pyodideInstance.runPythonAsync(code);
+        if (!stdoutBuf.trim() && result !== undefined && result !== null) {
+          stdoutBuf = String(result);
+        }
+        state.pyRunner.output = stdoutBuf.trim() || '(代码执行完成，无 print 输出)';
+      } catch (e) {
+        state.pyRunner.output = '运行出错：\n' + (e.message || String(e));
+      } finally {
+        state.pyRunner.running = false;
+        state.pyRunner.loadingRuntime = false;
+        render();
       }
     }
 
@@ -1143,6 +1417,116 @@
               <div class="text-xs text-slate-400 mt-1">答错自动收入</div>
             </div>
           </div>
+
+          <!-- V2 Smart Review & Timed Mock Exam Row -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${(() => {
+              const dueIds = state.questions.filter(q => isDueForReview(q.id)).map(q => q.id);
+              return `
+                <div class="bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/15">SM-2 艾宾浩斯遗忘曲线</span>
+                      <span class="text-xs text-indigo-100">智能防遗忘</span>
+                    </div>
+                    <h2 class="font-bold text-lg mt-1">今日必刷复习队列：${dueIds.length} 题</h2>
+                    <p class="text-xs text-indigo-100 mt-1">优先推送错题本及今日到期需要巩固的题目，答对后自动拉长下次复习间隔。</p>
+                  </div>
+                  <div>
+                    <button type="button" id="btn-start-srs" ${dueIds.length ? '' : 'disabled'} class="px-4 py-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 text-xs font-bold transition shadow-sm">
+                      ${dueIds.length ? `开始今日复习 (${dueIds.length} 题)` : '今日复习已全部清空 🎉'}
+                    </button>
+                  </div>
+                </div>
+              `;
+            })()}
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">考前仿真模考</span>
+                  <span class="text-xs text-slate-400">限时交卷 · 章节诊断</span>
+                </div>
+                <h2 class="font-bold text-slate-900 text-base mt-1">随机组卷计时模考</h2>
+                <p class="text-xs text-slate-500 mt-1">中途隐藏解析、顶部倒计时，交卷后自动算分并生成各章节薄弱点报告。</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="exam-course-select" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+                  ${state.courses.map(c => `<option value="${c.id}" ${c.id === state.diagCourseId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                  <option value="all">全科混合</option>
+                </select>
+                <select id="exam-count-select" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+                  <option value="15">15题 / 20分钟</option>
+                  <option value="30" selected>30题 / 40分钟</option>
+                  <option value="50">50题 / 60分钟</option>
+                </select>
+                <button type="button" id="btn-start-exam" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                  开始模考
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chapter Accuracy Diagnostics -->
+          ${(() => {
+            const diagCourse = getCourseById(state.diagCourseId);
+            const cQs = state.questions.filter(q => q.courseId === state.diagCourseId);
+            const chapMap = new Map();
+            cQs.forEach(q => {
+              const ch = q.chapter || '未分章节';
+              if (!chapMap.has(ch)) chapMap.set(ch, { name: ch, total: 0, attempted: 0, attemptsSum: 0, correctSum: 0, ids: [] });
+              const obj = chapMap.get(ch);
+              obj.total += 1;
+              obj.ids.push(q.id);
+              const r = getRecord(q.id);
+              if (r.attempts > 0) {
+                obj.attempted += 1;
+                obj.attemptsSum += r.attempts;
+                obj.correctSum += r.correctCount;
+              }
+            });
+            const chapters = [...chapMap.values()].sort((a, b) => {
+              const accA = a.attemptsSum ? a.correctSum / a.attemptsSum : 2;
+              const accB = b.attemptsSum ? b.correctSum / b.attemptsSum : 2;
+              return accA - accB;
+            });
+            return `
+              <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="font-bold text-slate-900 text-base">章节正确率诊断（弱项优先排前面）</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">一眼看清哪一章丢分最多，点右侧直接专攻该章节</p>
+                  </div>
+                  <select id="diag-course-select" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
+                    ${state.courses.map(c => `<option value="${c.id}" ${c.id === state.diagCourseId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  ${chapters.map(ch => {
+                    const acc = ch.attemptsSum ? Math.round((ch.correctSum / ch.attemptsSum) * 100) : null;
+                    const barColor = acc === null ? 'bg-slate-300' : acc < 65 ? 'bg-rose-500' : acc < 85 ? 'bg-amber-500' : 'bg-emerald-500';
+                    const badgeText = acc === null ? '未刷' : `正确率 ${acc}%`;
+                    return `
+                      <div class="p-3 rounded-xl border border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+                            <span class="font-semibold text-slate-800 truncate">${escapeHtml(ch.name)}</span>
+                            <span class="text-[11px] font-medium ${acc !== null && acc < 65 ? 'text-rose-600' : 'text-slate-500'} shrink-0">${badgeText} (${ch.attempted}/${ch.total})</span>
+                          </div>
+                          <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                            <div class="h-full ${barColor} rounded-full transition-all" style="width: ${acc === null ? 0 : acc}%"></div>
+                          </div>
+                        </div>
+                        <button type="button" data-diag-chapter="${escapeHtml(ch.name)}" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-xs font-semibold text-slate-700 shrink-0 transition">
+                          专攻
+                        </button>
+                      </div>
+                    `;
+                  }).join('') || '<div class="text-xs text-slate-400">该课程暂无章节题目</div>'}
+                </div>
+              </section>
+            `;
+          })()}
 
           <!-- Quick Practice Builder -->
           <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -1282,6 +1666,36 @@
       });
 
       document.getElementById('btn-add-course').addEventListener('click', openAddCourseModal);
+
+      const srsBtn = document.getElementById('btn-start-srs');
+      if (srsBtn) {
+        srsBtn.addEventListener('click', () => {
+          const dueIds = state.questions.filter(q => isDueForReview(q.id)).map(q => q.id);
+          startSession(dueIds, '今日艾宾浩斯复习队列', false, 'srs_daily', true);
+        });
+      }
+
+      const startExamBtn = document.getElementById('btn-start-exam');
+      if (startExamBtn) {
+        startExamBtn.addEventListener('click', () => {
+          const cid = document.getElementById('exam-course-select').value;
+          const cnt = Number(document.getElementById('exam-count-select').value) || 30;
+          const mins = cnt === 15 ? 20 : cnt === 30 ? 40 : 60;
+          startMockExam(cid, cnt, mins);
+        });
+      }
+
+      const diagSel = document.getElementById('diag-course-select');
+      if (diagSel) {
+        diagSel.addEventListener('change', e => { state.diagCourseId = e.target.value; render(); });
+      }
+      document.querySelectorAll('[data-diag-chapter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ch = btn.dataset.diagChapter;
+          const ids = state.questions.filter(q => q.courseId === state.diagCourseId && (q.chapter || '未分章节') === ch).map(q => q.id);
+          startSession(ids, `${getCourseById(state.diagCourseId).name} · ${ch}`, false, `chap:${state.diagCourseId}:${ch}`);
+        });
+      });
     }
 
     // ==================== VIEW 2: PRACTICE ENGINE ====================
@@ -1304,6 +1718,60 @@
         saveState();
       }
 
+      // If mock exam is finished, show comprehensive Diagnostic Report
+      if (state.session.isExam && state.session.examFinished) {
+        const total = state.session.queue.length;
+        let correctCnt = 0;
+        const wrongIds = [];
+        const chapStats = new Map();
+        state.session.queue.forEach(id => {
+          const qItem = state.questions.find(x => x.id === id);
+          const a = state.session.answers[id] || {};
+          const ch = (qItem && qItem.chapter) || '未分章节';
+          if (!chapStats.has(ch)) chapStats.set(ch, { name: ch, total: 0, ok: 0 });
+          const st = chapStats.get(ch);
+          st.total += 1;
+          if (a.isCorrect) { correctCnt += 1; st.ok += 1; }
+          else wrongIds.push(id);
+        });
+        const score = total ? Math.round((correctCnt / total) * 100) : 0;
+        const usedSec = Math.max(1, state.session.examDurationSec - state.session.examRemainingSec);
+        return `
+          <div class="max-w-3xl mx-auto space-y-5 fade-in">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm text-center space-y-3">
+              <div class="text-xs font-semibold uppercase tracking-wider text-indigo-600">模考诊断报告</div>
+              <div class="text-5xl font-extrabold ${score >= 80 ? 'text-emerald-600' : score >= 60 ? 'text-amber-600' : 'text-rose-600'}">${score}<span class="text-lg font-semibold text-slate-400"> 分</span></div>
+              <div class="text-sm text-slate-600">答对 <strong>${correctCnt}</strong> / ${total} 题 · 用时 ${formatSec(usedSec)} · 错题已自动加入错题本与复习队列</div>
+              <div class="flex flex-wrap justify-center gap-2 pt-2">
+                ${wrongIds.length ? `<button type="button" id="btn-exam-review-wrong" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">逐题复盘错题 (${wrongIds.length}题)</button>` : ''}
+                <button type="button" id="btn-exam-review-all" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">查看整卷解析</button>
+                <button type="button" id="btn-exam-back-dash" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">返回课程总览</button>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm text-slate-900">分章节得分诊断</h3>
+              <div class="space-y-2.5">
+                ${[...chapStats.values()].map(st => {
+                  const pct = Math.round((st.ok / st.total) * 100);
+                  const col = pct < 60 ? 'bg-rose-500' : pct < 85 ? 'bg-amber-500' : 'bg-emerald-500';
+                  return `
+                    <div>
+                      <div class="flex justify-between text-xs mb-1">
+                        <span class="font-medium text-slate-700">${escapeHtml(st.name)}</span>
+                        <span class="text-slate-500">${st.ok}/${st.total} (${pct}%)</span>
+                      </div>
+                      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full ${col} rounded-full" style="width: ${pct}%"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
       const qid = state.session.queue[state.session.index];
       const q = state.questions.find(item => item.id === qid);
       if (!q) {
@@ -1315,7 +1783,7 @@
       const rec = getRecord(q.id);
       const ans = ensureSessionAnswer(q.id);
       const typeInfo = TYPE_META[q.type] || TYPE_META.single_choice;
-      const showSolution = state.session.studyMode || ans.submitted;
+      const showSolution = !state.session.isExam && (state.session.studyMode || ans.submitted);
 
       // Build question interactive body
       let bodyHtml = '';
@@ -1461,6 +1929,38 @@
               </div>
             </div>
 
+            ${!state.session.studyMode && ans.isCorrect === true ? `
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100/80 text-xs">
+                <span class="text-slate-500">记忆熟练度微调（下次复习：${rec.intervalDays || 1} 天后）：</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-srs-rate="5" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-emerald-700 font-medium">秒杀</button>
+                  <button type="button" data-srs-rate="4" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-indigo-700 font-medium">正常掌握</button>
+                  <button type="button" data-srs-rate="3" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-amber-400 text-amber-700 font-medium">有点模糊</button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${(q.courseId === 'c_python' || (q.stem || '').includes('```')) ? `
+              <div class="mt-3">
+                <button type="button" id="btn-toggle-pyrunner" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition inline-flex items-center gap-1.5">
+                  <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+                  <span>${state.pyRunner.openQid === q.id ? '收起 Python 实跑沙箱' : '▶ 运行 / 调试 Python 代码'}</span>
+                </button>
+                ${state.pyRunner.openQid === q.id ? `
+                  <div class="mt-2.5 rounded-xl border border-slate-700 bg-slate-900 text-slate-100 p-3 space-y-2 fade-in">
+                    <div class="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>浏览器内嵌 Python 3 运行器（可修改代码实测）</span>
+                      <button type="button" id="btn-run-pycode" ${state.pyRunner.running ? 'disabled' : ''} class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold">
+                        ${state.pyRunner.running ? '运行中...' : '运行代码'}
+                      </button>
+                    </div>
+                    <textarea id="pyrunner-code" rows="5" spellcheck="false" class="w-full p-2.5 rounded-lg bg-slate-950 text-emerald-300 font-mono text-xs border border-slate-700 outline-none focus:border-emerald-500">${escapeHtml(state.pyRunner.code)}</textarea>
+                    ${state.pyRunner.output ? `<pre class="p-2.5 rounded-lg bg-black/60 text-slate-200 font-mono text-xs whitespace-pre-wrap overflow-x-auto m-0">${escapeHtml(state.pyRunner.output)}</pre>` : ''}
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+
             <!-- Personal Note -->
             <div class="mt-4">
               <label class="text-xs font-semibold text-slate-500 flex items-center gap-1.5 mb-1.5">
@@ -1488,27 +1988,42 @@
       return `
         <div class="max-w-3xl mx-auto space-y-4 fade-in">
           <!-- Session Header Bar -->
-          <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
             <div class="flex items-center gap-2 min-w-0">
               <span class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(state.session.title)}</span>
               <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">${state.session.index + 1} / ${state.session.queue.length}</span>
+              ${state.session.isExam ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0 flex items-center gap-1"><i data-lucide="timer" class="w-3.5 h-3.5"></i><span id="exam-timer-text">${formatSec(state.session.examRemainingSec)}</span></span>` : ''}
             </div>
-            <div class="flex flex-wrap items-center gap-3 text-xs">
-              <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none">
-                <input type="checkbox" id="toggle-study-mode" class="rounded text-indigo-600" ${state.session.studyMode ? 'checked' : ''} />
-                <span>背题模式</span>
-              </label>
-              <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none">
-                <input type="checkbox" id="toggle-shuffle" class="rounded text-indigo-600" ${state.session.shuffleOptions ? 'checked' : ''} />
-                <span>选项乱序</span>
-              </label>
-              <button type="button" id="btn-toggle-nav" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1.5 ${state.session.showNav ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
+            <div class="flex flex-wrap items-center gap-2.5 text-xs">
+              ${state.session.isExam ? `
+                <button type="button" id="btn-finish-exam" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition">交卷评分</button>
+              ` : `
+                <label class="flex items-center gap-1 text-slate-600 cursor-pointer select-none" title="单选/判断点击选项直接判题">
+                  <input type="checkbox" id="toggle-instant" class="rounded text-indigo-600" ${state.prefs.instantGrade ? 'checked' : ''} />
+                  <span>即判</span>
+                </label>
+                <label class="flex items-center gap-1 text-slate-600 cursor-pointer select-none" title="答对后自动跳到下一题">
+                  <input type="checkbox" id="toggle-autonext" class="rounded text-indigo-600" ${state.prefs.autoNextOnCorrect ? 'checked' : ''} />
+                  <span>自动下题</span>
+                </label>
+                <label class="flex items-center gap-1 text-slate-600 cursor-pointer select-none">
+                  <input type="checkbox" id="toggle-study-mode" class="rounded text-indigo-600" ${state.session.studyMode ? 'checked' : ''} />
+                  <span>背题</span>
+                </label>
+                <label class="flex items-center gap-1 text-slate-600 cursor-pointer select-none">
+                  <input type="checkbox" id="toggle-shuffle" class="rounded text-indigo-600" ${state.session.shuffleOptions ? 'checked' : ''} />
+                  <span>乱序</span>
+                </label>
+              `}
+              <button type="button" id="btn-toggle-nav" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium transition flex items-center gap-1 ${state.session.showNav ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
                 <i data-lucide="grid-2x2" class="w-3.5 h-3.5"></i>
-                <span>${state.session.showNav ? '收起答题卡' : '答题卡'}</span>
+                <span>${state.session.showNav ? '收起' : '答题卡'}</span>
               </button>
-              <button type="button" id="btn-reset-session" title="清空本套答题记录并从第1题重做" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 text-xs font-medium transition">
-                重做
-              </button>
+              ${!state.session.isExam ? `
+                <button type="button" id="btn-reset-session" title="清空本套答题记录并从第1题重做" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 text-xs font-medium transition">
+                  重做
+                </button>
+              ` : ''}
             </div>
           </div>
 
@@ -1532,8 +2047,8 @@
             </div>
           ` : ''}
 
-          <!-- Question Box -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+          <!-- Question Box (Supports Left/Right Swipe) -->
+          <div id="question-swipe-card" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full border ${typeInfo.color}">${typeInfo.label}</span>
@@ -1556,12 +2071,13 @@
             ${solutionHtml}
           </div>
 
-          <!-- Prev / Next Footer -->
-          <div class="flex items-center justify-between">
-            <button type="button" id="btn-prev-q" ${state.session.index === 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition flex items-center gap-1.5">
+          <!-- Sticky Mobile-Friendly Thumb Footer -->
+          <div class="sticky bottom-3 z-20 bg-white/95 backdrop-blur rounded-2xl border border-slate-200 px-3 py-2.5 shadow-md flex items-center justify-between gap-2">
+            <button type="button" id="btn-prev-q" ${state.session.index === 0 ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-medium text-slate-700 disabled:opacity-40 transition flex items-center gap-1">
               <i data-lucide="chevron-left" class="w-4 h-4"></i> 上一题
             </button>
-            <button type="button" id="btn-next-q" ${state.session.index >= state.session.queue.length - 1 ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold disabled:opacity-40 transition flex items-center gap-1.5">
+            <span class="text-[11px] text-slate-400 hidden sm:inline">支持左右滑动切题 · 快捷键 1-4 / Enter</span>
+            <button type="button" id="btn-next-q" ${state.session.index >= state.session.queue.length - 1 ? 'disabled' : ''} class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold disabled:opacity-40 transition flex items-center gap-1">
               下一题 <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
           </div>
@@ -1587,6 +2103,17 @@
         ans.submitted = true;
         recordOutcome(qid, ans.isCorrect);
         render();
+        if (ans.isCorrect && state.prefs.autoNextOnCorrect && !state.session.isExam && state.session.index < state.session.queue.length - 1) {
+          if (autoNextTimer) clearTimeout(autoNextTimer);
+          autoNextTimer = setTimeout(() => {
+            if (state.activeView === 'practice' && state.session.index < state.session.queue.length - 1) {
+              state.session.index += 1;
+              saveState();
+              render();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }, 650);
+        }
       } else if (q.type === 'fill_blank') {
         const inputs = document.querySelectorAll('[data-blank-idx]');
         ans.userBlanks = Array.from(inputs).map(inp => inp.value);
@@ -1606,6 +2133,28 @@
     }
 
     function bindPracticeEvents() {
+      if (state.session.isExam && state.session.examFinished) {
+        const revWrong = document.getElementById('btn-exam-review-wrong');
+        if (revWrong) {
+          revWrong.addEventListener('click', () => {
+            const wrongIds = state.session.queue.filter(id => !(state.session.answers[id] && state.session.answers[id].isCorrect));
+            startSession(wrongIds, '模考错题复盘', true, 'exam_review_wrong', true);
+          });
+        }
+        const revAll = document.getElementById('btn-exam-review-all');
+        if (revAll) {
+          revAll.addEventListener('click', () => {
+            state.session.isExam = false;
+            state.session.studyMode = true;
+            state.session.index = 0;
+            render();
+          });
+        }
+        const backDash = document.getElementById('btn-exam-back-dash');
+        if (backDash) backDash.addEventListener('click', () => { state.activeView = 'dashboard'; render(); });
+        return;
+      }
+
       const goBank = document.getElementById('btn-go-bank');
       if (goBank) {
         goBank.addEventListener('click', () => { state.activeView = 'bank'; render(); });
@@ -1617,22 +2166,36 @@
       if (!q) return;
       const ans = ensureSessionAnswer(qid);
 
-      document.getElementById('toggle-study-mode').addEventListener('change', e => {
-        state.session.studyMode = e.target.checked;
-        render();
-      });
-      document.getElementById('toggle-shuffle').addEventListener('change', e => {
-        state.session.shuffleOptions = e.target.checked;
-        // Clear cached option orders for unsubmitted questions
-        Object.keys(state.session.answers).forEach(id => {
-          if (!state.session.answers[id].submitted) state.session.answers[id].optionOrder = null;
+      const studyToggle = document.getElementById('toggle-study-mode');
+      if (studyToggle) studyToggle.addEventListener('change', e => { state.session.studyMode = e.target.checked; render(); });
+
+      const shuffleToggle = document.getElementById('toggle-shuffle');
+      if (shuffleToggle) {
+        shuffleToggle.addEventListener('change', e => {
+          state.session.shuffleOptions = e.target.checked;
+          Object.keys(state.session.answers).forEach(id => {
+            if (!state.session.answers[id].submitted) state.session.answers[id].optionOrder = null;
+          });
+          render();
         });
-        render();
-      });
+      }
+
+      const instantToggle = document.getElementById('toggle-instant');
+      if (instantToggle) instantToggle.addEventListener('change', e => { state.prefs.instantGrade = e.target.checked; saveState(); });
+
+      const autoNextToggle = document.getElementById('toggle-autonext');
+      if (autoNextToggle) autoNextToggle.addEventListener('change', e => { state.prefs.autoNextOnCorrect = e.target.checked; saveState(); });
+
+      const finishExamBtn = document.getElementById('btn-finish-exam');
+      if (finishExamBtn) {
+        finishExamBtn.addEventListener('click', () => {
+          openConfirmModal('确认提前交卷？', '交卷后将立即计算模考总分并生成分章节诊断报告。', finishMockExam);
+        });
+      }
 
       document.querySelectorAll('.opt-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          if (ans.submitted || state.session.studyMode) return;
+          if ((!state.session.isExam && ans.submitted) || state.session.studyMode) return;
           const origIdx = Number(btn.dataset.optOrig);
           if (q.type === 'multi_choice') {
             if (ans.userChoice.includes(origIdx)) {
@@ -1640,13 +2203,85 @@
             } else {
               ans.userChoice.push(origIdx);
             }
+            saveState();
+            render();
           } else {
             ans.userChoice = [origIdx];
+            saveState();
+            if (!state.session.isExam && state.prefs.instantGrade) {
+              submitCurrentQuestion();
+            } else {
+              render();
+            }
           }
+        });
+      });
+
+      // Touch swipe left/right to switch questions
+      const swipeCard = document.getElementById('question-swipe-card');
+      if (swipeCard) {
+        swipeCard.addEventListener('touchstart', e => {
+          if (e.touches && e.touches.length === 1) {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+          }
+        }, { passive: true });
+        swipeCard.addEventListener('touchend', e => {
+          if (!e.changedTouches || !e.changedTouches.length) return;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            if (autoNextTimer) { clearTimeout(autoNextTimer); autoNextTimer = null; }
+            if (dx < 0 && state.session.index < state.session.queue.length - 1) {
+              state.session.index += 1;
+              saveState();
+              render();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (dx > 0 && state.session.index > 0) {
+              state.session.index -= 1;
+              saveState();
+              render();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }
+        }, { passive: true });
+      }
+
+      // SM-2 mastery fine-tuning buttons
+      document.querySelectorAll('[data-srs-rate]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const quality = Number(btn.dataset.srsRate);
+          const r = getRecord(qid);
+          applySrsUpdate(r, quality);
+          state.records[qid] = r;
           saveState();
+          showToast(`已更新复习计划：${r.intervalDays} 天后复习`, 'success');
           render();
         });
       });
+
+      // Pyodide Python Runner toggle & run
+      const pyToggle = document.getElementById('btn-toggle-pyrunner');
+      if (pyToggle) {
+        pyToggle.addEventListener('click', () => {
+          if (state.pyRunner.openQid === q.id) {
+            state.pyRunner.openQid = null;
+          } else {
+            state.pyRunner.openQid = q.id;
+            state.pyRunner.code = extractPythonCodeFromQuestion(q);
+            state.pyRunner.output = '';
+          }
+          render();
+        });
+      }
+      const pyCodeEl = document.getElementById('pyrunner-code');
+      if (pyCodeEl) {
+        pyCodeEl.addEventListener('input', e => { state.pyRunner.code = e.target.value; });
+      }
+      const pyRunBtn = document.getElementById('btn-run-pycode');
+      if (pyRunBtn) {
+        pyRunBtn.addEventListener('click', () => runPythonSnippet(state.pyRunner.code));
+      }
 
       document.querySelectorAll('[data-blank-idx]').forEach(inp => {
         inp.addEventListener('input', e => {
@@ -1736,7 +2371,8 @@
         });
       }
 
-      document.getElementById('btn-reset-session').addEventListener('click', () => {
+      const resetSessBtn = document.getElementById('btn-reset-session');
+      if (resetSessBtn) resetSessBtn.addEventListener('click', () => {
         openConfirmModal(
           '重新开始本套练习？',
           '将清空当前这组题目的已选答案并回到第 1 题（错题本和个人笔记不受影响）。',
@@ -2499,10 +3135,13 @@ D. 16
   updated_at timestamptz default now()
 );
 alter table public.user_study_data enable row level security;
+drop policy if exists "Users manage own study data" on public.user_study_data;
 create policy "Users manage own study data"
   on public.user_study_data for all
   using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);`;
+  with check (auth.uid() = user_id);
+grant select, insert, update, delete on table public.user_study_data to authenticated;
+notify pgrst, 'reload schema';`;
 
         const tabsHtml = isLoggedIn
           ? `<div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
@@ -2527,6 +3166,7 @@ create policy "Users manage own study data"
               </div>
               <div class="font-bold text-slate-900 text-base">${escapeHtml(state.auth.email)}</div>
               <p class="text-xs text-slate-500">该账号的刷题进度、错题本、收藏与笔记已独立隔离保存。</p>
+              ${state.lastSyncError ? `<div class="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 break-all">最近同步报错：${escapeHtml(state.lastSyncError)}</div>` : ''}
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
               ${state.auth.mode === 'cloud' ? `<button type="button" id="btn-sync-now" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">立即同步云端</button>` : `<button type="button" id="btn-goto-cloud" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold">配置 Supabase 开启手机/电脑云同步</button>`}
@@ -2702,7 +3342,7 @@ create policy "Users manage own study data"
                   renderAuthContent();
                   return;
                 }
-                state.auth = { email, userId: uidVal, accessToken: token, mode: 'cloud' };
+                state.auth = { email, userId: uidVal, accessToken: token, refreshToken: data.refresh_token || null, mode: 'cloud' };
                 saveAuthSession();
                 loadState();
                 closeModal();
@@ -2821,6 +3461,7 @@ create policy "Users manage own study data"
     // ==================== Init ====================
     document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (autoNextTimer) { clearTimeout(autoNextTimer); autoNextTimer = null; }
         state.activeView = btn.dataset.nav;
         render();
       });
