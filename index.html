@@ -479,6 +479,7 @@
 
     // ==================== App State ====================
     let cloudSyncTimer = null;
+    let lastCloudPullAt = 0;
     let autoNextTimer = null;
     let examInterval = null;
     let pyodideInstance = null;
@@ -984,8 +985,17 @@
           throw new Error(`HTTP ${res.status} ${txt.slice(0, 120)}`);
         }
         const rows = await res.json();
+        lastCloudPullAt = Date.now();
         if (Array.isArray(rows) && rows.length && rows[0].payload) {
+          const prevKey = state.session && state.session.key;
+          const prevActiveView = state.activeView;
           applyCloudPayload(rows[0].payload, true);
+          // If user is currently viewing a practice session, smoothly sync to merged furthest index
+          if (prevActiveView === 'practice' && prevKey && state.savedSessions[prevKey]) {
+            const mergedSess = state.savedSessions[prevKey];
+            const bestIdx = computeSmartResumeIndex(mergedSess.queue || [], mergedSess);
+            state.session = { ...state.session, ...mergedSess, index: Math.max(mergedSess.index || 0, bestIdx), showNav: false, showSettings: false };
+          }
         }
         state.syncStatus = 'synced';
         state.lastSyncError = '';
@@ -3847,7 +3857,10 @@
           saveAuthSession(); loadState(); closeModal(); showToast('已退出账号', 'info'); render();
         });
         const syncNowBtn = document.getElementById('btn-sync-now');
-        if (syncNowBtn) syncNowBtn.addEventListener('click', () => pushToCloud(false));
+        if (syncNowBtn) syncNowBtn.addEventListener('click', async () => {
+          await pullFromCloud();
+          await pushToCloud(false);
+        });
         const gotoCloudBtn = document.getElementById('btn-goto-cloud');
         if (gotoCloudBtn) gotoCloudBtn.addEventListener('click', () => { tab = 'cloud'; renderAuthContent(); });
         const copySqlBtn = document.getElementById('btn-copy-sql');
@@ -4015,9 +4028,12 @@
     document.getElementById('modal-root').addEventListener('click', e => { if (e.target.id === 'modal-root') closeModal(); });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden' && state.auth.mode === 'cloud' && hasCloudConfig()) {
+      if (state.auth.mode !== 'cloud' || !hasCloudConfig()) return;
+      if (document.visibilityState === 'hidden') {
         clearTimeout(cloudSyncTimer);
         pushToCloud(true);
+      } else if (document.visibilityState === 'visible' && Date.now() - lastCloudPullAt > 4000) {
+        pullFromCloud();
       }
     });
     window.addEventListener('pagehide', () => {
