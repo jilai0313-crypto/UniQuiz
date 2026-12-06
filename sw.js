@@ -1,8 +1,10 @@
-const CACHE_NAME = 'uniquiz-pwa-v4';
+const CACHE_NAME = 'uniquiz-pwa-v4-icon';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './apple-touch-icon.png',
+  './icon-192.png',
   './data/courses.json',
   'https://cdn.tailwindcss.com/3.4.17',
   'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js',
