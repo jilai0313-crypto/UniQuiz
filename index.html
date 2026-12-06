@@ -198,36 +198,36 @@
   <!-- Top Navigation -->
   <header id="global-header" class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 transition-all">
     <div class="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
         <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
           <i data-lucide="graduation-cap" class="w-4 h-4"></i>
         </div>
-        <span class="font-bold text-slate-900 tracking-tight truncate">UniQuiz</span>
+        <span class="hidden sm:inline font-bold text-slate-900 tracking-tight">UniQuiz</span>
         <span class="hidden md:inline-block text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">V4</span>
       </div>
 
       <nav class="flex items-center gap-0.5 sm:gap-1" id="main-nav">
-        <button type="button" data-nav="dashboard" class="nav-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+        <button type="button" data-nav="dashboard" class="nav-btn px-2 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
           <span class="hidden sm:inline">课程总览</span>
         </button>
-        <button type="button" data-nav="practice" class="nav-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+        <button type="button" data-nav="practice" class="nav-btn px-2 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
           <i data-lucide="pen-tool" class="w-4 h-4"></i>
           <span class="hidden sm:inline">刷题</span>
         </button>
-        <button type="button" data-nav="wrongbook" class="nav-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 relative">
+        <button type="button" data-nav="wrongbook" class="nav-btn px-2 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 relative">
           <i data-lucide="bookmark-x" class="w-4 h-4"></i>
           <span class="hidden sm:inline">错题本</span>
           <span id="nav-wrong-badge" class="hidden ml-0.5 px-1.5 py-0.2 text-[11px] font-semibold rounded-full bg-rose-100 text-rose-700">0</span>
         </button>
-        <button type="button" data-nav="bank" class="nav-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+        <button type="button" data-nav="bank" class="nav-btn px-2 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
           <i data-lucide="database" class="w-4 h-4"></i>
           <span class="hidden sm:inline">题库</span>
         </button>
         <button type="button" id="btn-theme-toggle" title="切换主题（跟随系统 / 浅色 / 深色）" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition">
           <i data-lucide="monitor" class="w-4 h-4"></i>
         </button>
-        <button type="button" id="btn-account-entry" class="ml-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5 max-w-[140px]">
+        <button type="button" id="btn-account-entry" class="ml-0.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5 max-w-[92px] sm:max-w-[150px]">
           <i data-lucide="user-circle" class="w-4 h-4 text-indigo-600 shrink-0"></i>
           <span id="nav-account-label" class="truncate">邮箱登录</span>
         </button>
@@ -1586,10 +1586,10 @@
           ? (state.syncStatus === 'syncing' ? '·同步' : state.syncStatus === 'error' ? '·离线' : '·云')
           : '';
         lbl.textContent = shortName + dot;
-        btn.className = 'ml-0.5 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-xs font-semibold text-indigo-800 transition flex items-center gap-1.5 max-w-[140px]';
+        btn.className = 'ml-0.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-xs font-semibold text-indigo-800 transition flex items-center gap-1.5 max-w-[92px] sm:max-w-[150px]';
       } else {
         lbl.textContent = '邮箱登录';
-        btn.className = 'ml-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5 max-w-[140px]';
+        btn.className = 'ml-0.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5 max-w-[92px] sm:max-w-[150px]';
       }
     }
 
@@ -1603,7 +1603,7 @@
       }
       document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
         const active = btn.dataset.nav === state.activeView;
-        btn.className = `nav-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 ${
+        btn.className = `nav-btn px-2 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 ${
           active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
         }`;
       });
