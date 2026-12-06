@@ -381,6 +381,110 @@
       importError: ''
     };
 
+    // ==================== Robust Storage Layer (localStorage + IndexedDB + Memory) ====================
+    const IDB_NAME = 'UniQuizDB_v1';
+    const IDB_STORE = 'kv';
+    const memoryKV = {};
+    let idbHandle = null;
+    let storagePersistent = true;
+
+    function checkStorageHealth() {
+      try {
+        const k = '__uniquiz_test__';
+        localStorage.setItem(k, '1');
+        const ok = localStorage.getItem(k) === '1';
+        localStorage.removeItem(k);
+        storagePersistent = ok;
+      } catch (e) {
+        storagePersistent = false;
+      }
+      return storagePersistent;
+    }
+
+    function openIDB() {
+      return new Promise(resolve => {
+        if (idbHandle) return resolve(idbHandle);
+        try {
+          if (typeof indexedDB === 'undefined') return resolve(null);
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          };
+          req.onsuccess = () => { idbHandle = req.result; resolve(idbHandle); };
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    function idbSet(key, val) {
+      openIDB().then(db => {
+        if (!db) return;
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(val, key);
+        } catch (e) {}
+      });
+    }
+
+    function idbGetAll() {
+      return new Promise(resolve => {
+        openIDB().then(db => {
+          if (!db) return resolve({});
+          try {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const store = tx.objectStore(IDB_STORE);
+            const res = {};
+            const req = store.openCursor();
+            req.onsuccess = e => {
+              const cursor = e.target.result;
+              if (cursor) {
+                res[cursor.key] = cursor.value;
+                cursor.continue();
+              } else {
+                resolve(res);
+              }
+            };
+            req.onerror = () => resolve({});
+          } catch (e) { resolve({}); }
+        });
+      });
+    }
+
+    function kvSet(key, val) {
+      const str = typeof val === 'string' ? val : JSON.stringify(val);
+      memoryKV[key] = str;
+      try {
+        localStorage.setItem(key, str);
+      } catch (e) {
+        storagePersistent = false;
+      }
+      idbSet(key, str);
+    }
+
+    function kvGet(key) {
+      try {
+        const v = localStorage.getItem(key);
+        if (v !== null) {
+          memoryKV[key] = v;
+          return v;
+        }
+      } catch (e) {}
+      return memoryKV[key] !== undefined ? memoryKV[key] : null;
+    }
+
+    function kvRemove(key) {
+      delete memoryKV[key];
+      try { localStorage.removeItem(key); } catch (e) {}
+      openIDB().then(db => {
+        if (!db) return;
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).delete(key);
+        } catch (e) {}
+      });
+    }
+
     // ==================== Persistence & Multi-Account Sync ====================
     function getActiveStorageKey() {
       if (state.auth && state.auth.email) {
@@ -391,7 +495,7 @@
 
     function loadCloudConfig() {
       try {
-        const raw = localStorage.getItem(CLOUD_CFG_KEY);
+        const raw = kvGet(CLOUD_CFG_KEY);
         if (raw) {
           const cfg = JSON.parse(raw);
           state.cloudConfig = {
@@ -409,9 +513,7 @@
 
     function saveCloudConfig(url, anonKey) {
       state.cloudConfig = { url: (url || '').trim().replace(/\/+$/, ''), anonKey: (anonKey || '').trim() };
-      try {
-        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(state.cloudConfig));
-      } catch (e) {}
+      kvSet(CLOUD_CFG_KEY, state.cloudConfig);
     }
 
     function hasCloudConfig() {
@@ -420,7 +522,7 @@
 
     function loadAuthSession() {
       try {
-        const raw = localStorage.getItem(AUTH_KEY);
+        const raw = kvGet(AUTH_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.email) {
@@ -433,13 +535,11 @@
     }
 
     function saveAuthSession() {
-      try {
-        if (state.auth && state.auth.email) {
-          localStorage.setItem(AUTH_KEY, JSON.stringify(state.auth));
-        } else {
-          localStorage.removeItem(AUTH_KEY);
-        }
-      } catch (e) {}
+      if (state.auth && state.auth.email) {
+        kvSet(AUTH_KEY, state.auth);
+      } else {
+        kvRemove(AUTH_KEY);
+      }
     }
 
     function hydrateUserData(parsed) {
@@ -488,8 +588,15 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(getActiveStorageKey());
-        if (raw && hydrateUserData(JSON.parse(raw))) return;
+        const raw = kvGet(getActiveStorageKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.isLeanPayload) {
+            applyCloudPayload(parsed);
+            return;
+          }
+          if (hydrateUserData(parsed)) return;
+        }
       } catch (e) {}
       state.courses = JSON.parse(JSON.stringify(INITIAL_COURSES));
       state.questions = JSON.parse(JSON.stringify(INITIAL_QUESTIONS));
@@ -622,17 +729,9 @@
 
     function saveState() {
       persistCurrentSession();
-      try {
-        localStorage.setItem(getActiveStorageKey(), JSON.stringify({
-          courses: state.courses,
-          questions: state.questions,
-          records: state.records,
-          savedSessions: state.savedSessions,
-          lastSessionKey: state.lastSessionKey
-        }));
-      } catch (e) {
-        // Ignore storage quota / sandbox restrictions
-      }
+      // Store lean payload (custom items + notes + records + sessions) to avoid localStorage quota issues
+      const lean = { isLeanPayload: true, ...buildSyncPayload() };
+      kvSet(getActiveStorageKey(), lean);
       scheduleCloudSync();
     }
 
@@ -2371,12 +2470,12 @@ D. 16
     // ==================== AUTH & CLOUD SYNC MODAL ====================
     function getLocalAccounts() {
       try {
-        return JSON.parse(localStorage.getItem(LOCAL_ACCOUNTS_KEY) || '{}');
+        return JSON.parse(kvGet(LOCAL_ACCOUNTS_KEY) || '{}');
       } catch (e) { return {}; }
     }
 
     function saveLocalAccounts(obj) {
-      try { localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(obj)); } catch (e) {}
+      kvSet(LOCAL_ACCOUNTS_KEY, obj);
     }
 
     function simpleHash(str) {
@@ -2437,10 +2536,24 @@ create policy "Users manage own study data"
           `;
         } else if (tab === 'login' || tab === 'register') {
           const isReg = tab === 'register';
+          const savedAccEmails = Object.keys(getLocalAccounts());
+          const storageWarn = !storagePersistent && !cloudReady
+            ? `<div class="text-xs px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">提示：当前浏览器处于隐私/无痕模式或临时预览环境，关闭页面后本机缓存会被清空。请在正式网址的常规浏览器中打开，或配置上方「云端配置」永久保存账号。</div>`
+            : '';
+          const quickAccHtml = (!cloudReady && !isReg && savedAccEmails.length)
+            ? `<div class="space-y-1.5">
+                 <div class="text-[11px] font-medium text-slate-500">本机已保存的账号（点击填充）：</div>
+                 <div class="flex flex-wrap gap-1.5">
+                   ${savedAccEmails.map(em => `<button type="button" data-pick-email="${escapeHtml(em)}" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium border border-indigo-200 transition">${escapeHtml(em)}</button>`).join('')}
+                 </div>
+               </div>`
+            : '';
           body = `
+            ${storageWarn}
             <div class="text-xs px-3 py-2 rounded-xl ${cloudReady ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600'}">
-              ${cloudReady ? '已连接 Supabase 云端：登录/注册将自动跨手机与电脑同步刷题记录。' : '当前为本机多账号模式（支持 QQ 邮箱等任意邮箱区分不同人的进度）；如需跨设备同步，点上方「云端配置」填入 Supabase 即可。'}
+              ${cloudReady ? '已连接 Supabase 云端：登录/注册将自动跨手机与电脑同步刷题记录。' : '当前为本机多账号模式（使用本机持久化存储保存账号与各账号进度）；如需换手机/电脑同步，点上方「云端配置」即可。'}
             </div>
+            ${quickAccHtml}
             <div class="space-y-3">
               <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">邮箱地址（推荐 QQ 邮箱）</label>
@@ -2534,6 +2647,25 @@ create policy "Users manage own study data"
           });
         }
 
+        document.querySelectorAll('[data-pick-email]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const emInput = document.getElementById('auth-email');
+            const pwInput = document.getElementById('auth-password');
+            if (emInput) emInput.value = btn.dataset.pickEmail;
+            if (pwInput) pwInput.focus();
+          });
+        });
+
+        const pwEnter = document.getElementById('auth-password');
+        if (pwEnter) {
+          pwEnter.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              const btn = document.getElementById('btn-auth-submit');
+              if (btn) btn.click();
+            }
+          });
+        }
+
         const authSubmit = document.getElementById('btn-auth-submit');
         if (authSubmit) {
           authSubmit.addEventListener('click', async () => {
@@ -2607,11 +2739,20 @@ create policy "Users manage own study data"
                   return showErr('密码错误，请重试');
                 }
               }
+              const wasGuest = !state.auth.email;
+              const guestPayload = (tab === 'register' && wasGuest) ? buildSyncPayload() : null;
               state.auth = { email, userId: 'local_' + email, accessToken: null, mode: 'local' };
               saveAuthSession();
-              loadState();
+              if (guestPayload) {
+                // Carry over guest progress into the newly registered account and persist immediately
+                applyCloudPayload(guestPayload);
+                saveState();
+              } else {
+                loadState();
+                saveState();
+              }
               closeModal();
-              showToast(`已切换账号：${email}`, 'success');
+              showToast(tab === 'register' ? `注册成功并已自动保存账号：${email}` : `欢迎回来：${email}`, 'success');
               render();
             }
           });
@@ -2692,7 +2833,15 @@ create policy "Users manage own study data"
 
     document.getElementById('btn-account-entry').addEventListener('click', () => openAuthModal('login'));
 
-    window.addEventListener('load', () => {
+    window.addEventListener('load', async () => {
+      checkStorageHealth();
+      const idbData = await idbGetAll();
+      Object.entries(idbData).forEach(([k, v]) => {
+        if (memoryKV[k] === undefined) memoryKV[k] = v;
+        try {
+          if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+        } catch (e) {}
+      });
       loadCloudConfig();
       loadAuthSession();
       loadState();
