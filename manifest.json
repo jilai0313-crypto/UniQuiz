@@ -1,0 +1,9 @@
+{
+  "name": "UniQuiz · 大学全课程智能刷题库",
+  "short_name": "UniQuiz",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "description": "个人自用大学全课程刷题、错题本、艾宾浩斯复习与多端云同步学习应用"
+}

@@ -1,0 +1,5048 @@
+[
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "下面哪种不是有效的变量名?",
+    "options": [
+      "_demo",
+      "banana",
+      "Number",
+      "my-score"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "Python 变量名（标识符）只能由字母、数字和下划线组成，且不能以数字开头、不能包含连字符 `-`。`my-score` 中含有减号 `-`，会被解释为减法运算，因此不是合法变量名；`_demo`、`banana`、`Number` 均合法。",
+    "note": "",
+    "id": "py_1",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "若seq = [1, 2, 3, 4],则下面错误的是?",
+    "options": [
+      "seq[4]为4",
+      "seq[-4]为1",
+      "seq[::-1]为[4, 3, 2, 1]",
+      "seq[:]为[1, 2, 3, 4]"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "列表 `seq = [1, 2, 3, 4]` 长度为 4，正向索引范围是 `0` 到 `3`，反向索引是 `-1` 到 `-4`。因此 `seq[4]` 会触发 `IndexError` 越界错误，A 项错误；`seq[-4]` 为首元素 `1`，`seq[::-1]` 反转列表，`seq[:]` 复制整个列表。",
+    "note": "",
+    "id": "py_2",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "下列哪个表达式在Python中是合法的?",
+    "options": [
+      "x++",
+      "++x",
+      "x, y = y, x",
+      "x--"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "Python 不支持 C/Java 风格的 `++` 和 `--` 自增自减运算符，因此 `x++` 和 `x--` 均报语法错误；C 项 `x, y = y, x` 是 Python 特有的序列解包交换变量写法，按题库标准选 C。（防坑提示：严格来说 `++x` 在 Python 中会被解析为两次一元正号 `+(+x)`，语法合法但不会自增，而 `x, y = y, x` 属于赋值语句而非表达式，考试按原题库选 C 即可。）",
+    "note": "",
+    "id": "py_3",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "如何在cmd终端安装jieba第三方组件包",
+    "options": [
+      "install jieba",
+      "uninstall jieba",
+      "pip uninstall jieba",
+      "pip install jieba"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "在命令行（cmd / 终端）中使用 Python 官方包管理工具 `pip` 安装第三方库的命令格式为 `pip install 包名`，因此安装 `jieba` 应执行 `pip install jieba`；`pip uninstall` 用于卸载。",
+    "note": "",
+    "id": "py_4",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "在屏幕上打印输出“Hello World”,以下选项中正确的是:",
+    "options": [
+      "print(‘Hello World’)",
+      "printf(“Hello World”)",
+      "printf(‘Hello World’)",
+      "print(Hello World)"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 的标准输出函数是 `print()`（不是 C 语言的 `printf()`），且输出的字符串必须用引号（单引号或双引号）括起来。`print(Hello World)` 缺少引号会报语法错误，因此选 A。",
+    "note": "",
+    "id": "py_5",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "下面对程序描述错误的是？\n```python\ndef factorial(n):\n    if n == 0:\n        return 1\n    else:\n        return n * factorial(n - 1)\n```",
+    "options": [
+      "求整数n的阶乘",
+      "factorial(5) 是函数调用",
+      "是递归函数",
+      "求任意两个数值n和n-1的乘积"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "函数 `factorial(n)` 在 `n == 0` 时返回 `1`，否则返回 `n * factorial(n - 1)`，它通过自身调用计算非负整数 $n$ 的阶乘 $n!$，属于典型的递归函数，`factorial(5)` 是函数调用。它并不是求 `n` 和 `n-1` 两个数的乘积，因此 D 项描述错误。",
+    "note": "",
+    "id": "py_6",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "以下可以退出程序的保留字是",
+    "options": [
+      "goto",
+      "break",
+      "exit",
+      "continue"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "在四个选项中，`exit` 用于退出程序（如调用 `exit()`），`break` 仅跳出当前循环，`continue` 仅跳过本次循环，`goto` 不是 Python 的关键字。（防坑提示：严格来说 `exit` 是内置函数/对象而非 Python 保留字，考试按原题库选 C。）",
+    "note": "",
+    "id": "py_7",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "以下选项中,不符合Python语言变量命名规则的是",
+    "options": [
+      "keyword33_",
+      "33_keyword",
+      "_33keyword",
+      "keyword_33"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 变量命名规则规定标识符不能以数字开头。`33_keyword` 以数字 `3` 开头，不符合规则；而以下划线或字母开头的 `keyword33_`、`_33keyword`、`keyword_33` 均合法。",
+    "note": "",
+    "id": "py_8",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "关于 Python 语言的特点,以下选项中描述错误的是",
+    "options": [
+      "Python 语言是非开源语言",
+      "Python 语言是跨平台语言",
+      "Python 语言支持第三方组件包",
+      "Python 语言是脚本语言"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 是开源语言，源代码公开且社区生态丰富，因此 A 项“非开源语言”描述错误。Python 同时具有跨平台、支持丰富第三方库、属于解释型脚本语言等特点。",
+    "note": "",
+    "id": "py_9",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "以下选项中说法不正确的是",
+    "options": [
+      "C语言是静态语言,Python语言是脚本语言",
+      "编译是将源代码转换成目标代码的过程",
+      "解释是将源代码逐条转换成目标代码同时逐条运行目标代码的过程",
+      "静态语言采用解释方式执行,脚本语言采用编译方式执行"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "静态语言（如 C/C++）通常采用**编译**方式一次性将源代码编译为目标机器码再执行，而脚本语言（如 Python）通常采用**解释**方式逐条翻译并执行。D 项把两者的执行方式说反了，因此不正确。",
+    "note": "",
+    "id": "py_10",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "下面哪一个是错误描述?",
+    "options": [
+      "使用 字符串名[下标] 来获取字符串中的某个字符,例如:\nstr1 = \"hello\"\nprint(str1[0])",
+      "使用切片来获取字符串中的一些字符,如使用 字符串名[m:n:k],m表示开始下标,n表示终止下标(不包含n),k表示每隔k个元素取一个",
+      "使用len()方法测得字符的长度,如:\nstr1 = \"hello\"\nprint(len(str1))",
+      "\"100\"表示字符串,100表示数字,使用起来没有区别"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`\"100\"` 是字符串类型（`str`），`100` 是整数类型（`int`），两者在运算上完全不同：例如 `\"100\" + \"100\"` 得到 `\"100100\"`，而 `100 + 100` 得到 `200`，且两者不能直接相加。因此 D 项“使用起来没有区别”错误。",
+    "note": "",
+    "id": "py_11",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "如果 Python 程序执行时,产生了 “unexpected indent” 的错误,其原因是:",
+    "options": [
+      "代码中使用了错误的关键字",
+      "代码中缺少“:”符号",
+      "代码里的语句嵌套层次太多",
+      "代码中出现了缩进不匹配的问题"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "Python 使用缩进（通常为 4 个空格）划分代码块。`IndentationError: unexpected indent` 表示某一行出现了多余或不匹配的意外缩进，因此选 D。",
+    "note": "",
+    "id": "py_12",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "以下选项中,不是Python语言保留字的是:",
+    "options": [
+      "while",
+      "continue",
+      "goto",
+      "for"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "Python 保留字（关键字）包含 `while`、`continue`、`for` 等，但 Python 设计上不支持 `goto` 跳转语句，`goto` 不是 Python 保留字，因此选 C。",
+    "note": "",
+    "id": "py_13",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "jieba库的功能是",
+    "options": [
+      "读写表格文件",
+      "用于绘图",
+      "设计窗体界面",
+      "中文分词"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`jieba`（结巴）是 Python 中最常用的中文分词第三方库，可将中文句子切分为词语列表，常用于文本分析与词频统计，因此选 D。",
+    "note": "",
+    "id": "py_14",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "下列哪种说法是错误的？",
+    "options": [
+      "1.0+int(2*3.14))的结果是int型",
+      "在Python中16进制数用0x或0X引导",
+      "0x10转成10进制后，值为16",
+      "0x0a转成10进制后，值为10"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`int(2 * 3.14)` 结果为整数 `6`，再与浮点数 `1.0` 相加时发生隐式类型转换，结果为浮点数 `7.0`（`float` 型），而非 `int` 型，因此 A 项错误。十六进制以 `0x`/`0X` 开头，`0x10 = 16`、`0x0a = 10` 均正确。",
+    "note": "",
+    "id": "py_15",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，运行结果是（ ）。\n```python\ndef split(s):\n    return s.split(\"a\")\n\ns = \"Happy birthday to you!\"\nprint(split(s))\n```",
+    "options": [
+      "['H', 'ppy birthd', 'y to you!']",
+      "\"Happy birthday to you!\"",
+      "运行出错",
+      "['Happy', 'birthday', 'to', 'you!']"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "字符串方法 `s.split(\"a\")` 以字符 `\"a\"` 为分隔符将 `\"Happy birthday to you!\"` 切分为列表，分隔符本身会被去掉，得到 `['H', 'ppy birthd', 'y to you!']`，因此选 A。",
+    "note": "",
+    "id": "py_16",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "若vehicle = [ ['train', 'car'], ['bus', 'subway', 'ship'], ['ship', 'bicycle'],['car'] ]，则len(vehicle[1])结果是什么",
+    "options": [
+      "8",
+      "3",
+      "6",
+      "4"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "列表 `vehicle` 是二维列表，索引从 0 开始：`vehicle[1]` 为第二个子列表 `['bus', 'subway', 'ship']`，其中包含 3 个元素，因此 `len(vehicle[1])` 结果为 `3`。",
+    "note": "",
+    "id": "py_17",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "函数执行结束后返回,使用的保留字是",
+    "options": [
+      "return",
+      "break",
+      "exit",
+      "continue"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "在函数体中，使用 `return` 保留字结束函数执行并将结果返回给调用者；`break` 和 `continue` 用于循环控制，`exit` 用于退出整个程序。",
+    "note": "",
+    "id": "py_18",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "表达式3**3的值为",
+    "options": [
+      "6",
+      "27",
+      "3.3",
+      "3"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "在 Python 中，`**` 表示幂（乘方）运算符，`3 ** 3` 即 $3^3 = 3 \\times 3 \\times 3 = 27$，因此选 B。",
+    "note": "",
+    "id": "py_19",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "print(sum([2,pow(2,3)]))的运行结果为?",
+    "options": [
+      "10",
+      "7",
+      "256",
+      "512"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`pow(2, 3)` 计算 $2^3 = 8$，列表变为 `[2, 8]`，再由 `sum([2, 8])` 求和得到 `10`，因此选 A。",
+    "note": "",
+    "id": "py_20",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "字符串\"Hi,Alice\"中,字符\"A\"对应的下标位置为:",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "字符串正向索引从 `0` 开始：`\"H\"` 为 `0`，`\"i\"` 为 `1`，`\",\"` 为 `2`，`\"A\"` 实际为 `3`。（防坑提示：原题库给的答案是 C 即 `3`，注意选项顺序 A:1、B:2、C:3、D:4，索引下标从 0 数起 `H(0) i(1) ,(2) A(3)`，所以确实选 C:3！）",
+    "note": "",
+    "id": "py_21",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "以下可以只终结本次循环的保留字是()",
+    "options": [
+      "If",
+      "break",
+      "exit",
+      "continue"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`continue` 保留字用于跳过本次循环剩余代码、直接进入下一次循环判断；`break` 会直接终止整个当前循环。",
+    "note": "",
+    "id": "py_22",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "print(set([4,5,6,4,5,6]))输出结果为:",
+    "options": [
+      "set([4,5,6,4,5,6])",
+      "[4,5,6,4,5,6]",
+      "{4,5,6,4,5,6}",
+      "{4,5,6}"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`set()` 将列表 `[4, 5, 6, 4, 5, 6]` 转换为集合，集合元素具有唯一性会自动去重，输出形式为花括号 `{4, 5, 6}`，因此选 D。",
+    "note": "",
+    "id": "py_23",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "Python文件的后缀名是",
+    "options": [
+      "pdf",
+      "do",
+      "pass",
+      "py"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "Python 源代码文件的标准扩展名是 `.py`（如 `main.py`），因此选 D。",
+    "note": "",
+    "id": "py_24",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "下面代码的输出结果是（ ）。\n```python\nfor i in range(3):\n    print(2, end=\",\")\n```",
+    "options": [
+      "2，2，2，",
+      "2，2，2",
+      "2  2  2",
+      "2  2  2，"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`range(3)` 依次生成 `0, 1, 2` 共循环 3 次；每次执行 `print(2, end=',')` 都会输出数字 `2` 并以逗号结尾（不换行），因此最终输出 `2,2,2,`，选 A。",
+    "note": "",
+    "id": "py_25",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "导入模块的方式错误的是 (  )",
+    "options": [
+      "import numpy",
+      "from random import *",
+      "import requests as req",
+      "import localtime from time"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "从模块导入指定对象的正确语法是 `from 模块名 import 对象名`，即 `from time import localtime`。D 项把 `import` 和 `from` 写反了，语法错误。",
+    "note": "",
+    "id": "py_26",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "以下关于分支结构的描述中，错误的是？",
+    "options": [
+      "if语句中语句块执行与否依赖于条件判断",
+      "多分支结构用于设置多个判断条件以及对应的多条执行路径",
+      "if True: 的写法是不允许的",
+      "if语句中条件部分可以使用任何能够产生True和False的语句和函数"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "`if True:` 是完全合法的写法（条件恒为真，常用于调试或与 `while True:` 配合），因此 C 项“不允许”描述错误。",
+    "note": "",
+    "id": "py_27",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "single_choice",
+    "stem": "表达式 {1,2,3,4}-{2,3,5}的结果是( )。",
+    "options": [
+      "错误表达式，无法计算",
+      "{1,4}",
+      "{2,3}",
+      "{5}"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "集合支持减法 `-` 表示**差集**运算：`A - B` 返回属于 `A` 但不属于 `B` 的元素。`{1, 2, 3, 4} - {2, 3, 5}` 去掉共有的 `2, 3`，结果为 `{1, 4}`。",
+    "note": "",
+    "id": "py_28",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "已知 x = {1:10},那么执行语句 x[2] = 20之后,x的值为{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "{1:10,2:20}"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "字典支持通过 `d[key] = value` 添加新键值对。原字典 `x = {1: 10}` 执行 `x[2] = 20` 后，新增键 `2` 对应值 `20`，`x` 变为 `{1: 10, 2: 20}`。",
+    "note": "",
+    "id": "py_29",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "已知 x={1:5,2:6,3:7} ,表达式 x.get(4,8) 的值是 {{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "8"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`dict.get(key, default)` 在键存在时返回对应值，键不存在时返回 `default` 而不报错。键 `4` 不在 `x` 中，因此返回默认值 `8`。",
+    "note": "",
+    "id": "py_30",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "表达式 type(\"10\") in (int, float, complex) 的结果是{{blank_1}}。\n(5.0)",
+    "options": [],
+    "answer": [
+      [
+        "False"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`\"10\"` 加了引号，是字符串类型 `str`，而元组 `(int, float, complex)` 中都是数值类型，不包含 `str`，因此 `in` 判断结果为 `False`。",
+    "note": "",
+    "id": "py_31",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "执行下列代码后,结果为{{blank_1}}:\ndef demo(a, b, c=3, d=100):\nreturn sum((a,b,c,d))\nprint(demo(1, 2, d=3))",
+    "options": [],
+    "answer": [
+      [
+        "9"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "调用 `demo(1, 2, d=3)` 时，位置参数 `a=1, b=2`，`c` 未传参取默认值 `3`，关键字参数 `d=3`，因此 `sum((1, 2, 3, 3)) = 9`。",
+    "note": "",
+    "id": "py_32",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "表达式 type(10) in (int, float, complex) 的结果是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "True"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`10` 是整数，其类型 `type(10)` 为 `int`，在元组 `(int, float, complex)` 中，因此 `in` 判断结果为 `True`。",
+    "note": "",
+    "id": "py_33",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "表达式 [9,8,7,6].count(5) 的值是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "0"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`list.count(x)` 统计元素 `x` 在列表中出现的次数。列表 `[9, 8, 7, 6]` 中不包含 `5`，因此返回 `0`。",
+    "note": "",
+    "id": "py_34",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "已知 x=[1,2,3,4],那么x.pop(0)的结果是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "1"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`list.pop(i)` 删除并返回索引为 `i` 的元素。`x.pop(0)` 弹出索引 `0` 处的首元素 `1`，并返回 `1`（同时 `x` 变为 `[2, 3, 4]`）。",
+    "note": "",
+    "id": "py_35",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "横线处添加一个函数，使得\"%@python#*\".{{blank_1}}(\"%@#*\")结果为\"python\"",
+    "options": [],
+    "answer": [
+      [
+        "strip"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`str.strip(chars)` 用于去除字符串首尾两端出现在 `chars` 中的任意字符。`\"%@python#*\".strip(\"%@#*\" )` 会去掉开头的 `%@` 和结尾的 `#*`，得到 `\"python\"`。",
+    "note": "",
+    "id": "py_36",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "表达式 {1,2,3}<{2,3,4} 的值是 {{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "False"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "集合运算符 `<` 表示**真子集**判断。`{1, 2, 3}` 中的元素 `1` 不在 `{2, 3, 4}` 中，不是其真子集，因此结果为 `False`。",
+    "note": "",
+    "id": "py_37",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "已知eval('1*2+3')的结果是5，则表达式eval('*'.join('123'))的值是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "6"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`'*'.join('123')` 将字符 `'1'、'2'、'3'` 用 `'*'` 拼接成字符串 `'1*2*3'`，再用 `eval('1*2*3')` 计算表达式，结果为 $1 \\times 2 \\times 3 = 6$。",
+    "note": "",
+    "id": "py_38",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "表达式 len(set([1,2,3,2,5,2])) 的值是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "4"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`set([1, 2, 3, 2, 5, 2])` 自动去重后得到集合 `{1, 2, 3, 5}`，共 4 个元素，因此 `len(...)` 返回 `4`。",
+    "note": "",
+    "id": "py_39",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "横线处添加一个函数，使程序休眠3秒\nimport time\ntime.{{blank_1}}",
+    "options": [],
+    "answer": [
+      [
+        "sleep"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`time` 模块的 `time.sleep(seconds)` 函数用于让当前线程暂停（休眠）指定秒数，因此休眠 3 秒应调用 `time.sleep(3)`。",
+    "note": "",
+    "id": "py_40",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "表达式int(4**0.5)的值为{{blank_1}}",
+    "options": [],
+    "answer": [
+      [
+        "2"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`4 ** 0.5` 计算 $\\sqrt{4} = 2.0$（浮点数），再用 `int(2.0)` 转换为整数，结果为 `2`。",
+    "note": "",
+    "id": "py_41",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "带有else子句的循环如果因为执行了break语句而退出的话,则会执行else子句中的代码。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "在 Python 中，`for...else` 或 `while...else` 的 `else` 子句只有在循环**正常结束**（未被 `break` 中断）时才会执行；若因 `break` 退出，则不会执行 `else` 块，因此原说法错误。",
+    "note": "",
+    "id": "py_42",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "如果index方法没有在字符串中找到子串,则会返回-1。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "字符串的 `index()` 方法在找不到子串时会抛出 `ValueError` 异常；找不到时返回 `-1` 的是 `find()` 方法，因此原说法错误。",
+    "note": "",
+    "id": "py_43",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "已知 x = 3,那么赋值语句 x = 'abcedfg' 是无法正常执行的。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 是动态类型语言，变量只是对象的引用，没有固定类型限制。`x` 先绑定整数 `3`，再重新绑定字符串 `'abcedfg'` 完全正常，因此原说法错误。",
+    "note": "",
+    "id": "py_44",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "Python 3.x完全兼容Python 2.x。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 3.x 在设计时做了多项不向后兼容的重大改动（如 `print` 从语句改为函数、默认字符串编码为 Unicode、整数除法 `/` 返回浮点数等），并不完全兼容 Python 2.x，因此错误。",
+    "note": "",
+    "id": "py_45",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "在Python 3.x中可以使用中文作为变量名",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 3.x 默认使用 UTF-8 编码，支持 Unicode 字符作为标识符，因此可以使用中文作为变量名（虽然工程上仍推荐英文），说法正确。",
+    "note": "",
+    "id": "py_46",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "对于列表而言,在尾部追加元素比在中间位置插入元素速度更快一些,尤其是对于包含大量元素的列表。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 列表底层基于动态数组实现：尾部追加 `append()` 均摊时间复杂度为 $O(1)$，而在中间插入 `insert()` 需要移动后续所有元素，时间复杂度为 $O(n)$，因此尾部追加明显更快，说法正确。",
+    "note": "",
+    "id": "py_47",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "对于n=20,如果表达式 0 not in [n%d for d in range(2, n)] 的值为True则说明n是素数。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "列表推导式 `[n % d for d in range(2, n)]` 计算 `n` 除以 `2` 到 `n-1` 的所有余数。若 `0 not in ...` 为 `True`，说明 `n` 不能被任何 $2 \\le d < n$ 的整数整除，即 `n` 是素数，逻辑正确。",
+    "note": "",
+    "id": "py_48",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "不可以在同一台计算机上安装多个Python版本。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "同一台计算机完全可以同时安装多个不同版本的 Python（如 3.9、3.11、3.12），并通过环境变量、虚拟环境（`venv` / `conda`）或 `py` 启动器切换使用，因此原说法错误。",
+    "note": "",
+    "id": "py_49",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "Python列表中所有元素必须为相同类型的数据。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 列表是异构容器，同一个列表中可以混合存放整数、字符串、列表、字典等任意不同类型的元素（如 `[1, 'a', [2, 3]]`），因此原说法错误。",
+    "note": "",
+    "id": "py_50",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "如果仅仅是用于控制循环次数,那么使用for i in range(20)和for i in range(20, 40)的作用是等价的。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`range(20)` 生成 `0~19` 共 20 个数，`range(20, 40)` 生成 `20~39` 也是 20 个数。若循环体不使用循环变量 `i`，仅用于控制循环执行 20 次，两者完全等价，说法正确。",
+    "note": "",
+    "id": "py_51",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "不同作用域中的同名变量之间互相不影响,也就是说,在不同的作用域内可以定义同名的变量。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 采用 LEGB 作用域规则，不同作用域（例如全局作用域与函数局部作用域、或两个不同函数内部）中可以定义同名变量，默认互不干扰，说法正确。",
+    "note": "",
+    "id": "py_52",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "只有Python扩展库才需要导入以后才能使用其中的对象,Python标准库不需要导入即可使用其中的所有对象和方法。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 标准库（如 `math`、`random`、`time`、`os` 等）虽然随 Python 一起安装无需 `pip install`，但在代码中仍必须使用 `import` 导入后才能使用（只有内置函数如 `len()`、`print()` 无需导入），因此原说法错误。",
+    "note": "",
+    "id": "py_53",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "999**999这样的命令在Python中无法运行。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 的整数（`int`）支持任意精度大整数运算，只要内存足够，`999 ** 999` 可以瞬间精确算出结果而不会溢出，因此原说法错误。",
+    "note": "",
+    "id": "py_54",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "Python 3.x中input()函数的返回值都是字符串。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "在 Python 3.x 中，无论用户在控制台输入数字还是字母，`input()` 函数的返回值始终是字符串类型（`str`），需要数值运算时必须配合 `int()`、`float()` 或 `eval()` 转换，说法正确。",
+    "note": "",
+    "id": "py_55",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "定义Python函数时,如果函数中没有return语句,则默认返回空值None。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 函数执行到末尾如果没有遇到 `return` 语句（或只有空的 `return`），会自动默认返回 `None`，说法正确。",
+    "note": "",
+    "id": "py_56",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "元组可以作为字典的“键”。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "字典的键必须是不可变（可哈希）类型。元组（当其元素也均不可变时）属于不可变类型，因此可以作为字典的键，说法正确。",
+    "note": "",
+    "id": "py_57",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "Python代码的注释只有一种方式,那就是使用#符号。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 除了使用 `#` 进行单行注释外，还常用三引号（`'''...'''` 或 `\"\"\"...\"\"\"`）编写多行注释或文档字符串（docstring），因此“只有一种方式”的说法错误。",
+    "note": "",
+    "id": "py_58",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "pow(2,3)结果是5",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`pow(2, 3)` 表示计算 $2^3 = 8$，而不是 $2 + 3 = 5$，因此原说法错误。",
+    "note": "",
+    "id": "py_59",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "函数内能声明使用已有的全局变量。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "在函数内部可以通过 `global 变量名` 声明来使用并修改外部已有的全局变量，说法正确。",
+    "note": "",
+    "id": "py_60",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "下面程序的输出结果是{{blank_1}}\nli = ['python', 'java', 'c plus plus']\nli.sort(key=len)\nprint(li[0])",
+    "options": [],
+    "answer": [
+      [
+        "java"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`li.sort(key=len)` 按字符串长度升序排列列表：`\"java\"`（长度 4）、`\"python\"`（长度 6）、`\"c plus plus\"`（长度 11），因此排序后首元素 `li[0]` 为 `java`。",
+    "note": "",
+    "id": "py_61",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "fill_blank",
+    "stem": "下面程序的输出结果是{{blank_1}}\nls = [1, 2, 3, 4, 5, 6, 7, 8]\ns = {data for data in ls if data%2==0}\nprint(len(s))",
+    "options": [],
+    "answer": [
+      [
+        "4"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "集合推导式 `{data for data in ls if data % 2 == 0}` 从 `1~8` 中筛选出所有偶数，得到 `{2, 4, 6, 8}`，共 4 个元素，因此 `len(s)` 为 `4`。",
+    "note": "",
+    "id": "py_62",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "通过带if-else语句的列表推导式构建一个新列表，新列表中保留列表ls中值为偶数的元素，以及值为奇数时加1的结果，具体代码如下：\nls = [1, 2, 3, 4, 5, 6, 7, 8]\nnew_ls = [temp if temp % 2 == 0 else temp + 1 for temp in ls]\nprint(new_ls)",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "带 `if-else` 的列表推导式语法为 `[表达式1 if 条件 else 表达式2 for 变量 in 可迭代对象]`。当 `temp % 2 == 0`（偶数）时保留 `temp`，否则（奇数）取 `temp + 1`，与题意描述完全一致，正确。",
+    "note": "",
+    "id": "py_63",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "通过带if语句的列表推导式构建一个新列表，新列表中只保留列表ls中大于4的元素，如下：\nls = [1, 2, 3, 4, 5, 6, 7, 8]\nnew_ls = [temp for temp in ls if temp > 4]\nprint(new_ls)",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "带过滤条件的列表推导式 `[temp for temp in ls if temp > 4]` 遍历 `ls` 并仅保留大于 `4` 的元素（结果为 `[5, 6, 7, 8]`），语法和语义均正确。",
+    "note": "",
+    "id": "py_64",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "下面列表ls的每个元素值都会被更新为原数值的平方\nls = [1, 2, 3, 4, 5, 6, 7, 8]\nls = [data * data for data in ls]\nprint(ls)",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`ls = [data * data for data in ls]` 通过列表推导式计算出原列表每个元素的平方 `[1, 4, 9, 16, 25, 36, 49, 64]`，并重新赋值给 `ls`，因此每个元素值都更新为原值的平方，正确。",
+    "note": "",
+    "id": "py_65",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "下面代码使用列表推导式创建一个列表ls2，该列表中的每个元素是另一个列表ls中每个元素的平方\nls = [1, 2, 3, 4, 5, 6, 7, 8]\nls2 = [data * data for data in ls]\nprint(ls)\nprint(ls2)",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`ls2 = [data * data for data in ls]` 创建了一个新列表 `ls2`，其每个元素都是 `ls` 对应元素的平方，且原列表 `ls` 保持不变，描述正确。",
+    "note": "",
+    "id": "py_66",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "第1套练习题",
+    "type": "true_false",
+    "stem": "下面代码输出结果是4\nl1 = [1, 2, 3,4]\nl2 = [3, 4, 5,6]\nl3 = [x + y for x in l1 for y in l2]\nprint(len(l3))",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "嵌套列表推导式 `[x + y for x in l1 for y in l2]` 相当于两层 `for` 循环，外层 4 次 × 内层 4 次，共生成 $4 \\times 4 = 16$ 个元素，因此 `len(l3)` 是 `16` 而不是 `4`，原说法错误。",
+    "note": "",
+    "id": "py_67",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "20250608补充",
+    "type": "single_choice",
+    "stem": "下面对程序描述错误的是？\n```python\ndef factorial(n):\n    if n == 0:\n        return 1\n    else:\n        return n * f(n - 1)\n```",
+    "options": [
+      "求整数n的阶乘",
+      "factorial(5) 是函数调用",
+      "是递归函数",
+      "求任意两个数值n和n-1的乘积"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "该题考查递归阶乘函数 `factorial(n)` 的基本概念（原题干中 `f(n-1)` 为印刷笔误，实际指 `factorial(n-1)`）：其功能是求整数 `n` 的阶乘而非任意两数 `n` 与 `n-1` 的乘积，因此 D 项描述错误。",
+    "note": "",
+    "id": "py_68",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第1套 综合练习",
+    "source": "20250608补充",
+    "type": "true_false",
+    "stem": "函数内能声明使用已有的全局变量，但是不能定义新的全局变量。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "按原题库标准答案为“正确”。（防坑提示：在实际 Python 运行中，函数内部写 `global new_var; new_var = 1` 也是可以新建全局变量的；但该题库按教材简化口径判定为“正确”，期末考试按原题库记忆即可。）",
+    "note": "",
+    "id": "py_69",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "以下哪种符号用于Python中的单行注释（   ）",
+    "options": [
+      "/* */",
+      "//",
+      "#",
+      "--"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "Python 使用 `#` 符号表示单行注释，从 `#` 到行尾的内容会被解释器忽略；`/* */` 和 `//` 是 C/Java 注释，`--` 是 SQL 注释。",
+    "note": "",
+    "id": "py_70",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "要将整数123转换为浮点数，应使用的函数是（   ）",
+    "options": [
+      "int()",
+      "str()",
+      "float()",
+      "list()"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "`float(123)` 可将整数 `123` 转换为浮点数 `123.0`；`int()` 转整数，`str()` 转字符串，`list()` 转列表。",
+    "note": "",
+    "id": "py_71",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "Python中获取字符串长度的函数是（   ）",
+    "options": [
+      "len()",
+      "length()",
+      "size()",
+      "count()"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 使用内置函数 `len()` 获取字符串、列表、元组、字典、集合等容器的长度，没有 `length()` 或 `size()` 函数。",
+    "note": "",
+    "id": "py_72",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "以下哪种是Python中的浮点数（   ）",
+    "options": [
+      "5",
+      "5.0",
+      "\"5\"",
+      "[5]"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "带小数点的数字 `5.0` 是浮点数（`float`）；`5` 是整数（`int`），`\"5\"` 是字符串（`str`），`[5]` 是列表（`list`）。",
+    "note": "",
+    "id": "py_73",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "if-elif-else语句属于Python中的哪种控制结构（   ）",
+    "options": [
+      "顺序结构",
+      "选择结构",
+      "循环结构",
+      "递归结构"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`if-elif-else` 根据不同条件执行对应的代码分支，属于**选择结构**（分支结构）。",
+    "note": "",
+    "id": "py_74",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "for循环中使用range(1,6)会生成的数字序列是（   ）",
+    "options": [
+      "1,2,3,4,5,6",
+      "1,2,3,4,5",
+      "0,1,2,3,4,5",
+      "0,1,2,3,4"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`range(start, stop)` 生成**左闭右开**区间 `[start, stop)` 的整数序列，因此 `range(1, 6)` 生成 `1, 2, 3, 4, 5`（不包含 6）。",
+    "note": "",
+    "id": "py_75",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "Python中字典的键值对使用哪种符号表示（   ）",
+    "options": [
+      "[]",
+      "()",
+      "{}",
+      "<>"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "Python 字典使用花括号 `{}` 包裹键值对（如 `{'a': 1}`）；`[]` 用于列表，`()` 用于元组。",
+    "note": "",
+    "id": "py_76",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "要退出当前循环，应使用的语句是（   ）",
+    "options": [
+      "continue",
+      "break",
+      "exit",
+      "stop"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`break` 语句用于立即终止并跳出当前所在循环；`continue` 只是跳过本次迭代进入下一次循环。",
+    "note": "",
+    "id": "py_77",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "以下哪种方法可以去除字符串两端的空格（   ）",
+    "options": [
+      "strip()",
+      "replace()",
+      "split()",
+      "upper()"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`str.strip()` 默认去除字符串首尾两端的空白字符（空格、制表符、换行符等）；`replace()` 用于替换，`split()` 用于分割，`upper()` 用于转大写。",
+    "note": "",
+    "id": "py_78",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "Python中定义函数使用的关键字是（   ）",
+    "options": [
+      "function",
+      "def",
+      "func",
+      "define"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 定义普通函数必须使用关键字 `def`（如 `def foo():`），不是 `function` 或 `func`。",
+    "note": "",
+    "id": "py_79",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "列表推导式的语法格式中，用于过滤条件的关键字是（   ）",
+    "options": [
+      "while",
+      "for",
+      "if",
+      "in"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "列表推导式 `[expr for x in iterable if condition]` 中使用 `if` 关键字指定元素的过滤条件。",
+    "note": "",
+    "id": "py_80",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "将浮点数123.45转换为整数，使用int()函数后结果是（   ）",
+    "options": [
+      "123",
+      "124",
+      "123.45",
+      "\"123\""
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`int()` 将浮点数转为整数时采用**向零截断**（直接去掉小数部分，不四舍五入），因此 `int(123.45)` 结果为 `123`。",
+    "note": "",
+    "id": "py_81",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "while循环的执行条件是（   ）",
+    "options": [
+      "条件为假时执行",
+      "条件为真时执行",
+      "无条件循环执行",
+      "只执行一次"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`while` 循环在条件表达式求值为真（`True`）时反复执行循环体，直到条件变为假（`False`）或遇到 `break` 才退出。",
+    "note": "",
+    "id": "py_82",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "Python中字符串反转的正确方式是（   ）",
+    "options": [
+      "reverse(str)",
+      "str.reverse()",
+      "str[::-1]",
+      "reversed(str)"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "Python 字符串不可变，没有 `reverse()` 方法；最常用的反转写法是步长为 `-1` 的切片 `s[::-1]`（`reversed(s)` 返回的是迭代器对象，需再 `''.join()`）。",
+    "note": "",
+    "id": "py_83",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "字典中获取键对应值的方法是（   ）",
+    "options": [
+      "get()",
+      "find()",
+      "index()",
+      "value()"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "字典的 `d.get(key, default)` 方法用于根据键获取对应的值，若键不存在返回 `None` 或指定默认值。",
+    "note": "",
+    "id": "py_84",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "Lambda函数的特点是（   ）",
+    "options": [
+      "必须有函数名",
+      "只能包含一个表达式",
+      "可以包含多个循环",
+      "不能作为参数传递"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`lambda` 是匿名函数，语法为 `lambda 参数: 表达式`，函数体只能包含**单个表达式**（不能包含多条语句或循环块），且可以作为参数传递给 `sorted()`、`map()` 等高阶函数。",
+    "note": "",
+    "id": "py_85",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "以下哪种数据类型是有序且可修改的（   ）",
+    "options": [
+      "字符串",
+      "元组",
+      "列表",
+      "集合"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "列表（`list`）既有序（支持下标索引和切片）又可变（支持增删改元素）；字符串和元组不可变，集合无序。",
+    "note": "",
+    "id": "py_86",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "在循环中跳过当前迭代，继续下一次循环的语句是（   ）",
+    "options": [
+      "break",
+      "continue",
+      "skip",
+      "pass"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`continue` 用于跳过当前这次循环体中剩余未执行的语句，直接进入下一次循环迭代；`break` 会直接结束整个循环。",
+    "note": "",
+    "id": "py_87",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "格式化字符串时，保留两位小数的正确写法是（   ）",
+    "options": [
+      "{:.2f}",
+      "{.2f}",
+      "{:2f}",
+      "{2f}"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "在 `format()` 或 f-string 中，格式说明符必须以冒号 `:` 开头，`.2f` 表示保留 2 位小数的定点浮点数，因此正确写法是 `{:.2f}`。",
+    "note": "",
+    "id": "py_88",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "集合推导式的主要作用是（   ）",
+    "options": [
+      "保留重复元素",
+      "自动去重",
+      "排序",
+      "转换为列表"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "集合（`set`）本身具有元素唯一性，集合推导式 `{expr for x in iterable}` 在生成元素的同时会**自动去重**。",
+    "note": "",
+    "id": "py_89",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "Python中输入函数是（   ）",
+    "options": [
+      "input()",
+      "output()",
+      "print()",
+      "read()"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 使用内置函数 `input()` 从标准输入（键盘）读取用户输入的一行文本；`print()` 是输出函数。",
+    "note": "",
+    "id": "py_90",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "递归函数必须包含的部分是（   ）",
+    "options": [
+      "循环语句",
+      "终止条件",
+      "Lambda函数",
+      "字典操作"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "递归函数必须包含**终止条件（基例 / 递归出口）**，否则函数会无限调用自身导致栈溢出（`RecursionError`）。",
+    "note": "",
+    "id": "py_91",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "以下哪种方法不能够在列表里面新增加元素（   ）",
+    "options": [
+      "insert(i,x)",
+      "extend()方法",
+      "reverse()方法",
+      "append()方法"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "`append()`、`insert()`、`extend()` 都可以向列表中添加新元素；而 `reverse()` 只是将列表现有元素原地逆序排列，不会增加元素。",
+    "note": "",
+    "id": "py_92",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "Python中字符串转换为整数的函数是（   ）",
+    "options": [
+      "int()",
+      "str2int()",
+      "convert()",
+      "to_int()"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`int(\"123\")` 用于将数字字符串转换为整数类型，Python 中没有 `str2int()`、`convert()`、`to_int()`。",
+    "note": "",
+    "id": "py_93",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "字典推导式的语法格式使用的符号是（   ）",
+    "options": [
+      "[]",
+      "()",
+      "{}",
+      "<>"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "字典推导式使用花括号 `{}` 包裹键值对表达式，格式为 `{k: v for ...}`。",
+    "note": "",
+    "id": "py_94",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "以下哪种运算表示Python中的整除（   ）",
+    "options": [
+      "/",
+      "//",
+      "%",
+      "*"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 中 `//` 表示整除（向下取整除法），`/` 表示真除法（返回浮点数），`%` 表示取余，`*` 表示乘法。",
+    "note": "",
+    "id": "py_95",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "获取字符串首字符的正确方式是（   ）",
+    "options": [
+      "str[0]",
+      "str[1]",
+      "str.first()",
+      "str.start()"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 序列正向索引从 `0` 开始，因此获取字符串首字符的正确方式是 `str[0]`。",
+    "note": "",
+    "id": "py_96",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "Python中输出函数是（   ）",
+    "options": [
+      "input()",
+      "print()",
+      "output()",
+      "write()"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 中用于向控制台输出内容的内置函数是 `print()`。",
+    "note": "",
+    "id": "py_97",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "列表长度为10，在末尾添加元素的方法是（   ）",
+    "options": [
+      "add(‘a’)",
+      "append(‘a’)",
+      "insert(0,‘a’)",
+      "pop(‘a’)"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "在列表末尾追加单个元素的方法是 `append('a')`；`add()` 是集合的方法，`insert(0, 'a')` 是在开头插入，`pop()` 用于删除元素。",
+    "note": "",
+    "id": "py_98",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "以下哪种数据类型是无序且不可重复的（   ）",
+    "options": [
+      "列表",
+      "元组",
+      "集合",
+      "字典"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "集合（`set`）是无序且元素不可重复的数据类型；列表和元组有序且允许重复，字典存储的是键值对。",
+    "note": "",
+    "id": "py_99",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "函数参数传递时，以下哪种是按位置传递参数（   ）",
+    "options": [
+      "func(a=1, b=2)",
+      "func(1, 2)",
+      "func(*args)",
+      "func(**kwargs)"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`func(1, 2)` 按形参定义的位置顺序依次传值，属于**位置参数传递**；`func(a=1, b=2)` 是关键字（名称）传递，`*args` 和 `**kwargs` 是解包/可变参数。",
+    "note": "",
+    "id": "py_100",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "Python中字符串小写转换的方法是（   ）",
+    "options": [
+      "lower()",
+      "upper()",
+      "case()",
+      "min()"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`str.lower()` 将字符串中的所有大写字母转换为小写字母；`upper()` 则是转为大写。",
+    "note": "",
+    "id": "py_101",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "计算n的阶乘时，0的阶乘结果是（   ）",
+    "options": [
+      "0",
+      "1",
+      "不存在",
+      "报错"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "数学定义中 $0! = 1$，在编写阶乘递归函数时通常也将 `n == 0` 返回 `1` 作为递归基例。",
+    "note": "",
+    "id": "py_102",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "字典中删除某一个键值对的方法是（   ）",
+    "options": [
+      "del",
+      "remove()",
+      "keys()",
+      "items()"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "在字典中删除指定键值对可使用 `del d[key]`（或 `d.pop(key)`）；字典没有 `remove()` 方法，`keys()` 和 `items()` 仅用于获取视图。",
+    "note": "",
+    "id": "py_103",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "以下哪种是Python中的字符串（   ）",
+    "options": [
+      "123",
+      "123.45",
+      "\"123\"",
+      "[123]"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "用双引号或单引号括起来的 `\"123\"` 是字符串（`str`）；`123` 是整数，`123.45` 是浮点数，`[123]` 是列表。",
+    "note": "",
+    "id": "py_104",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "列表推导式生成列表的语法使用的符号是（   ）",
+    "options": [
+      "[]",
+      "()",
+      "{}",
+      "<>"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "列表推导式使用方括号 `[]` 包裹，例如 `[x * 2 for x in range(5)]`。",
+    "note": "",
+    "id": "py_105",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "single_choice",
+    "stem": "sorted()函数中，用于指定排序依据的参数名称是（   ）",
+    "options": [
+      "key",
+      "sort",
+      "order",
+      "by"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`sorted(iterable, key=..., reverse=...)` 中通过 `key` 参数指定一个函数，用于提取每个元素的排序比较依据。",
+    "note": "",
+    "id": "py_106",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "Python中的int()函数将浮点数转换为整数时会四舍五入。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`int()` 将浮点数转为整数时是直接截断小数部分（向零取整），不会四舍五入，例如 `int(3.9)` 结果为 `3` 而非 `4`，因此原说法错误。",
+    "note": "",
+    "id": "py_107",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "列表是有序且可修改的数据类型。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "列表（`list`）保持元素插入顺序、支持索引切片，且支持原地增删改，是有序且可变的数据类型，说法正确。",
+    "note": "",
+    "id": "py_108",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "Lambda函数可以包含多个表达式。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`lambda` 匿名函数只能包含**一个**表达式，不能包含多条语句或多个独立表达式，因此原说法错误。",
+    "note": "",
+    "id": "py_109",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "break语句用于跳过当前循环的剩余语句，继续下一次循环。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "跳过当前循环剩余语句并继续下一次循环的是 `continue` 语句；`break` 会直接跳出并终止整个循环，因此原说法错误。",
+    "note": "",
+    "id": "py_110",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "字典的键是唯一且不可修改的。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "字典中每个键必须唯一（重复键会被覆盖），且键必须是不可变（可哈希）数据类型（如字符串、数字、不可变元组），说法正确。",
+    "note": "",
+    "id": "py_111",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "len()函数可以获取字符串、列表、字典的长度。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "内置函数 `len()` 适用于所有常见容器类型：对字符串返回字符个数，对列表返回元素个数，对字典返回键值对个数，说法正确。",
+    "note": "",
+    "id": "py_112",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "集合推导式会自动去除重复元素。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "集合推导式生成的结果是 `set` 类型，利用集合元素唯一性的特性会自动去除重复元素，说法正确。",
+    "note": "",
+    "id": "py_113",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "递归函数不需要结束条件也能正常运行。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "如果递归函数没有结束条件（基例），会一直无限递归调用自身，直到触发 `RecursionError: maximum recursion depth exceeded` 报错，因此原说法错误。",
+    "note": "",
+    "id": "py_114",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "Python中的字符串是不可修改的。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 中的字符串（`str`）是不可变对象，不能通过 `s[0] = 'a'` 原地修改字符，任何修改操作都会生成新字符串，说法正确。",
+    "note": "",
+    "id": "py_115",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "true_false",
+    "stem": "while循环的执行条件是条件为假时执行循环体。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`while` 循环是在条件为**真（`True`）**时执行循环体，条件为假时结束循环，原说法把真假说反了，因此错误。",
+    "note": "",
+    "id": "py_116",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "fill_blank",
+    "stem": "Lambda函数本质是{{blank_1}}函数。",
+    "options": [],
+    "answer": [
+      [
+        "匿名"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`lambda` 函数不需要使用 `def` 定义函数名，本质上是**匿名**函数，常用于编写简短的一次性回调函数。",
+    "note": "",
+    "id": "py_117",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第2套 基础语法",
+    "source": "第2套练习题",
+    "type": "fill_blank",
+    "stem": "去除字符串两端空格的方法是{{blank_1}}()",
+    "options": [],
+    "answer": [
+      [
+        "strip"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "字符串的 `strip()` 方法用于去除首尾两端的空格（以及换行、制表符等空白字符）。",
+    "note": "",
+    "id": "py_118",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码中，能正确定义列表的是（   ）",
+    "options": [
+      "list = (1,2,3)",
+      "list = {1,2,3}",
+      "list = [1,2,3]",
+      "list = 1,2,3"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "Python 列表使用方括号 `[]` 定义，即 `list = [1, 2, 3]`；`()` 和逗号分隔是元组，`{}` 是集合。",
+    "note": "",
+    "id": "py_119",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行代码print(\"abc\" * 3)的结果是（   ）",
+    "options": [
+      "abcabc",
+      "abcabcabc",
+      "abc3",
+      "报错"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "字符串的 `*` 运算符表示重复拼接，`\"abc\" * 3` 将 `\"abc\"` 重复 3 次，输出 `abcabcabc`。",
+    "note": "",
+    "id": "py_120",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行代码print(10 % 3)的结果是（   ）",
+    "options": [
+      "3",
+      "1",
+      "3.33",
+      "0"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`%` 是取余（模）运算符，$10 \\div 3 = 3 \\cdots 1$，余数为 `1`，因此输出 `1`。",
+    "note": "",
+    "id": "py_121",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\ns = \"Python\"\nprint(s[1:4])",
+    "options": [
+      "Pyt",
+      "yth",
+      "ytho",
+      "Pyth"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "切片 `s[1:4]` 取索引 `1, 2, 3`（左闭右开，不含 4）对应的字符：`'Python'` 中索引 1 是 `'y'`、2 是 `'t'`、3 是 `'h'`，故输出 `yth`。",
+    "note": "",
+    "id": "py_122",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行代码print(bool(0))的结果是（   ）",
+    "options": [
+      "True",
+      "False",
+      "0",
+      "报错"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "在 Python 布尔转换规则中，数值 `0`、`0.0`、空字符串 `\"\"`、空列表 `[]`、`None` 均转换为 `False`，因此 `bool(0)` 为 `False`。",
+    "note": "",
+    "id": "py_123",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码执行后，输出结果是（   ）\na = [1,2,3]\na.append(4)\nprint(a)",
+    "options": [
+      "[1,2,3]",
+      "[1,2,3,4]",
+      "[4,1,2,3]",
+      "(1,2,3,4)"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`a.append(4)` 在列表 `[1, 2, 3]` 末尾追加元素 `4`，原地修改 `a` 为 `[1, 2, 3, 4]`。",
+    "note": "",
+    "id": "py_124",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码中，能正确创建字典的是（   ）",
+    "options": [
+      "dict = [1:\"a\", 2:\"b\"]",
+      "dict = (1:\"a\", 2:\"b\")",
+      "dict = {1:\"a\", 2:\"b\"}",
+      "dict = 1:\"a\", 2:\"b\""
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "字典使用花括号 `{}` 包裹 `键: 值` 对，即 `{1: \"a\", 2: \"b\"}`，因此选 C。",
+    "note": "",
+    "id": "py_125",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\nfor i in range(3):\n    print(i, end=\" \")",
+    "options": [
+      "0 1 2",
+      "1 2 3",
+      "0 1 2 3",
+      "1 2"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`range(3)` 依次产生 `0, 1, 2`，`print(i, end=\" \")` 以空格结尾不换行，因此输出 `0 1 2`。",
+    "note": "",
+    "id": "py_126",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码执行后，变量b的值是（   ）\na = \"123\"\nb = int(a) + 5",
+    "options": [
+      "\"128\"",
+      "128",
+      "1235",
+      "报错"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`int(\"123\")` 将字符串转为整数 `123`，再加 `5` 得到整数 `128`，因此选 B。",
+    "note": "",
+    "id": "py_127",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\ndef add(a, b=2):\n    return a + b\nprint(add(3))",
+    "options": [
+      "5",
+      "3",
+      "6",
+      "报错"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "函数 `add(a, b=2)` 的第二个参数 `b` 有默认值 `2`。调用 `add(3)` 时 `a=3, b=2`，返回 `3 + 2 = 5`。",
+    "note": "",
+    "id": "py_128",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码中，能正确删除列表中第一个元素2的是（   ）\n```python\nnums = [1,2,3,2]\n```",
+    "options": [
+      "nums.remove(2)",
+      "nums.delete(2)",
+      "del nums[2]",
+      "nums.pop(2)"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`nums.remove(2)` 会从左到右查找并删除列表中**第一个**值为 `2` 的元素；列表没有 `delete()` 方法，`del nums[2]` 和 `nums.pop(2)` 删除的都是索引为 `2` 的元素（即数字 `3`），因此选 A。",
+    "note": "",
+    "id": "py_129",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\ns = \"hello world\"\nprint(s.split(\" \"))",
+    "options": [
+      "\"hello\",\"world\"",
+      "[hello, world]",
+      "[\"hello\", \"world\"]",
+      "hello world"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "`\"hello world\".split(\" \")` 按空格将字符串切分为字符串列表 `['hello', 'world']`，因此选 C。",
+    "note": "",
+    "id": "py_130",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码执行后，输出结果是（   ）\ni = 0\nwhile i < 4:\n    i += 1\n    if i == 2:\n        continue\n    print(i, end=\" \")",
+    "options": [
+      "1 2 3 4",
+      "1 3 4",
+      "0 1 3 4",
+      "2 3 4"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`i` 依次自增为 `1, 2, 3, 4`：当 `i == 2` 时执行 `continue` 跳过本次 `print`，其余三次分别输出 `1`、`3`、`4`，最终输出 `1 3 4`。",
+    "note": "",
+    "id": "py_131",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行代码print(max([3,7,2,9]))的结果是（   ）",
+    "options": [
+      "3",
+      "7",
+      "9",
+      "2"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "内置函数 `max()` 返回序列中的最大值，列表 `[3, 7, 2, 9]` 的最大值是 `9`。",
+    "note": "",
+    "id": "py_132",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码中，Lambda函数定义正确的是（   ）",
+    "options": [
+      "lambda x: x*2",
+      "lambda x x*2",
+      "lambda (x): x*2",
+      "lambda x -> x*2"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 中 Lambda 函数的正确语法为 `lambda 参数列表: 表达式`，参数不需要括号、与表达式之间用冒号 `:` 分隔，因此 `lambda x: x*2` 正确。",
+    "note": "",
+    "id": "py_133",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\ntup = (1,2,3)\nprint(tup[0] + tup[-1])",
+    "options": [
+      "1",
+      "3",
+      "4",
+      "2"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "元组 `tup = (1, 2, 3)` 中，`tup[0]` 为首元素 `1`，`tup[-1]` 为尾元素 `3`，相加得 `1 + 3 = 4`。",
+    "note": "",
+    "id": "py_134",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码执行后，列表nums的结果是（   ）\nnums = [1,2,3,4]\nnums[1:3] = [5,6]\nprint(nums)",
+    "options": [
+      "[1,5,6,4]",
+      "[1,2,5,6]",
+      "[5,6,3,4]",
+      "[1,5,3,4]"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "切片赋值 `nums[1:3] = [5, 6]` 将索引 `1` 和 `2` 处的元素 `2, 3` 替换为 `5, 6`，列表变为 `[1, 5, 6, 4]`。",
+    "note": "",
+    "id": "py_135",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\ndict1 = {1:\"a\", 2:\"b\"}\nprint(dict1.get(3, \"c\"))",
+    "options": [
+      "a",
+      "b",
+      "c",
+      "报错"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "`dict1.get(3, \"c\")` 查找键 `3`，因字典 `{1: \"a\", 2: \"b\"}` 中不存在键 `3`，故返回第二个参数指定的默认值 `\"c\"`，输出 `c`。",
+    "note": "",
+    "id": "py_136",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码执行后，输出结果是（   ）\nsum = 0\nfor i in range(1, 6):\n    if i % 2 == 0:\n        sum += i\nprint(sum)",
+    "options": [
+      "15",
+      "9",
+      "6",
+      "12"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "`range(1, 6)` 生成 `1, 2, 3, 4, 5`，条件 `i % 2 == 0` 筛选出其中的偶数 `2` 和 `4`，累加和为 `2 + 4 = 6`。",
+    "note": "",
+    "id": "py_137",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行代码print(\"%.2f\" % 3.1415)的结果是（   ）",
+    "options": [
+      "3.14",
+      "3.1415",
+      "3",
+      "3.1"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`\"%.2f\" % 3.1415` 是格式化字符串输出，`.2f` 表示保留 2 位小数，结果为 `3.14`。",
+    "note": "",
+    "id": "py_138",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码中，能正确判断变量x是否在列表nums中的是（   ）",
+    "options": [
+      "if x in nums:",
+      "if nums contains x:",
+      "if x exists nums:",
+      "if nums.has(x):"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 使用成员运算符 `in` 判断元素是否在列表中，正确语法为 `if x in nums:`，没有 `contains`、`exists` 或 `has()`。",
+    "note": "",
+    "id": "py_139",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\ndef func(x):\n    x = x + 10\n    return x\na = 5\nfunc(a)\nprint(a)",
+    "options": [
+      "15",
+      "5",
+      "10",
+      "报错"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "整数是不可变对象，调用 `func(a)` 时形参 `x` 接收 `5` 并在函数内重新绑定为 `15`，不影响外部全局变量 `a`，且返回值未被接收，因此 `print(a)` 仍输出 `5`。",
+    "note": "",
+    "id": "py_140",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\ns = \"PYTHON\"\nprint(s.lower())",
+    "options": [
+      "PYTHON",
+      "python",
+      "Python",
+      "报错"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`\"PYTHON\".lower()` 将字符串中所有大写字母转为小写，输出 `python`。",
+    "note": "",
+    "id": "py_141",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码执行后，集合s的结果是（   ）\ns = {1,2,3,2,4}\nprint(s)",
+    "options": [
+      "{1,2,3,2,4}",
+      "{1,2,3,4}",
+      "[1,2,3,4]",
+      "(1,2,3,4)"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "集合 `{1, 2, 3, 2, 4}` 中的重复元素 `2` 会被自动去重，结果为 `{1, 2, 3, 4}`。",
+    "note": "",
+    "id": "py_142",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\ni = 1\nwhile i <= 3:\n    print(i, end=\"\")\n    i += 1",
+    "options": [
+      "123",
+      "1 2 3",
+      "321",
+      "1 1 1"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`i` 从 `1` 到 `3` 循环，`print(i, end=\"\")` 不换行且无间隔输出，因此结果为 `123`。",
+    "note": "",
+    "id": "py_143",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码中，能正确生成列表[2,4,6,8]的推导式是（   ）",
+    "options": [
+      "[x*2 for x in range(1,5)]",
+      "[x for x in range(2,9)]",
+      "[x+2 for x in range(4)]",
+      "[x*2 for x in range(4)]"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`range(1, 5)` 生成 `1, 2, 3, 4`，乘以 `2` 得到 `[2, 4, 6, 8]`；B 项得 `[2,3,4,5,6,7,8]`，C 项得 `[2,3,4,5]`，D 项得 `[0,2,4,6]`，故选 A。",
+    "note": "",
+    "id": "py_144",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\ndict2 = {\"name\":\"Tom\", \"age\":12}\nprint(len(dict2))",
+    "options": [
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`len(dict2)` 返回字典中键值对的个数，字典 `{\"name\": \"Tom\", \"age\": 12}` 有 2 个键值对，因此输出 `2`。",
+    "note": "",
+    "id": "py_145",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\na = 3\nb = 5\nprint(a > b and a < 10)",
+    "options": [
+      "True",
+      "False",
+      "3",
+      "5"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`a = 3, b = 5`，`a > b` 为 `False`，逻辑与 `and` 只要有一侧为 `False` 结果即为 `False`。",
+    "note": "",
+    "id": "py_146",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码执行后，输出结果是（   ）\ndef multiply(a, b):\n    return a * b\nresult = multiply(4, 5)\nprint(result)",
+    "options": [
+      "20",
+      "9",
+      "45",
+      "报错"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "调用 `multiply(4, 5)` 计算并返回 `4 * 5 = 20`，赋值给 `result` 后输出 `20`。",
+    "note": "",
+    "id": "py_147",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行代码print(type(3.14))的结果是（   ）",
+    "options": [
+      "<class 'int'>",
+      "<class 'float'>",
+      "<class 'str'>",
+      "<class 'list'>"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`3.14` 是浮点数，因此 `type(3.14)` 返回 `<class 'float'>`。",
+    "note": "",
+    "id": "py_148",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码执行后，输出结果是（   ）\ns = \"a b c\"\nprint(s.replace(\" \", \"\"))",
+    "options": [
+      "a b c",
+      "abc",
+      "\" \", \"\"",
+      "a,b,c"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`s.replace(\" \", \"\")` 将字符串中的所有空格替换为空串（即删除所有空格），`\"a b c\"` 变为 `abc`。",
+    "note": "",
+    "id": "py_149",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码中，能正确跳出循环的是（   ）",
+    "options": [
+      "for i in range(5):\n    if i == 3:\n        break\n    print(i)",
+      "for i in range(5):\n    if i == 3:\n        continue\n    print(i)",
+      "for i in range(5):\n    if i == 3:\n        pass\n    print(i)",
+      "for i in range(5):\n    if i == 3:\n        return\n    print(i)"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`break` 用于立即跳出当前循环，因此 A 项在 `i == 3` 时退出循环；`continue` 仅跳过本次迭代，`pass` 是空占位语句，`return` 只能在函数内使用。",
+    "note": "",
+    "id": "py_150",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\nnums = [10,20,30]\nprint(nums[-2])",
+    "options": [
+      "10",
+      "20",
+      "30",
+      "报错"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "负索引从列表末尾倒数：`-1` 对应 `30`，`-2` 对应倒数第二个元素 `20`，因此输出 `20`。",
+    "note": "",
+    "id": "py_151",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "以下代码执行后，输出结果是（   ）\nx = 2\ny = 3\nprint(x ** y)",
+    "options": [
+      "6",
+      "8",
+      "9",
+      "5"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`**` 是幂运算符，`2 ** 3` 即 $2^3 = 8$。",
+    "note": "",
+    "id": "py_152",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "single_choice",
+    "stem": "执行以下代码，输出结果是（   ）\nlist1 = [1,2,3]\nlist2 = list1.copy()\nlist2[0] = 10\nprint(list1)",
+    "options": [
+      "[10,2,3]",
+      "[1,2,3]",
+      "[1,10,3]",
+      "[1,2,10]"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`list1.copy()` 创建了 `list1` 的浅拷贝（一个新列表对象），修改 `list2[0] = 10` 不会影响原列表 `list1`，因此 `print(list1)` 仍输出 `[1, 2, 3]`。",
+    "note": "",
+    "id": "py_153",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行代码print(15 // 4)的结果是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "3"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`//` 是整除运算符，$15 \\div 4 = 3.75$，向下取整为 `3`。",
+    "note": "",
+    "id": "py_154",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码nums = [1,2,3]，执行nums.insert(1, 4)后，nums[2]的值是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "2"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`nums.insert(1, 4)` 在索引 `1` 处插入 `4`，列表变为 `[1, 4, 2, 3]`，此时索引 `2` 对应的元素 `nums[2]` 为 `2`。",
+    "note": "",
+    "id": "py_155",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行代码print(\"hello\".upper())的结果是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "HELLO"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`\"hello\".upper()` 将字符串全部转为大写字母，输出 `HELLO`。",
+    "note": "",
+    "id": "py_156",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码dict1 = {\"id\":1, \"name\":\"Li\"}，代码dict1[\"id\"]结果是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "1"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "通过键名索引 `dict1[\"id\"]` 获取键 `\"id\"` 对应的值，结果为 `1`。",
+    "note": "",
+    "id": "py_157",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码dict1 = {\"id\":1, \"name\":2}，代码dict1.get(\"name\")结果是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "2"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`dict1.get(\"name\")` 返回键 `\"name\"` 对应的值 `2`。",
+    "note": "",
+    "id": "py_158",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行以下代码，输出结果是{{blank_1}}。\na = 5\nb = 2\nprint(a / b)",
+    "options": [],
+    "answer": [
+      [
+        "2.5"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "Python 3 中单斜杠 `/` 是真除法，无论能否整除结果都是浮点数，`5 / 2` 输出 `2.5`。",
+    "note": "",
+    "id": "py_159",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码的输出结果是{{blank_1}}。\nfor i in range(2, 7, 2):\nprint(i,end= \"\")",
+    "options": [],
+    "answer": [
+      [
+        "246"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`range(2, 7, 2)` 从 `2` 开始、步长为 `2`、小于 `7`，依次生成 `2, 4, 6`，配合 `end=\"\"` 紧挨输出 `246`。",
+    "note": "",
+    "id": "py_160",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码结果是{{blank_1}}。\ndef subtract(a, b):\nreturn a - b\nprint(subtract(2, 0))",
+    "options": [],
+    "answer": [
+      [
+        "2"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "调用 `subtract(2, 0)` 返回 `2 - 0 = 2`，输出 `2`。",
+    "note": "",
+    "id": "py_161",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行代码print(bool(\"\"))的结果是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "False"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "空字符串 `\"\"` 的长度为 0，在布尔上下文中视为假，因此 `bool(\"\")` 返回 `False`。",
+    "note": "",
+    "id": "py_162",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码s = \"python\"，则s[-1]是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "n"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "负索引 `-1` 表示字符串的最后一个字符，`\"python\"[-1]` 为 `n`。",
+    "note": "",
+    "id": "py_163",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行以下代码，输出结果是{{blank_1}}。\ni = 0\nsum = 0\nwhile i <= 5:\n    sum += i\n    i += 1\nprint(sum)",
+    "options": [],
+    "answer": [
+      [
+        "15"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`i` 从 `0` 递增到 `5`，`sum` 累加 $0 + 1 + 2 + 3 + 4 + 5 = 15$，循环结束后输出 `15`。",
+    "note": "",
+    "id": "py_164",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码list1 = [3,1,4,2]，执行list1.sort()后，list1[-1]的值是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "4"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`list1.sort()` 将列表原地升序排列为 `[1, 2, 3, 4]`，最后一个元素 `list1[-1]` 为最大值 `4`。",
+    "note": "",
+    "id": "py_165",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行代码print(abs(-7))的结果是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "7"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`abs(-7)` 返回 `-7` 的绝对值 `7`。",
+    "note": "",
+    "id": "py_166",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行以下代码，输出结果是{{blank_1}}。\ndef func():\n    print(\"Hello\")\nfunc()",
+    "options": [],
+    "answer": [
+      [
+        "Hello"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "定义函数 `func()` 后调用 `func()`，执行其中的 `print(\"Hello\")`，输出 `Hello`。",
+    "note": "",
+    "id": "py_167",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码s = \"aabbcc\"，执行s.count(\"a\")的结果是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "2"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`s.count(\"a\")` 统计子串 `\"a\"` 在 `\"aabbcc\"` 中出现的次数，共出现 `2` 次。",
+    "note": "",
+    "id": "py_168",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行以下代码，输出结果是{{blank_1}}。\nx = 3\ny = 3\nprint(x == y and x > 2)",
+    "options": [],
+    "answer": [
+      [
+        "True"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`x = 3, y = 3`，`x == y` 为 `True` 且 `x > 2` 为 `True`，两者做 `and` 运算结果为 `True`。",
+    "note": "",
+    "id": "py_169",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行以下代码，输出结果是{{blank_1}}。\nfor i in range(4):\n    if i == 1:\n        continue\n    print(i, end=\"\")",
+    "options": [],
+    "answer": [
+      [
+        "023"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`range(4)` 依次生成 `0, 1, 2, 3`，当 `i == 1` 时 `continue` 跳过输出，其余依次紧挨打印，输出 `023`。",
+    "note": "",
+    "id": "py_170",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码dict1 = {1:\"a\", 2:\"b\"}，添加键值对3:\"c\"的代码是{{blank_1}}。",
+    "options": [],
+    "answer": [
+      [
+        "dict1[3] = \"c\""
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "向字典添加新键值对的标准写法为 `字典名[新键] = 新值`，即 `dict1[3] = \"c\"`。",
+    "note": "",
+    "id": "py_171",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "执行以下代码，输出结果是{{blank_1}}。\nlist_com = [x for x in range(5) if x % 2 == 1]\nprint(list_com)",
+    "options": [],
+    "answer": [
+      [
+        "[1,3]"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`range(5)` 生成 `0, 1, 2, 3, 4`，条件 `x % 2 == 1` 筛选出奇数 `1` 和 `3`，因此输出 `[1, 3]`。",
+    "note": "",
+    "id": "py_172",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "执行代码print(1 + \"1\")会输出\"2\"。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 是强类型语言，整数 `1` 和字符串 `\"1\"` 不能直接用 `+` 拼接或相加，执行 `1 + \"1\"` 会报 `TypeError` 异常，因此原说法错误。",
+    "note": "",
+    "id": "py_173",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "列表的append()方法会在列表末尾添加一个元素，extend()方法会将另一个可迭代对象的元素逐一添加到列表中。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`append(x)` 将 `x` 作为单个元素追加到列表末尾；`extend(iterable)` 则将可迭代对象中的每个元素逐一展开追加到末尾，说法正确。",
+    "note": "",
+    "id": "py_174",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "执行以下代码会输出5：\na = 10\ndef func():\n    global a\n    a = 5\nfunc()\nprint(a)",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "函数内部通过 `global a` 声明了全局变量 `a`，随后将全局 `a` 修改为 `5`，调用 `func()` 后外部 `print(a)` 输出 `5`，说法正确。",
+    "note": "",
+    "id": "py_175",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "字典的键可以是列表类型。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "字典的键必须是不可变（可哈希）对象，列表（`list`）是可变类型且不可哈希，不能作为字典的键，因此原说法错误。",
+    "note": "",
+    "id": "py_176",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "执行以下代码会输出1 2 3：\nfor i in range(3):\n    print(i + 1, end=\" \")",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`range(3)` 依次产生 `0, 1, 2`，每次打印 `i + 1` 并以空格分隔，输出 `1 2 3`，说法正确。",
+    "note": "",
+    "id": "py_177",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "break语句和continue语句都可以用于循环和条件语句中。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`break` 和 `continue` 只能用在循环语句（`for` / `while`）内部，不能单独用于 `if` 条件语句中，因此原说法错误。",
+    "note": "",
+    "id": "py_178",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "执行代码print(len((1,2,3,4)))的结果是4。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "元组 `(1, 2, 3, 4)` 包含 4 个元素，`len((1, 2, 3, 4))` 返回 `4`，说法正确。",
+    "note": "",
+    "id": "py_179",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "执行以下代码会输出[1,3,5]：\nnums = [1,2,3,4,5]\nnew_nums = [x for x in nums if x % 2 == 0]\nprint(new_nums)",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "推导式中的条件 `x % 2 == 0` 筛选的是**偶数**，因此输出的是 `[2, 4]` 而不是 `[1, 3, 5]`，原说法错误。",
+    "note": "",
+    "id": "py_180",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "集合中的元素是有序的，可以通过索引获取。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "集合（`set`）是无序的数据结构，不支持下标索引（如 `s[0]` 会报 `TypeError`），因此原说法错误。",
+    "note": "",
+    "id": "py_181",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "true_false",
+    "stem": "代码tup = (1,2,3)，则执行tup[0] = 4会“正常执行”。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "元组（`tuple`）是不可变类型，不能通过索引修改其元素，执行 `tup[0] = 4` 会触发 `TypeError` 异常，因此原说法错误。",
+    "note": "",
+    "id": "py_182",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "single_choice",
+    "stem": "以下描述，错误的是（   ）",
+    "options": [
+      "执行pow(3,2,5)的结果是4",
+      "字符串\"Python\"的索引下标正向递增序号中，字符\"P\"的索引是0，反向递减序号中字符\"n\"的索引是-1",
+      "执行\"Python\".center(15, \"*\")的结果是'*****Python****'",
+      "执行\"Python\".strip(\"Pn\")的结果是\"Pn\""
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`\"Python\".strip(\"Pn\")` 是去除首尾的 `'P'` 和 `'n'`，返回剩余部分 `\"ytho\"`，而不是 `\"Pn\"`，因此 D 项错误。A 项 $3^2 \\bmod 5 = 4$，B 项索引规则正确，C 项总宽 15 居中填充 `*`（左 5 个、右 4 个）均正确。",
+    "note": "",
+    "id": "py_183",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "single_choice",
+    "stem": "以下关于Python整数类型的描述，错误的是（   ）",
+    "options": [
+      "支持十进制、二进制、八进制、十六进制四种进制表示",
+      "可通过pow()函数计算出数值很大的乘方",
+      "0o123是八进制数值",
+      "十六进制表示必须以0x开头，不能用0X"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "Python 十六进制整数前缀既可以是小写 `0x` 也可以是大写 `0X`（例如 `0XFF` 完全合法），因此 D 项“不能用 0X”错误。",
+    "note": "",
+    "id": "py_184",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "single_choice",
+    "stem": "执行语句0.1 + 0.2 == 0.3的结果是（   ）",
+    "options": [
+      "True",
+      "False",
+      "0.3",
+      "报错"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "浮点数在计算机底层采用 IEEE 754 二进制存储，`0.1` 和 `0.2` 无法用二进制精确表示，`0.1 + 0.2` 实际约为 `0.30000000000000004`，与 `0.3` 不相等，因此结果为 `False`。",
+    "note": "",
+    "id": "py_185",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "single_choice",
+    "stem": "执行\"〇一二三四五六七八九十\"[::-2]的结果是（   ）",
+    "options": [
+      "\"十九七五六四三二一〇\"",
+      "\"十九七五四三二一〇\"",
+      "\"十九七五四三二一\"",
+      "\"十八六四二〇\""
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "切片 `[::-2]` 表示从字符串末尾反向每隔 2 个取一个字符：从 `'十'` 开始依次取索引 10(`十`)、8(`八`)、6(`六`)、4(`四`)、2(`二`)、0(`〇`)，结果为 `\"十八六四二〇\"`。",
+    "note": "",
+    "id": "py_186",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "single_choice",
+    "stem": "以下关于Python浮点数的描述，正确的是（   ）",
+    "options": [
+      "浮点数精度可达小数点后18位",
+      "科学计数法9.6E-5表示960000.0",
+      "round(3.14159, 3)的结果是3.142",
+      "浮点数取值范围仅为0到10^308"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "`round(3.14159, 3)` 四舍五入保留 3 位小数得 `3.142`，C 项正确。A 项双精度浮点有效数字约 15~17 位；B 项 `9.6E-5` 表示 $9.6 \\times 10^{-5} = 0.000096$；D 项浮点数可为负数，范围约为 $\\pm 1.8 \\times 10^{308}$。",
+    "note": "",
+    "id": "py_187",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "single_choice",
+    "stem": "执行divmod(23, 5)的结果是（   ）",
+    "options": [
+      "(4, 3)",
+      "4.6",
+      "3",
+      "(3, 4)"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`divmod(a, b)` 同时返回商和余数组成的二元组 `(a // b, a % b)`。$23 \\div 5$ 商 `4` 余 `3`，因此返回 `(4, 3)`。",
+    "note": "",
+    "id": "py_188",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "single_choice",
+    "stem": "以下字符串操作中，能将\"python\"转换为\"PYTHON123\"的是（   ）",
+    "options": [
+      "\"python\".upper() + \"123\"",
+      "\"python\".UPPER() + \"123\"",
+      "\"python\" + \"123\".upper()",
+      "upper(\"python\") + \"123\""
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`\"python\".upper()` 将字符串转为大写 `\"PYTHON\"`，再用 `+` 拼接 `\"123\"` 得到 `\"PYTHON123\"`。Python 区分大小写没有 `UPPER()`，也没有全局 `upper()` 函数。",
+    "note": "",
+    "id": "py_189",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "single_choice",
+    "stem": "格式化字符串\"{0:^10,.2f}\".format(1234.567)的结果是（   ）",
+    "options": [
+      "' 1,234.57 '",
+      "\"1234.57    \"",
+      "\"  1234.567  \"",
+      "\"1,234.57\""
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "格式说明符 `^10,.2f` 的含义是：总宽度 10、居中对齐（`^`）、带千位分隔逗号（`,`）、保留 2 位小数（`.2f`）。`1234.567` 格式化为 `1,234.57`（长度 8），居中后左右各补 1 个空格，得到 `' 1,234.57 '`。",
+    "note": "",
+    "id": "py_190",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "single_choice",
+    "stem": "以下关于字符串切片的描述，错误的是（   ）",
+    "options": [
+      "\"abcdef\"[1:4]表示获取索引区间[1,4)的字符",
+      "\"abcdef\"[:3]等价于\"abcdef\"[0:3]",
+      "\"abcdef\"[4:]等价于\"abcdef\"[4:len(\"abcdef\")]",
+      "\"abcdef\"[1:5:2]的结果是\"ace\""
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`\"abcdef\"[1:5:2]` 从索引 `1` 开始、到索引 `5`（不含）结束、步长为 `2`，取索引 `1` (`'b'`) 和 `3` (`'d'`)，结果为 `\"bd\"`，而不是 `\"ace\"`，因此 D 项错误。",
+    "note": "",
+    "id": "py_191",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "true_false",
+    "stem": "Python中整数类型的取值范围受系统内存限制，无法计算超过10^100的数值。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "Python 整数类型没有固定位数上限，仅受机器可用内存限制，计算 $10^{100}$ 甚至更大的数都轻而易举，因此原说法错误。",
+    "note": "",
+    "id": "py_192",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "true_false",
+    "stem": "字符串切片\"abcdefgh\"[2:6:2]的结果是\"ce\"",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`\"abcdefgh\"[2:6:2]` 取索引 `2` (`'c'`) 和索引 `4` (`'e'`)（不含索引 6），结果为 `\"ce\"`，说法正确。",
+    "note": "",
+    "id": "py_193",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "true_false",
+    "stem": "浮点数运算出现不确定尾数（如0.1+0.2=0.30000000000000004）是Python的语法错误，需通过升级解释器修复。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "浮点数运算的不确定尾数是二进制浮点表示（IEEE 754 标准）的固有特性，并非 Python 的语法错误，所有主流语言（C、Java、JS 等）都存在该现象，可通过 `round()` 或 `decimal` 模块处理，因此原说法错误。",
+    "note": "",
+    "id": "py_194",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "true_false",
+    "stem": "使用三双引号\"\"\"字符串内容\"\"\"定义的字符串，既可以表示多行字符串，也可作为多行注释使用。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "三双引号 `\"\"\"...\"\"\"` 既可以用来定义跨越多行的字符串，当它独立出现且未赋值给变量时也常被用作多行注释或函数文档字符串，说法正确。",
+    "note": "",
+    "id": "py_195",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 基本数据类型",
+    "source": "第4套·基本数据类型",
+    "type": "true_false",
+    "stem": "int(\"123.45\")和float(\"123\")都能正常执行，分别返回123和123.0。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`float(\"123\")` 可正常返回 `123.0`，但 `int(\"123.45\")` 会报 `ValueError`（`int()` 不能直接把带小数点的字符串转为整数，需先 `float()` 再 `int()`），因此原说法错误。",
+    "note": "",
+    "id": "py_196",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "single_choice",
+    "stem": "执行for i in range(3, 10, 2)，循环变量i的取值序列是（   ）",
+    "options": [
+      "[3,5,7,9]",
+      "[3,5,7]",
+      "[3,4,5,6,7,8,9]",
+      "[4,6,8]"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`range(3, 10, 2)` 从 `3` 开始、步长为 `2`、小于 `10`，依次生成 `3, 5, 7, 9`，对应序列 `[3, 5, 7, 9]`。",
+    "note": "",
+    "id": "py_197",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "single_choice",
+    "stem": "以下关于while循环的描述，错误的是（   ）",
+    "options": [
+      "循环必须通过break语句退出",
+      "循环的条件表达式始终为True时会一直执行",
+      "可以通过修改循环变量的值使条件变为False退出循环",
+      "while结构可以和for结构嵌套使用"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`while` 循环最常见的是通过循环条件自然变为 `False` 来退出，并非“必须通过 `break` 退出”，因此 A 项描述错误。",
+    "note": "",
+    "id": "py_198",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\nfor c in \"PYTHON\":\n    if c == \"H\":\n        continue\n    print(c, end=\"\")\nelse:\n    print(\"END\")\n```",
+    "options": [
+      "\"PYTONEND\"",
+      "\"PYTHEND\"",
+      "\"PYTON\"",
+      "\"PYTHONEND\""
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "遍历 `\"PYTHON\"` 时遇到 `\"H\"` 执行 `continue` 跳过打印，其余字符打印出 `PYTON`；因为循环是正常结束（没有触发 `break`），所以接着执行 `else` 块打印 `END`，最终输出 `\"PYTONEND\"`。",
+    "note": "",
+    "id": "py_199",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "single_choice",
+    "stem": "以下关于break和continue的说法，正确的是（   ）",
+    "options": [
+      "break可以退出所有嵌套循环",
+      "continue会终止整个循环的执行",
+      "循环嵌套结构中break可能出现多个",
+      "continue和break只能用于for循环"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "嵌套循环中内外层都可以各自包含 `break`，所以 C 项正确。A 项 `break` 只能退出**最内层**所在循环；B 项 `continue` 只跳过本次迭代；D 项 `break` 和 `continue` 均可用于 `for` 和 `while` 循环。",
+    "note": "",
+    "id": "py_200",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "single_choice",
+    "stem": "执行以下代码，输入abc后的输出结果是（   ）\n```python\ntry:\n    num = eval(input())\n    print(num**2)\nexcept:\n    print(\"错误\")\nfinally:\n    print(\"程序结束\")\n```",
+    "options": [
+      "\"错误\"",
+      "\"错误\\n程序结束\"",
+      "\"程序结束\"",
+      "\"abcabc\""
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "输入 `abc` 后，`eval(\"abc\")` 会把 `abc` 当作未定义变量名触发 `NameError`，跳转到 `except` 打印 `错误`；无论是否发生异常，`finally` 块都会执行并打印 `程序结束`，故分两行输出 `错误\\n程序结束`。",
+    "note": "",
+    "id": "py_201",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "single_choice",
+    "stem": "以下代码count最终是多少（   ）\n```python\ncount = 0\nwhile count < 5:\n    if count == 3:\n        break\n    count += 1\nprint(count)\n```",
+    "options": [
+      "3",
+      "4",
+      "5",
+      "0"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`count` 从 `0` 开始每次加 `1`：经过 `0 -> 1 -> 2 -> 3`，当 `count == 3` 时条件成立执行 `break` 退出循环，最终打印 `3`。",
+    "note": "",
+    "id": "py_202",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "single_choice",
+    "stem": "以下关于字符串遍历循环的描述，正确的是（   ）",
+    "options": [
+      "遍历字符串时，循环变量获取的是字符的索引",
+      "for c in \"123\":会依次将\"1\"、\"2\"、\"3\"赋值给c",
+      "不能遍历包含特殊字符的字符串",
+      "遍历空字符串时会执行一次循环体"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`for c in \"123\":` 依次取出每个字符 `\"1\"`、`\"2\"`、`\"3\"` 赋值给 `c`，B 项正确。A 项获取的是字符而非索引；C 项特殊字符也能遍历；D 项空字符串循环体执行 0 次。",
+    "note": "",
+    "id": "py_203",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "single_choice",
+    "stem": "执行\"对\" if 5>3 else \"错\"的结果是（   ）",
+    "options": [
+      "\"对\"",
+      "\"错\"",
+      "True",
+      "False"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "条件表达式 `exp1 if cond else exp2` 先判断 `5 > 3` 为 `True`，因此返回 `if` 前面的结果 `\"对\"`。",
+    "note": "",
+    "id": "py_204",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "fill_blank",
+    "stem": "执行for i in range(4): print(i, end=\"\")的输出结果是{{blank_1}}；执行for i in range(1, 5, 2): print(i, end=\"\")的输出结果是{{blank_2}}。",
+    "options": [],
+    "answer": [
+      [
+        "0123"
+      ],
+      [
+        "13"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`range(4)` 生成 `0, 1, 2, 3`，无间隔输出 `0123`；`range(1, 5, 2)` 生成 `1, 3`，无间隔输出 `13`。",
+    "note": "",
+    "id": "py_205",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "fill_blank",
+    "stem": "循环结构中，{{blank_1}}语句的作用是结束当前次循环，继续执行后续次数循环；{{blank_2}}语句的作用是跳出并结束当前整个循环。",
+    "options": [],
+    "answer": [
+      [
+        "continue"
+      ],
+      [
+        "break"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`continue` 结束当前这一次循环并进入下一次循环判断；`break` 直接跳出并终止当前所在的整个循环。",
+    "note": "",
+    "id": "py_206",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "true_false",
+    "stem": "while循环的条件表达式可以是任意能返回布尔值的表达式，当表达式为False时循环终止。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`while` 循环的条件可以是任何表达式（Python 会对其做真值判断），只要结果为 `False` 循环即终止，说法正确。",
+    "note": "",
+    "id": "py_207",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "true_false",
+    "stem": "异常处理结构中，except后面不指定异常类型时，会捕获所有类型的异常。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "不带具体异常类型的裸 `except:` 会捕获所有异常（包括常见运行时错误），说法正确。",
+    "note": "",
+    "id": "py_208",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "true_false",
+    "stem": "for循环只能用于遍历序列（如字符串、列表），不能实现计数循环。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`for` 循环配合 `range(n)` 可以非常方便地实现计数循环，因此“不能实现计数循环”的说法错误。",
+    "note": "",
+    "id": "py_209",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 控制结构",
+    "source": "第4套·控制结构",
+    "type": "true_false",
+    "stem": "二分支结构的紧凑形式exp1 if cond else exp2中，exp1和exp2只能是数值或字符串，不能是表达式。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "三元条件表达式 `exp1 if cond else exp2` 中的 `exp1` 和 `exp2` 可以是任意合法表达式（包括算术运算、函数调用等），并非只能是数值或字符串，因此原说法错误。",
+    "note": "",
+    "id": "py_210",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下关于Python集合类型的描述，错误的是（   ）",
+    "options": [
+      "集合元素无序且唯一，不可包含可变数据类型",
+      "建立空集合必须使用set()，不能使用{}",
+      "集合支持&（交）、|（并）、-（差）等运算",
+      "set(123)可以成功创建包含1、2、3的集合"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`set()` 的参数必须是**可迭代对象**（如字符串、列表、元组），而整数 `123` 不可迭代，`set(123)` 会报 `TypeError`，因此 D 项错误。",
+    "note": "",
+    "id": "py_211",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\nA = {\"a\", \"b\", 123}\nB = set(\"ab123\")\nprint(A - B, A ^ B)\n```",
+    "options": [
+      "set() {'a', 'b', 123, '1', '2', '3'}",
+      "{123} {'1', '2', '3', 123}",
+      "{123} {'a', 'b', '1', '2', '3', 123}",
+      "set() {'1', '2', '3'}"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`A = {'a', 'b', 123}`，而 `B = set('ab123') = {'a', 'b', '1', '2', '3'}`（注意 `123` 是整数，`'1','2','3'` 是字符，不相等）。差集 `A - B` 为 `{123}`；对称差集 `A ^ B`（去掉共有的 `'a','b'`）为 `{'1', '2', '3', 123}`，故选 B。",
+    "note": "",
+    "id": "py_212",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下关于集合方法的描述，正确的是（   ）",
+    "options": [
+      "S.discard(x)和S.remove(x)功能完全一致，均删除元素x",
+      "S.pop()会删除集合S中指定位置的元素",
+      "S.add(x)若x已在S中，会报错",
+      "len(S)返回集合S的元素个数"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`len(S)` 返回集合元素个数，D 项正确。A 项元素不存在时 `remove(x)` 会报错而 `discard(x)` 不会；B 项集合无序，`pop()` 随机弹出一个元素；C 项 `add(x)` 添加已存在元素时静默忽略不会报错。",
+    "note": "",
+    "id": "py_213",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下关于序列类型的描述，错误的是（   ）",
+    "options": [
+      "序列类型包括字符串、元组、列表，均支持切片操作",
+      "元组创建后不可修改，列表创建后可随意修改",
+      "序列的正向索引从1开始，反向索引从-1开始",
+      "s + t可连接两个同类型的序列"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "Python 序列（字符串、列表、元组）的**正向索引是从 `0` 开始**的，不是从 `1` 开始，因此 C 项错误。",
+    "note": "",
+    "id": "py_214",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\ntp = (1, 2, 3, 4)\nprint(tp[::-2], tp[1:3])\n```",
+    "options": [
+      "(4, 2) (2, 3)",
+      "(1, 3) (2, 3)",
+      "(4, 2) (3, 4)",
+      "(1, 3) (3, 4)"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`tp = (1, 2, 3, 4)`：`tp[::-2]` 从末尾反向步长 2 取索引 3(`4`)、1(`2`) 得 `(4, 2)`；`tp[1:3]` 取索引 1、2 得 `(2, 3)`，故选 A。",
+    "note": "",
+    "id": "py_215",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下关于列表操作的描述，错误的是（   ）",
+    "options": [
+      "ls.append(x)在列表末尾添加元素x，ls.insert(i, x)在索引i处插入x",
+      "Lt =ls.copy()会创建列表ls的深拷贝，修改新列表Lt会影响原列表ls",
+      "del ls[i:j:k]会删除列表中索引i到j（不包含j）、步长为k的元素",
+      "ls *= 2会将列表ls的元素重复2次并更新ls"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`ls.copy()` 创建的是**浅拷贝**而非深拷贝，且修改新列表 `Lt` 的顶层元素**不会**影响原列表 `ls`，因此 B 项两处都说错了，选 B。",
+    "note": "",
+    "id": "py_216",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\nls = [1, 2, 3, 4]\nls[1:3] = [5, 6, 7]\ndel ls[::2]\nprint(ls)\n```",
+    "options": [
+      "[2, 6]",
+      "[5, 7]",
+      "[6, 4]",
+      "[5, 6]"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`ls = [1, 2, 3, 4]`；`ls[1:3] = [5, 6, 7]` 把索引 1~2 的 `2, 3` 替换为 `5, 6, 7`，`ls` 变为 `[1, 5, 6, 7, 4]`；接着 `del ls[::2]` 删除索引 `0, 2, 4` 处的元素 `1, 6, 4`，剩余 `[5, 7]`，选 B。",
+    "note": "",
+    "id": "py_217",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下关于元组的描述，正确的是（   ）",
+    "options": [
+      "元组只能使用()创建，不能省略括号",
+      "元组支持ls[i] = x的赋值操作",
+      "元组继承了序列的索引、切片操作",
+      "tuple(ls)将列表ls转换为元组后，修改原列表ls会影响新元组"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "元组属于序列类型，继承了序列的索引与切片操作，C 项正确。A 项如 `t = 1, 2` 可省略括号；B 项元组不可变不支持元素赋值；D 项转换后的元组独立于原列表，修改原列表不影响元组。",
+    "note": "",
+    "id": "py_218",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\ns = \"python123\"\nprint(s.index(\"t\"), s.count(\"1\"), max(s))\n```",
+    "options": [
+      "2 1 'y'",
+      "3 1 '3'",
+      "2 2 'y'",
+      "3 2 '3'"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`s = \"python123\"`：`s.index(\"t\")` 返回 `'t'` 的下标 `2`；`s.count(\"1\")` 返回 `1`；`max(s)` 按 ASCII 码比较（小写字母 > 数字），最大字符为 `'y'`，故选 A。",
+    "note": "",
+    "id": "py_219",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下关于字典类型的描述，错误的是（   ）",
+    "options": [
+      "字典是键值对的无序集合，键唯一且不可变",
+      "可通过d[key]索引值，若key不存在会报错",
+      "d.get(key, default)若key不存在，返回default值，不会报错",
+      "字典支持+操作符，可连接两个字典"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "字典**不支持** `+` 运算符连接两个字典（会报 `TypeError`；合并字典可使用 `update()` 或 Python 3.9+ 的 `|` 运算符），因此 D 项错误。",
+    "note": "",
+    "id": "py_220",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\nd = {\"name\": \"Alice\", \"age\": 20, \"gender\": \"female\"}\nprint(d.pop(\"age\"), d.get(\"height\", 165), len(d))\n```",
+    "options": [
+      "20 165 2",
+      "20 None 2",
+      "165 20 3",
+      "None 165 3"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`d.pop(\"age\")` 删除键 `\"age\"` 并返回其值 `20`；`d.get(\"height\", 165)` 键不存在返回默认值 `165`；此时 `d` 中剩余 2 个键值对，`len(d)` 为 `2`，故选 A。",
+    "note": "",
+    "id": "py_221",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下代码中，能正确删除字典中所有键值对的是（   ）",
+    "options": [
+      "del d",
+      "d.clear()",
+      "d.popitem()",
+      "del d[:]"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "`d.clear()` 清空字典中所有键值对但保留空字典对象 `{}`；`del d` 是删除整个变量名，`popitem()` 只删一个键值对，字典不支持切片 `del d[:]`。",
+    "note": "",
+    "id": "py_222",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "关于jieba库的描述，错误的是（   ）",
+    "options": [
+      "jieba是中文分词第三方库，需要通过pip install jieba安装",
+      "jieba.lcut(s)采用精确模式分词，无冗余结果",
+      "pip install jieba这个命令使用的是国外的安装源",
+      "jieba无需安装可以直接使用"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`jieba` 是第三方中文分词库，不属于 Python 标准库，必须先通过 `pip install jieba` 安装后才能导入使用，因此 D 项“无需安装可以直接使用”错误。",
+    "note": "",
+    "id": "py_223",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下关于字典遍历的描述，正确的是（   ）",
+    "options": [
+      "for k in d:遍历的是字典d的所有值",
+      "for v in d.values():遍历的是字典d的所有键",
+      "for k, v in d.items():遍历的是字典d的所有键值对",
+      "字典无法通过遍历获取所有键值对"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "`for k, v in d.items():` 可同时遍历字典的所有键值对，C 项正确。A 项 `for k in d:` 默认遍历的是**键**而非值；B 项 `d.values()` 遍历的是**值**而非键。",
+    "note": "",
+    "id": "py_224",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\nls = [1, 2, 3, 2, 1]\ns = set(ls)\nlt = list(s)\nlt.sort(reverse=True)\nprint(lt)\n```",
+    "options": [
+      "[3, 2, 1]",
+      "[1, 2, 3]",
+      "[1, 2, 3, 2, 1]",
+      "[3, 2, 1, 2, 3]"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`set(ls)` 去重得 `{1, 2, 3}`，`list(s)` 转为列表后 `lt.sort(reverse=True)` 降序排列，最终输出 `[3, 2, 1]`。",
+    "note": "",
+    "id": "py_225",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下关于集合应用场景的描述，错误的是（   ）",
+    "options": [
+      "集合有索引下标",
+      "集合可用于数据去重，利用其元素唯一性",
+      "集合可通过list(s)转换为列表",
+      "集合是无序的"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "集合（`set`）是无序容器，**没有索引下标**，不能通过 `s[0]` 访问元素，因此 A 项描述错误。",
+    "note": "",
+    "id": "py_226",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "single_choice",
+    "stem": "以下代码中，能正确统计文本中词语出现次数的是（   ）",
+    "options": [
+      "```python\ntxt = \"I love Python I love coding\"\nwords = txt.split()\ncounts = {}\nfor word in words:\n    counts[word] = counts.get(word, 0) + 1\nprint(counts)\n```",
+      "```python\ntxt = \"I love Python I love coding\"\nwords = txt.split()\ncounts = []\nfor word in words:\n    counts.append((word, counts.count(word) + 1))\nprint(counts)\n```",
+      "```python\ntxt = \"I love Python I love coding\"\nwords = txt.split()\ncounts = {}\nfor word in words:\n    if word not in counts:\n        counts[word] = 1\nprint(counts)\n```",
+      "```python\ntxt = \"I love Python I love coding\"\nwords = txt.split()\ncounts = {}\nfor word in words:\n    counts[word] += 1\nprint(counts)\n```"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "A 项利用 `counts.get(word, 0) + 1` 在词语首次出现时取默认计数 `0` 再加 1，能准确统计词频。B 项用列表且逻辑错误；C 项只赋 1 不累加；D 项首次出现时直接 `+= 1` 会报 `KeyError`。",
+    "note": "",
+    "id": "py_227",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "fill_blank",
+    "stem": "集合操作中，S{{blank_1}}T表示求S和T的交集，S | T表示{{blank_2}}，S ^ T表示{{blank_3}}。",
+    "options": [],
+    "answer": [
+      [
+        "&"
+      ],
+      [
+        "求S和T的并集",
+        "并集"
+      ],
+      [
+        "求S和T的差集",
+        "求S和T的对称差集",
+        "对称差集",
+        "差集"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "集合运算中：`S & T` 求交集，`S | T` 求并集，`S - T` 求差集，`S ^ T` 实际求的是**对称差集**（即只在 S 或只在 T 中的元素）。（防坑提示：原题库第 3 空给出的标准答案写的是“求S和T的差集”，系统已同时兼容“求S和T的对称差集”，考试时注意按老师口径核对。）",
+    "note": "",
+    "id": "py_228",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "fill_blank",
+    "stem": "执行ls = [1, 2, 3, 4]，ls.reverse()后ls的值是{{blank_1}}；执行ls.insert(2, 5)后ls的值是{{blank_2}}；执行ls.pop(3)后ls的值是{{blank_3}}。",
+    "options": [],
+    "answer": [
+      [
+        "[4, 3, 2, 1]"
+      ],
+      [
+        "[4, 3, 5, 2, 1]"
+      ],
+      [
+        "[4, 3, 5, 1]"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "初始 `ls = [1, 2, 3, 4]`：`ls.reverse()` 原地反转得 `[4, 3, 2, 1]`；`ls.insert(2, 5)` 在索引 2 处插入 `5` 得 `[4, 3, 5, 2, 1]`；`ls.pop(3)` 删除索引 3 处的元素 `2` 得 `[4, 3, 5, 1]`。",
+    "note": "",
+    "id": "py_229",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "fill_blank",
+    "stem": "元组tp = (1, \"a\", (2, 3))，通过tp[{{blank_1}}]可获取元素\"a\"，通过tp[2][1]可获取元素{{blank_2}}。",
+    "options": [],
+    "answer": [
+      [
+        "1"
+      ],
+      [
+        "3"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "元组 `tp = (1, \"a\", (2, 3))` 索引从 0 开始：`tp[1]` 为 `\"a\"`；`tp[2]` 为嵌套元组 `(2, 3)`，其中索引 `1` 的元素 `tp[2][1]` 为 `3`。",
+    "note": "",
+    "id": "py_230",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "fill_blank",
+    "stem": "字典d = {\"math\": 90, \"english\": 85, \"chinese\": 95}，调用d.{{blank_1}}()返回的结果是dict_keys(['math', 'english', 'chinese'])，调用d.{{blank_2}}()返回的结果是dict_values([90, 85, 95])，删除\"english\"对应的键值对可使用语句{{blank_3}} d[\"english\"]（或d.{{blank_4}}(\"english\")）。",
+    "options": [],
+    "answer": [
+      [
+        "keys"
+      ],
+      [
+        "values"
+      ],
+      [
+        "del"
+      ],
+      [
+        "pop"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`d.keys()` 返回所有键视图，`d.values()` 返回所有值视图；删除指定键对应的键值对可用 `del d[\"english\"]` 或 `d.pop(\"english\")`。",
+    "note": "",
+    "id": "py_231",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "fill_blank",
+    "stem": "序列通用函数中，len(s)返回序列长度，max(s)返回最大元素，s.{{blank_1}}(x, i, j)返回序列s中从i到j位置第一次出现x的索引，s.{{blank_2}}(x)返回序列s中x出现的总次数。",
+    "options": [],
+    "answer": [
+      [
+        "index"
+      ],
+      [
+        "count"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "序列通用方法中，`s.index(x, i, j)` 查找 `x` 在区间 `[i, j)` 内首次出现的下标，`s.count(x)` 统计 `x` 出现的总次数。",
+    "note": "",
+    "id": "py_232",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "fill_blank",
+    "stem": "执行set(\"abac\")的结果是{{blank_1}}，该操作的作用是数据去重；将列表ls = [1, 2, 2, 3]去重的代码是{{blank_2}}。",
+    "options": [],
+    "answer": [
+      [
+        "{'a', 'b', 'c'}"
+      ],
+      [
+        "list(set(ls))"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`set(\"abac\")` 将字符串拆分为不重复字符集合 `{'a', 'b', 'c'}`；对列表 `ls` 去重再转回列表的经典写法是 `list(set(ls))`。",
+    "note": "",
+    "id": "py_233",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "fill_blank",
+    "stem": "列表ls = [5, 3, 7, 1, 4]，使用sort()方法排序的代码是{{blank_1}}，使用sorted()函数排序并返回新列表的代码是{{blank_2}}。",
+    "options": [],
+    "answer": [
+      [
+        "ls.sort()"
+      ],
+      [
+        "sorted(ls)"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`ls.sort()` 是列表方法，对原列表原地排序（返回 `None`）；`sorted(ls)` 是内置函数，不修改原列表而是返回一个排好序的新列表。",
+    "note": "",
+    "id": "py_234",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "fill_blank",
+    "stem": "字典d = {\"name\": \"Bob\", \"age\": 18}，通过d.get(\"gender\", \"male\")获取的值是{{blank_1}}；d.popitem()执行后d的长度是{{blank_2}}。",
+    "options": [],
+    "answer": [
+      [
+        "male"
+      ],
+      [
+        "1"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`\"gender\"` 不在字典 `d` 中，`d.get(\"gender\", \"male\")` 返回默认值 `male`；原字典有 2 个键值对，`d.popitem()` 弹出最后一个键值对后，字典长度变为 `1`。",
+    "note": "",
+    "id": "py_235",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "true_false",
+    "stem": "集合元素不可修改，因此不能向集合中添加或删除元素。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "集合中的元素本身必须是不可变类型，但**集合对象本身是可变的**，可以通过 `add()`、`remove()`、`discard()`、`pop()` 等方法添加或删除元素，因此原说法错误。",
+    "note": "",
+    "id": "py_236",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "true_false",
+    "stem": "元组中可以包含列表，但是一般不推荐这样写，因为会破坏元组“不可变、可哈希”的核心特性。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "元组语法上允许嵌套列表等可变对象，但一旦包含可变对象，该元组就不再可哈希（不能作为字典的键或放入集合），且其内部列表可被修改，违背了元组“不可变”的设计初衷，说法正确。",
+    "note": "",
+    "id": "py_237",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "true_false",
+    "stem": "下面代码是语法正确的\nt = (1,[2,3])\nprint(t)\nt[1].append(4)\nprint(t)",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "元组 `t = (1, [2, 3])` 不可改变的是其指向的两个对象引用，但 `t[1]` 本身是一个可变列表，调用 `t[1].append(4)` 修改列表内容在语法和运行上都是完全合法的，输出 `(1, [2, 3, 4])`，说法正确。",
+    "note": "",
+    "id": "py_238",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "true_false",
+    "stem": "字典的键可以是字符串、整数、元组等不可变类型，但不能是列表、集合等可变类型。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "字典底层基于哈希表实现，要求键必须是可哈希的不可变类型（如 `str`、`int`、`float`、纯不可变 `tuple`），而 `list`、`set`、`dict` 等可变类型不可哈希，不能作键，说法正确。",
+    "note": "",
+    "id": "py_239",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 组合数据类型",
+    "source": "第4套·组合数据类型",
+    "type": "true_false",
+    "stem": "ls = [1, 2, 3]和lt = ls执行后，修改lt的元素会影响ls，因为两者指向同一个列表对象。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`lt = ls` 只是让 `lt` 和 `ls` 指向内存中的同一个列表对象（别名引用，未发生拷贝），因此通过 `lt` 修改元素时 `ls` 也会同步变化，说法正确。",
+    "note": "",
+    "id": "py_240",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "以下关于Python函数定义的描述，错误的是（   ）",
+    "options": [
+      "函数定义必须使用def保留字",
+      "函数可以没有参数，但必须保留括号",
+      "函数体中必须包含return语句",
+      "函数名应遵循标识符命名规则"
+    ],
+    "answer": [
+      2
+    ],
+    "keyPoints": [],
+    "analysis": "Python 函数体中**并非必须**包含 `return` 语句；没有 `return` 时函数执行完毕会自动返回 `None`，因此 C 项错误。",
+    "note": "",
+    "id": "py_241",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\ndef fact(n, m=2):\n    s = 1\n    for i in range(1, n+1):\n        s *= i\n    return s // m\nprint(fact(5), fact(5, 3))\n```",
+    "options": [
+      "60 40",
+      "120 40",
+      "60 20",
+      "120 20"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`fact(n, m=2)` 先计算 $n!$ 再整除 `m`。$5! = 120$：`fact(5)` 使用默认 `m=2` 得 `120 // 2 = 60`；`fact(5, 3)` 得 `120 // 3 = 40`，输出 `60 40`。",
+    "note": "",
+    "id": "py_242",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "以下关于可变参数传递的描述，正确的是（   ）",
+    "options": [
+      "可变参数使用**b表示",
+      "函数定义中*b表示接收任意数量的参数，存储为元组",
+      "可变参数必须放在所有参数的最前面",
+      "调用带有可变参数的函数时，必须传入至少一个可变参数"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "函数定义中 `*b` 接收任意数量的位置参数并打包为**元组**，B 项正确。A 项 `**b` 接收的是关键字参数（打包为字典）；C 项可变参数不能放在普通位置参数前面；D 项调用时可以传 0 个可变参数（此时 `b` 为空元组 `()`）。",
+    "note": "",
+    "id": "py_243",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\ndef func(a, *b):\n    s = a\n    for item in b:\n        s *= item\n    return s\nprint(func(2, 3, 4), func(2))\n```",
+    "options": [
+      "24 2",
+      "9 2",
+      "24 0",
+      "报错"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`func(2, 3, 4)` 中 `a=2, b=(3, 4)`，连乘得 $2 \\times 3 \\times 4 = 24$；`func(2)` 中 `a=2, b=()`，循环不执行直接返回 `2`，故输出 `24 2`。",
+    "note": "",
+    "id": "py_244",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "以下关于参数传递方式的说法，正确的是（   ）",
+    "options": [
+      "位置传递时，参数顺序必须与函数定义一致",
+      "名称传递时，参数顺序必须与函数定义一致",
+      "位置传递和名称传递都跟顺序无关",
+      "可选参数必须通过名称传递"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "按位置传递参数时，实参必须严格按照函数定义时的形参顺序一一对应，A 项正确；按名称（关键字）传递时可以不按定义顺序；可选参数既可按位置也可按名称传递。",
+    "note": "",
+    "id": "py_245",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\ndef func():\n    return 1, 2, 3\na, b, c = func()\nprint(a + b + c)\n```",
+    "options": [
+      "6",
+      "(1,2,3)",
+      "123",
+      "报错"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`return 1, 2, 3` 实际返回元组 `(1, 2, 3)`，通过 `a, b, c = func()` 序列解包后 `a=1, b=2, c=3`，因此 `a + b + c = 6`。",
+    "note": "",
+    "id": "py_246",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "以下关于局部变量和全局变量的描述，正确的是（   ）",
+    "options": [
+      "局部变量只能在函数内部使用，全局变量可在整个程序中使用",
+      "局部变量和全局变量不能重名",
+      "组合数据类型的变量默认是全局变量",
+      "函数内部修改全局变量无需任何声明"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "局部变量作用域仅限于函数内部，全局变量可在整个模块内访问，A 项正确。B 项局部与全局变量允许重名（局部优先）；C 项组合类型在函数内新创建时也是局部变量；D 项在函数内给全局变量重新赋值必须先用 `global` 声明。",
+    "note": "",
+    "id": "py_247",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\nx = 10\ndef func():\n    global x\n    x += 5\n    print(x, end=\" \")\nfunc()\nprint(x)\n```",
+    "options": [
+      "15 15",
+      "15 10",
+      "10 15",
+      "报错"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "函数内用 `global x` 声明后，`x += 5` 直接将全局变量 `x` 从 `10` 修改为 `15`，函数内打印 `15 `，函数外再次 `print(x)` 也打印 `15`，最终输出 `15 15`。",
+    "note": "",
+    "id": "py_248",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "以下关于lambda函数的描述，错误的是（   ）",
+    "options": [
+      "lambda函数是匿名函数",
+      "lambda函数只能包含一条表达式",
+      "lambda函数可以有多个参数",
+      "lambda函数可以包含复杂的循环结构"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "`lambda` 匿名函数体只能是一条简单的表达式，不能包含复杂的 `for`/`while` 循环语句块，因此 D 项描述错误。",
+    "note": "",
+    "id": "py_249",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "执行以下代码的输出结果是（   ）\n```python\nf = lambda x, y: x**2 + y**2\nprint(f(3, 4))\n```",
+    "options": [
+      "25",
+      "14",
+      "(9,16)",
+      "报错"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "`f = lambda x, y: x**2 + y**2`，调用 `f(3, 4)` 计算 $3^2 + 4^2 = 9 + 16 = 25$。",
+    "note": "",
+    "id": "py_250",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "以下关于递归函数的描述，正确的是（   ）",
+    "options": [
+      "递归函数可以没有递归结束条件",
+      "要避免无限次的递归",
+      "递归函数的效率比循环高",
+      "递归函数不能调用自身"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "编写递归函数必须设置明确的终止条件以**避免无限递归**（栈溢出），B 项正确。A 项必须有结束条件；C 项递归存在函数调用栈开销，通常效率低于循环；D 项递归的定义就是函数调用自身。",
+    "note": "",
+    "id": "py_251",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "执行以下递归函数，rvs(\"Python\")的结果是（   ）\n```python\ndef rvs(s):\n    if s == \"\":\n        return s\n    else:\n        return rvs(s[1:]) + s[0]\n```",
+    "options": [
+      "\"nohtyP\"",
+      "\"Python\"",
+      "\"\"",
+      "报错"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "递归函数 `rvs(s)` 不断把首字符 `s[0]` 移到剩余子串反转结果的末尾，从而实现字符串反转，因此 `rvs(\"Python\")` 返回 `\"nohtyP\"`。",
+    "note": "",
+    "id": "py_252",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "以下关于模块化设计的描述，错误的是（   ）",
+    "options": [
+      "模块化设计遵循“分而治之”的思想",
+      "模块内部应紧耦合，模块之间应松耦合",
+      "函数是模块化设计的重要载体",
+      "模块化设计会增加代码量，降低开发效率"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "模块化设计通过拆分子问题实现代码复用、降低复杂度、提升可读性与维护效率，并不会降低开发效率，因此 D 项描述错误。",
+    "note": "",
+    "id": "py_253",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "执行以下斐波那契数列递归函数，f(4)的结果是（   ）\n```python\ndef f(n):\n    if n == 1 or n == 2:\n        return 1\n    else:\n        return f(n-1) + f(n-2)\n```",
+    "options": [
+      "8",
+      "13",
+      "5",
+      "3"
+    ],
+    "answer": [
+      3
+    ],
+    "keyPoints": [],
+    "analysis": "斐波那契数列：`f(1)=1`、`f(2)=1`、`f(3)=f(2)+f(1)=2`、`f(4)=f(3)+f(2)=2+1=3`，因此选 D。",
+    "note": "",
+    "id": "py_254",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "single_choice",
+    "stem": "以下代码中，能正确修改全局列表ls的是（   ）",
+    "options": [
+      "```python\nls = [1,2,3]\ndef func():\n    ls = [4,5,6]\nfunc()\nprint(ls)\n```",
+      "```python\nls = [1,2,3]\ndef func():\n    ls.append(4)\nfunc()\nprint(ls)\n```",
+      "```python\nls = [1,2,3]\ndef func():\n    global ls\n    ls = [4,5,6]\nprint(ls)\n```",
+      "```python\nls = [1,2,3]\ndef func(ls):\n    ls = [4,5,6]\nfunc(ls)\nprint(ls)\n```"
+    ],
+    "answer": [
+      1
+    ],
+    "keyPoints": [],
+    "analysis": "B 项通过 `ls.append(4)` 原地修改全局列表对象，打印 `[1, 2, 3, 4]`。A 项 `ls = [4,5,6]` 创建了局部变量；C 项虽然写了 `global ls` 但**从未调用 `func()`**；D 项给形参 `ls` 重新赋值不影响外部实参，故选 B。",
+    "note": "",
+    "id": "py_255",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "fill_blank",
+    "stem": "函数定义时，可选参数应放在{{blank_1}}参数之后；调用函数时，通过{{blank_2}}传递参数可以不按参数定义顺序指定参数值。",
+    "options": [],
+    "answer": [
+      [
+        "非可选"
+      ],
+      [
+        "名称"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "Python 语法规定带默认值的**可选参数**必须放在**非可选（必选）**参数之后；调用时使用**名称（关键字）**传递参数可以不按形参定义顺序指定值。",
+    "note": "",
+    "id": "py_256",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "fill_blank",
+    "stem": "执行以下代码，fact(4, 2, 3)的结果是{{blank_1}}，该函数中*b接收的参数是{{blank_2}}。\n```python\ndef fact(n, *b):\n    s = 1\n    for i in range(1, n+1):\n        s *= i\n    for item in b:\n        s *= item\n    return s\n```",
+    "options": [],
+    "answer": [
+      [
+        "144"
+      ],
+      [
+        "(2, 3)"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "调用 `fact(4, 2, 3)` 时，`n = 4`，可变参数 `*b` 接收剩余位置参数打包为元组 `(2, 3)`；先算 $4! = 24$，再依次乘以 `2` 和 `3`，得 $24 \\times 2 \\times 3 = 144$。",
+    "note": "",
+    "id": "py_257",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "fill_blank",
+    "stem": "递归函数的两个关键特征是{{blank_1}}和{{blank_2}}；若递归函数缺少基例，会导致{{blank_3}}。",
+    "options": [],
+    "answer": [
+      [
+        "递归体"
+      ],
+      [
+        "递归出口"
+      ],
+      [
+        "无限递归（栈溢出）"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "递归函数的两大核心要素是**递归体（递推关系）**和**递归出口（基例 / 终止条件）**；如果缺少基例，递归无法停止，最终会导致**无限递归（栈溢出）**。",
+    "note": "",
+    "id": "py_258",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "fill_blank",
+    "stem": "lambda x: x if x%2==0 else x+1是一个匿名函数，调用该函数传入参数5的结果是{{blank_1}}，传入参数6的结果是{{blank_2}}。",
+    "options": [],
+    "answer": [
+      [
+        "6"
+      ],
+      [
+        "6"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "匿名函数判断 `x` 是否为偶数：若是偶数返回 `x`，若是奇数返回 `x + 1`。传入 `5`（奇数）返回 `5 + 1 = 6`；传入 `6`（偶数）返回 `6`。",
+    "note": "",
+    "id": "py_259",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "fill_blank",
+    "stem": "全局变量num = 5，函数内部通过{{blank_1}}保留字声明后，才能修改该全局变量；若函数内部直接赋值num = 10，则num是{{blank_2}}变量。",
+    "options": [],
+    "answer": [
+      [
+        "global"
+      ],
+      [
+        "局部"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "函数内部要重新赋值修改全局变量，必须先用 `global` 保留字声明；若不声明直接写 `num = 10`，Python 会在函数内创建一个同名的**局部**变量。",
+    "note": "",
+    "id": "py_260",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "true_false",
+    "stem": "Python函数可以返回多个值，这些返回值本质上是一个元组。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "Python 函数 `return a, b, c` 返回多个值时，底层会自动将它们打包成一个**元组** `(a, b, c)` 返回，说法正确。",
+    "note": "",
+    "id": "py_261",
+    "courseId": "c_python"
+  },
+  {
+    "chapter": "第4套 函数",
+    "source": "第4套·函数",
+    "type": "true_false",
+    "stem": "lambda函数可以作为其他函数的参数，也可以作为返回值。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "在 Python 中函数是一等对象，`lambda` 匿名函数既可以作为实参传给 `sorted()`、`map()`、`filter()` 等函数，也可以作为外层函数的返回值，说法正确。",
+    "note": "",
+    "id": "py_262",
+    "courseId": "c_python"
+  },
+  {
+    "id": "py_263",
+    "courseId": "c_python",
+    "chapter": "第3套 综合提升",
+    "source": "第3套练习题",
+    "type": "fill_blank",
+    "stem": "代码执行的结果是{{blank_1}}。\n```python\nset1 = {1,2,3}\nset2 = {3,4,5}\nprint(len(set1.union(set2)))\n```",
+    "options": [],
+    "answer": [
+      [
+        "5"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "`set1 = {1, 2, 3}` 与 `set2 = {3, 4, 5}` 的并集 `set1.union(set2)` 为 `{1, 2, 3, 4, 5}`（重复元素 `3` 自动去重），共 5 个元素，因此 `len(...)` 输出 `5`。",
+    "note": ""
+  }
+]
