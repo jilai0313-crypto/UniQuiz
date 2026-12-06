@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v4-icon';
+const CACHE_NAME = 'uniquiz-pwa-v4-iosfix';
 const CORE_ASSETS = [
   './',
   './index.html',
