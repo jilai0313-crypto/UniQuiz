@@ -883,7 +883,28 @@
       const merged = { ...(localMap || {}) };
       Object.entries(remoteMap || {}).forEach(([k, rs]) => {
         const ls = merged[k];
-        if (!ls || (rs.updatedAt || 0) > (ls.updatedAt || 0)) merged[k] = rs;
+        if (!ls) {
+          merged[k] = rs;
+        } else {
+          const lReset = ls.resetAt || 0;
+          const rReset = rs.resetAt || 0;
+          if (rReset > lReset && rReset >= (ls.updatedAt || 0)) {
+            merged[k] = rs;
+          } else if (lReset > rReset && lReset >= (rs.updatedAt || 0)) {
+            merged[k] = ls;
+          } else {
+            const newer = (rs.updatedAt || 0) >= (ls.updatedAt || 0) ? rs : ls;
+            const older = newer === rs ? ls : rs;
+            const mergedAns = { ...(older.answers || {}), ...(newer.answers || {}) };
+            const bestIdx = Math.max(ls.index || 0, rs.index || 0);
+            merged[k] = {
+              ...newer,
+              index: Math.min(bestIdx, Math.max(0, (newer.queue || []).length - 1)),
+              answers: mergedAns,
+              updatedAt: Math.max(ls.updatedAt || 0, rs.updatedAt || 0)
+            };
+          }
+        }
       });
       return merged;
     }
@@ -984,6 +1005,7 @@
       try {
         const res = await fetch(`${state.cloudConfig.url}/rest/v1/user_study_data?on_conflict=user_id`, {
           method: 'POST',
+          keepalive: true,
           headers: {
             'apikey': state.cloudConfig.anonKey,
             'Authorization': 'Bearer ' + state.auth.accessToken,
@@ -1017,7 +1039,7 @@
     function scheduleCloudSync() {
       if (state.auth.mode !== 'cloud' || !hasCloudConfig()) return;
       clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(() => { pushToCloud(true); }, 1200);
+      cloudSyncTimer = setTimeout(() => { pushToCloud(true); }, 500);
     }
 
     function persistCurrentSession() {
@@ -1230,6 +1252,29 @@
       }
     }
 
+    function computeSmartResumeIndex(queue, savedSession) {
+      if (!queue || !queue.length) return 0;
+      const savedIdx = savedSession && typeof savedSession.index === 'number' ? savedSession.index : 0;
+      const savedAns = (savedSession && savedSession.answers) || {};
+      // Find first question in queue that hasn't been attempted (neither in savedSession nor in global synced records)
+      const firstUnattempted = queue.findIndex(id => {
+        const inSess = savedAns[id] && savedAns[id].submitted;
+        const inRec = getRecord(id).attempts > 0;
+        return !inSess && !inRec;
+      });
+      if (savedSession && (savedIdx > 0 || Object.keys(savedAns).length > 0)) {
+        // If current savedIdx question was already answered on another device, advance to first unattempted
+        const curId = queue[Math.min(savedIdx, queue.length - 1)];
+        const curDone = (savedAns[curId] && savedAns[curId].submitted) || getRecord(curId).attempts > 0;
+        if (curDone && firstUnattempted > savedIdx) return firstUnattempted;
+        return Math.min(savedIdx, queue.length - 1);
+      }
+      // No saved session yet on this key, but global records synced from another device already have progress!
+      if (firstUnattempted > 0) return firstUnattempted;
+      if (firstUnattempted === -1) return queue.length - 1; // all done
+      return 0;
+    }
+
     function startSession(questionIds, title, studyMode = false, sessionKey = null, forceReset = false) {
       stopTimers();
       if (!questionIds.length) { showToast('当前筛选条件下没有题目', 'error'); return; }
@@ -1237,35 +1282,44 @@
       const existing = !forceReset && state.savedSessions[key];
       const validIds = new Set(questionIds);
 
-      if (existing && Array.isArray(existing.queue) && existing.queue.length) {
-        const keptQueue = existing.queue.filter(id => validIds.has(id));
-        const keptSet = new Set(keptQueue);
-        const mergedQueue = [...keptQueue, ...questionIds.filter(id => !keptSet.has(id))];
-        if (mergedQueue.length) {
-          state.session = {
-            key, title, queue: mergedQueue,
-            index: Math.min(existing.index || 0, mergedQueue.length - 1),
-            studyMode, shuffleOptions: existing.shuffleOptions ?? state.session.shuffleOptions,
-            showNav: false, showSettings: false, slideDir: '', sessionCompleted: false, autoNextPending: false,
-            isExam: false, examDurationSec: 0, examRemainingSec: 0, examFinished: false, examStartedAt: null,
-            answers: existing.answers || {}
-          };
-          questionShownAt = Date.now();
-          saveState();
-          state.activeView = 'practice';
-          render();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          return;
+      if (!forceReset) {
+        let mergedQueue = [...questionIds];
+        let baseAnswers = {};
+        if (existing && Array.isArray(existing.queue) && existing.queue.length) {
+          const keptQueue = existing.queue.filter(id => validIds.has(id));
+          const keptSet = new Set(keptQueue);
+          mergedQueue = [...keptQueue, ...questionIds.filter(id => !keptSet.has(id))];
+          baseAnswers = { ...(existing.answers || {}) };
         }
+        const resumeIdx = computeSmartResumeIndex(mergedQueue, existing);
+        state.session = {
+          key, title, queue: mergedQueue,
+          index: resumeIdx,
+          studyMode, shuffleOptions: existing ? (existing.shuffleOptions ?? state.session.shuffleOptions) : state.session.shuffleOptions,
+          showNav: false, showSettings: false, slideDir: '', sessionCompleted: false, autoNextPending: false,
+          isExam: false, examDurationSec: 0, examRemainingSec: 0, examFinished: false, examStartedAt: null,
+          answers: baseAnswers
+        };
+        questionShownAt = Date.now();
+        saveState();
+        state.activeView = 'practice';
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
       }
 
+      // Explicit "从头开始" (forceReset = true)
       state.session = {
         key, title, queue: [...questionIds], index: 0,
         studyMode, shuffleOptions: state.session.shuffleOptions,
         showNav: false, showSettings: false, slideDir: '', sessionCompleted: false, autoNextPending: false,
         isExam: false, examDurationSec: 0, examRemainingSec: 0, examFinished: false, examStartedAt: null,
-        answers: {}
+        answers: {},
+        resetAt: Date.now()
       };
+      if (state.savedSessions[key]) {
+        state.savedSessions[key] = { ...state.session, updatedAt: Date.now() };
+      }
       questionShownAt = Date.now();
       saveState();
       state.activeView = 'practice';
@@ -1795,8 +1849,11 @@
             ? `<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">距考 ${days} 天</span>`
             : `<span class="text-xs text-slate-400">已结课</span>`;
         const savedC = state.savedSessions['course:' + c.id];
-        const hasProg = savedC && (savedC.index > 0 || Object.keys(savedC.answers || {}).length > 0);
-        const btnLabel = hasProg ? `继续 (第${Math.min((savedC.index || 0) + 1, Math.max(1, cQs.length))}题)` : '开始刷题';
+        const cIds = cQs.map(q => q.id);
+        const cAttempted = cQs.filter(q => getRecord(q.id).attempts > 0).length;
+        const resumeIdx = computeSmartResumeIndex(cIds, savedC);
+        const hasProg = cAttempted > 0 || (savedC && (savedC.index > 0 || Object.keys(savedC.answers || {}).length > 0));
+        const btnLabel = hasProg ? `继续刷题 (第${resumeIdx + 1}题)` : '开始刷题';
 
         return `
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md hover:border-indigo-200 transition flex flex-col justify-between gap-3 ${isArch ? 'opacity-65' : ''}">
@@ -1818,10 +1875,11 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
-              <button type="button" data-course-practice="${c.id}" class="flex-1 py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1">
-                <i data-lucide="play" class="w-3.5 h-3.5"></i> ${btnLabel}
+              <button type="button" data-course-practice="${c.id}" class="flex-1 py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1 truncate">
+                <i data-lucide="play" class="w-3.5 h-3.5 shrink-0"></i> <span class="truncate">${btnLabel}</span>
               </button>
-              <button type="button" data-course-study="${c.id}" class="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">背题</button>
+              ${hasProg ? `<button type="button" data-course-restart="${c.id}" title="从第1题重新开始刷本课程" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 text-xs font-medium transition shrink-0">从头</button>` : ''}
+              <button type="button" data-course-study="${c.id}" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition shrink-0">背题</button>
               <button type="button" data-course-edit="${c.id}" title="编辑课程" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
               <button type="button" data-course-archive="${c.id}" title="${isArch ? '取消归档' : '隐藏/归档课程'}" class="p-2 rounded-xl text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"><i data-lucide="${isArch ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i></button>
             </div>
@@ -2075,7 +2133,16 @@
       document.querySelectorAll('[data-course-practice]').forEach(btn => {
         btn.addEventListener('click', () => {
           const cid = btn.dataset.coursePractice;
-          startSession(state.questions.filter(q => q.courseId === cid).map(q => q.id), getCourseById(cid).name, false, 'course:' + cid);
+          startSession(state.questions.filter(q => q.courseId === cid).map(q => q.id), getCourseById(cid).name, false, 'course:' + cid, false);
+        });
+      });
+      document.querySelectorAll('[data-course-restart]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.dataset.courseRestart;
+          const cname = getCourseById(cid).name;
+          openConfirmModal(`从第 1 题重新开始《${cname}》？`, '仅重置本次刷题位置到第 1 题，你的错题本、个人笔记与累计正确率会保留。', () => {
+            startSession(state.questions.filter(q => q.courseId === cid).map(q => q.id), cname, false, 'course:' + cid, true);
+          });
         });
       });
       document.querySelectorAll('[data-course-study]').forEach(btn => {
@@ -2437,14 +2504,16 @@
 
       const navCells = state.session.queue.map((id, idx) => {
         const a = state.session.answers[id];
-        const fl = getRecord(id).flagged;
+        const recNav = getRecord(id);
         let cls = 'bg-slate-100 text-slate-600 hover:bg-slate-200';
         if (idx === state.session.index) cls = 'bg-indigo-600 text-white ring-2 ring-indigo-300';
-        else if (fl) cls = 'bg-amber-100 text-amber-800 border border-amber-300';
+        else if (recNav.flagged) cls = 'bg-amber-100 text-amber-800 border border-amber-300';
         else if (a && a.submitted) {
           if (a.isCorrect === true) cls = 'bg-emerald-100 text-emerald-700';
           else if (a.isCorrect === false) cls = 'bg-rose-100 text-rose-700';
           else cls = 'bg-amber-100 text-amber-700';
+        } else if (!state.session.isExam && recNav.attempts > 0) {
+          cls = recNav.lastResult === 'correct' ? 'bg-emerald-100/80 text-emerald-700' : 'bg-rose-100/80 text-rose-700';
         }
         return `<button type="button" data-jump-idx="${idx}" class="w-8 h-8 rounded-lg text-xs font-semibold transition ${cls}">${idx + 1}</button>`;
       }).join('');
@@ -3944,6 +4013,19 @@
 
     document.getElementById('btn-account-entry').addEventListener('click', () => openAuthModal('login'));
     document.getElementById('modal-root').addEventListener('click', e => { if (e.target.id === 'modal-root') closeModal(); });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && state.auth.mode === 'cloud' && hasCloudConfig()) {
+        clearTimeout(cloudSyncTimer);
+        pushToCloud(true);
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      if (state.auth.mode === 'cloud' && hasCloudConfig()) {
+        clearTimeout(cloudSyncTimer);
+        pushToCloud(true);
+      }
+    });
 
     window.addEventListener('load', async () => {
       initScratchpadEvents();
