@@ -1008,7 +1008,14 @@
     }
 
     async function pushToCloud(silent = true, retried = false) {
-      if (state.auth.mode !== 'cloud' || !hasCloudConfig() || !state.auth.accessToken || !state.auth.userId) return;
+      if (!hasCloudConfig()) {
+        if (!silent) showToast('缺少云端密钥：请切到「云端配置」确认已填写 Anon Key', 'error');
+        return;
+      }
+      if (state.auth.mode !== 'cloud' || !state.auth.accessToken || !state.auth.userId) {
+        if (!silent) showToast('云端登录凭证缺失或已过期，请点击「退出/切换账号」重新登录一次', 'error');
+        return;
+      }
       state.syncStatus = 'syncing';
       state.lastSyncError = '';
       updateAccountBadge();
@@ -3796,6 +3803,7 @@
                 </span>
               </div>
               <div class="font-bold text-slate-900 text-base">${escapeHtml(state.auth.email)}</div>
+              ${state.syncStatus === 'synced' ? `<div class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">云端已同步 ✓</div>` : ''}
               ${state.lastSyncError ? `<div class="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 break-all">最近同步报错：${escapeHtml(state.lastSyncError)}</div>` : ''}
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -3858,8 +3866,13 @@
         });
         const syncNowBtn = document.getElementById('btn-sync-now');
         if (syncNowBtn) syncNowBtn.addEventListener('click', async () => {
+          syncNowBtn.disabled = true;
+          syncNowBtn.textContent = '同步中...';
           await pullFromCloud();
           await pushToCloud(false);
+          syncNowBtn.disabled = false;
+          syncNowBtn.textContent = '立即同步云端';
+          renderAuthContent();
         });
         const gotoCloudBtn = document.getElementById('btn-goto-cloud');
         if (gotoCloudBtn) gotoCloudBtn.addEventListener('click', () => { tab = 'cloud'; renderAuthContent(); });
