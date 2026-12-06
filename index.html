@@ -163,6 +163,13 @@
     .font-sz-base .q-stem-text { font-size: 1.03rem; line-height: 1.7; }
     .font-sz-lg .q-stem-text { font-size: 1.18rem; line-height: 1.75; }
 
+    .no-select-pad, .no-select-pad * {
+      -webkit-user-select: none !important;
+      user-select: none !important;
+      -webkit-touch-callout: none !important;
+      -webkit-tap-highlight-color: transparent !important;
+      touch-action: none;
+    }
     .scratch-grid {
       background-color: #ffffff;
       background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
@@ -252,7 +259,7 @@
           <button type="button" id="btn-scratch-close" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white">完成</button>
         </div>
       </div>
-      <div class="relative scratch-grid" style="height: 400px;">
+      <div class="relative scratch-grid no-select-pad" style="height: 400px;">
         <canvas id="scratchpad-canvas" class="w-full h-full touch-none cursor-crosshair block"></canvas>
       </div>
     </div>
@@ -276,7 +283,7 @@
     const CLOUD_CFG_KEY = 'uniquiz_v1_cloud_cfg_2026';
     // 填入公开的 Supabase URL 与 Anon Key（或通过云端配置弹窗保存）
     const DEFAULT_SUPABASE_URL = 'https://asqzjbrawkujzwbmoqyj.supabase.co';
-    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_PkJ9CLllZOWN8ovkET1cCA_K-Xle1wN';
+    const DEFAULT_SUPABASE_ANON_KEY = '';
 
     const TYPE_META = {
       single_choice: { label: '单选题', color: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -1499,7 +1506,15 @@
         return { x: e.clientX - rect.left, y: e.clientY - rect.top, w: baseW };
       };
 
+      // Block iPadOS Safari Apple Pencil blue text-selection / Scribble & callout menu
+      canvas.addEventListener('touchstart', e => { e.preventDefault(); }, { passive: false });
+      canvas.addEventListener('touchmove', e => { e.preventDefault(); }, { passive: false });
+      canvas.addEventListener('selectstart', e => { e.preventDefault(); });
+      canvas.addEventListener('contextmenu', e => { e.preventDefault(); });
+
       canvas.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        try { const sel = window.getSelection && window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); } catch (err) {}
         if (state.prefs.pencilOnly && e.pointerType === 'touch') return; // Apple Pencil palm rejection!
         resizeIfNeeded();
         e.preventDefault();
@@ -2566,7 +2581,7 @@
 
         ${isSplit ? `
           <!-- iPad Landscape Sticky Apple Pencil Scratchpad -->
-          <aside class="hidden lg:flex lg:col-span-5 sticky top-16 flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden fade-in">
+          <aside class="hidden lg:flex lg:col-span-5 sticky top-16 flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden fade-in no-select-pad">
             <div class="px-3.5 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2 text-xs font-bold text-slate-900">
                 <i data-lucide="pencil-line" class="w-4 h-4 text-indigo-600"></i> Apple Pencil 演草板
