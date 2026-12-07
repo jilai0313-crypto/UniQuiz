@@ -1,0 +1,17 @@
+{
+  "name": "uniquiz-v5",
+  "version": "5.1.0",
+  "private": true,
+  "description": "UniQuiz · 大学全课程智能刷题库 V5（模块化离线优先版）",
+  "scripts": {
+    "build:css": "tailwindcss -i ./css/input.css -o ./css/tailwind.css --minify",
+    "watch:css": "tailwindcss -i ./css/input.css -o ./css/tailwind.css --watch"
+  },
+  "dependencies": {
+    "katex": "0.16.11",
+    "lucide": "0.460.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}
