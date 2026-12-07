@@ -198,3 +198,12 @@ html.dark .scratch-grid {
   #print-sheet-root { display: block !important; }
   #app-root { display: none !important; }
 }
+
+/* 防止 iOS Safari / PWA 点击输入框时自动放大且不回弹 */
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
