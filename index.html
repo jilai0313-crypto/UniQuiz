@@ -326,22 +326,57 @@
     let INITIAL_COURSES = [];
     let INITIAL_QUESTIONS = [];
 
+    // V5: Zero built-in public repo banks; all real banks live in user's local device cache + Supabase cloud.
+    const SAMPLE_TEMPLATE_BUNDLE = {
+      course: {
+        id: 'c_demo_sample',
+        name: '示例课程（如何导入题库）',
+        category: '公共基础课',
+        examDate: '2026-12-30',
+        color: 'indigo'
+      },
+      questions: [
+        {
+          id: 'demo_1',
+          courseId: 'c_demo_sample',
+          chapter: '第一章 导入格式演示',
+          source: '格式示例',
+          type: 'single_choice',
+          module: 'choice',
+          stem: '在 UniQuiz 中，如何将新课程题库一键同步到你的 iPhone、iPad、vivo 手机和电脑？',
+          options: [
+            '必须手动把文件传到每台设备',
+            '在任意一台已登录设备的「题库 → JSON 导入」上传 .json 文件即可自动云同步',
+            '只能用电脑端查看，手机无法同步',
+            '每次刷题前需要重新导入'
+          ],
+          answer: [1],
+          keyPoints: [],
+          tags: ['使用指引'],
+          analysis: '上传 .json 后会自动建课并同步至你的个人云端（同时缓存在本机支持离线刷题）；还可以设置 6 位分享码或班级码共享给同班同学。',
+          note: ''
+        },
+        {
+          id: 'demo_2',
+          courseId: 'c_demo_sample',
+          chapter: '第一章 导入格式演示',
+          source: '格式示例',
+          type: 'short_answer',
+          module: 'other',
+          stem: '简述 UniQuiz V5 共享题库与个人进度的隔离机制。',
+          options: [],
+          answer: ['题库内容按课程独立存储在 course_banks 表中（创建者可凭分享码或班级码共享，同学只读订阅）；每个人的刷题记录、错题本和个人笔记完全私有，保存在各自设备本地缓存与个人进度表中。'],
+          keyPoints: ['题库按课独立存储、支持分享码/班级码只读订阅', '个人刷题记录、错题本、笔记完全私有且本地离线可用'],
+          tags: ['架构说明'],
+          analysis: '这样既能让全班同学同步同一套公共课并自动接收纠错更新，又保证每个人的私人科目和刷题记录互不干扰。',
+          note: ''
+        }
+      ]
+    };
+
     async function loadExternalQuestionBanks() {
-      try {
-        const cRes = await fetch('./data/courses.json');
-        if (!cRes.ok) throw new Error('courses.json HTTP ' + cRes.status);
-        INITIAL_COURSES = await cRes.json();
-        const banks = await Promise.all(
-          INITIAL_COURSES.map(c =>
-            fetch(`./data/${encodeURIComponent(c.id)}.json`)
-              .then(r => r.ok ? r.json() : [])
-              .catch(() => [])
-          )
-        );
-        INITIAL_QUESTIONS = banks.flat();
-      } catch (e) {
-        // Offline / fallback: keep existing cached state
-      }
+      INITIAL_COURSES = [];
+      INITIAL_QUESTIONS = [];
     }
 
     // ==================== App State ====================
@@ -355,7 +390,13 @@
     let questionShownAt = Date.now();
     let audioCtx = null;
 
+    const dirtyBankIds = new Set();
+    const deletedBankIds = new Set();
+
     let state = {
+      demoMode: false,
+      cloudSchema: 'v5', // 'v5' | 'v4_legacy'
+      bankMetaMap: {},   // courseId -> { isOwner, ownerEmail, visibility, shareCode, classCode, version }
       auth: { email: null, userId: null, accessToken: null, refreshToken: null, mode: 'guest' },
       cloudConfig: { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_ANON_KEY },
       syncStatus: 'idle',
@@ -636,6 +677,7 @@
         state.archivedCourses = Array.isArray(parsed.archivedCourses) ? parsed.archivedCourses : [];
         state.savedSessions = parsed.savedSessions || {};
         state.lastSessionKey = parsed.lastSessionKey || null;
+        state.bankMetaMap = parsed.bankMetaMap || {};
         if (parsed.prefs) state.prefs = { ...state.prefs, ...parsed.prefs };
 
         const existingCourseIds = new Set(state.courses.map(c => c.id));
@@ -694,6 +736,7 @@
       state.records = {};
       state.dailyStats = {};
       state.archivedCourses = [];
+      state.bankMetaMap = {};
       state.savedSessions = {};
       state.lastSessionKey = null;
       state.session = {
@@ -721,6 +764,7 @@
         records: state.records,
         dailyStats: state.dailyStats,
         archivedCourses: state.archivedCourses,
+        bankMetaMap: state.bankMetaMap,
         savedSessions: state.savedSessions,
         lastSessionKey: state.lastSessionKey,
         prefs: state.prefs
@@ -842,33 +886,179 @@
       return false;
     }
 
+    function markBankDirty(courseId) {
+      if (courseId) dirtyBankIds.add(courseId);
+    }
+
+    function isCourseOwner(courseId) {
+      const m = state.bankMetaMap && state.bankMetaMap[courseId];
+      return !m || m.isOwner !== false;
+    }
+
+    function genShareCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function buildProgressOnlyPayload() {
+      const notes = {};
+      state.questions.forEach(q => { if (q.note) notes[q.id] = q.note; });
+      return {
+        notes,
+        records: state.records,
+        dailyStats: state.dailyStats,
+        archivedCourses: state.archivedCourses,
+        savedSessions: state.savedSessions,
+        lastSessionKey: state.lastSessionKey,
+        prefs: state.prefs
+      };
+    }
+
+    function authHeaders(extra = {}) {
+      return {
+        'apikey': state.cloudConfig.anonKey,
+        'Authorization': 'Bearer ' + state.auth.accessToken,
+        ...extra
+      };
+    }
+
+    async function pullFromCloudLegacy() {
+      const res = await fetch(`${state.cloudConfig.url}/rest/v1/user_study_data?user_id=eq.${encodeURIComponent(state.auth.userId)}&select=payload,updated_at`, {
+        headers: authHeaders()
+      });
+      if (!res.ok) return null;
+      const rows = await res.json();
+      return (Array.isArray(rows) && rows.length && rows[0].payload) ? rows[0].payload : null;
+    }
+
     async function pullFromCloud(retried = false) {
       if (state.auth.mode !== 'cloud' || !hasCloudConfig() || !state.auth.accessToken || !state.auth.userId) return;
       state.syncStatus = 'syncing';
       state.lastSyncError = '';
       updateAccountBadge();
       try {
-        const res = await fetch(`${state.cloudConfig.url}/rest/v1/user_study_data?user_id=eq.${encodeURIComponent(state.auth.userId)}&select=payload,updated_at`, {
-          headers: { 'apikey': state.cloudConfig.anonKey, 'Authorization': 'Bearer ' + state.auth.accessToken }
-        });
-        if (res.status === 401 && !retried && await refreshCloudTokenIfNeeded()) return pullFromCloud(true);
-        if (!res.ok) {
-          const txt = await res.text().catch(() => '');
-          throw new Error(`HTTP ${res.status} ${txt.slice(0, 120)}`);
+        // Try V5 3-table pull first: course_banks (own + subscribed via RLS) & user_study_progress
+        const [banksRes, progRes] = await Promise.all([
+          fetch(`${state.cloudConfig.url}/rest/v1/course_banks?select=id,owner_id,owner_email,course_meta,questions,visibility,share_code,class_code,version,updated_at`, { headers: authHeaders() }),
+          fetch(`${state.cloudConfig.url}/rest/v1/user_study_progress?user_id=eq.${encodeURIComponent(state.auth.userId)}&select=payload,updated_at`, { headers: authHeaders() })
+        ]);
+        if ((banksRes.status === 401 || progRes.status === 401) && !retried && await refreshCloudTokenIfNeeded()) {
+          return pullFromCloud(true);
         }
-        const rows = await res.json();
+
+        // Graceful fallback if user hasn't run supabase_v5_upgrade.sql yet
+        if (banksRes.status === 404 || progRes.status === 404 || banksRes.status === 400 || progRes.status === 400) {
+          state.cloudSchema = 'v4_legacy';
+          const legacyPayload = await pullFromCloudLegacy();
+          lastCloudPullAt = Date.now();
+          if (legacyPayload) applyCloudPayload(legacyPayload, true);
+          state.syncStatus = 'synced';
+          state.lastSyncError = '';
+          render();
+          return;
+        }
+        if (!banksRes.ok || !progRes.ok) {
+          const t1 = await banksRes.text().catch(() => '');
+          const t2 = await progRes.text().catch(() => '');
+          throw new Error(`HTTP ${banksRes.status}/${progRes.status} ${(t1 || t2).slice(0, 120)}`);
+        }
+
+        state.cloudSchema = 'v5';
+        const remoteBanks = await banksRes.json();
+        const progRows = await progRes.json();
         lastCloudPullAt = Date.now();
-        if (Array.isArray(rows) && rows.length && rows[0].payload) {
-          const prevKey = state.session && state.session.key;
-          const prevActiveView = state.activeView;
-          applyCloudPayload(rows[0].payload, true);
-          // If user is currently viewing a practice session, smoothly sync to merged furthest index
-          if (prevActiveView === 'practice' && prevKey && state.savedSessions[prevKey]) {
-            const mergedSess = state.savedSessions[prevKey];
-            const bestIdx = computeSmartResumeIndex(mergedSess.queue || [], mergedSess);
-            state.session = { ...state.session, ...mergedSess, index: Math.max(mergedSess.index || 0, bestIdx), showNav: false, showSettings: false };
+
+        const hasV5Data = (Array.isArray(remoteBanks) && remoteBanks.length > 0) || (Array.isArray(progRows) && progRows.length > 0);
+        if (!hasV5Data) {
+          // Seamless auto-migration from legacy user_study_data on first V5 login
+          const legacyPayload = await pullFromCloudLegacy();
+          if (legacyPayload) {
+            applyCloudPayload(legacyPayload, true);
+            state.courses.forEach(c => dirtyBankIds.add(c.id));
+            await pushToCloud(true, false, false, true);
+            state.syncStatus = 'synced';
+            render();
+            return;
           }
         }
+
+        const prevKey = state.session && state.session.key;
+        const prevActiveView = state.activeView;
+        const progPayload = (Array.isArray(progRows) && progRows.length && progRows[0].payload) ? progRows[0].payload : {};
+
+        // Collect local notes + remote personal notes
+        const localNotes = {};
+        state.questions.forEach(q => { if (q.note) localNotes[q.id] = q.note; });
+        const mergedNotes = { ...localNotes, ...(progPayload.notes || {}) };
+
+        // Merge courses & questions: remoteBanks are authoritative for subscribed banks; preserve unsynced local dirty banks
+        const cMap = new Map();
+        const qByCourse = new Map();
+        const metaMap = { ...(state.bankMetaMap || {}) };
+
+        // Keep local dirty banks first
+        state.courses.forEach(c => {
+          if (dirtyBankIds.has(c.id) && !deletedBankIds.has(c.id)) {
+            cMap.set(c.id, c);
+            qByCourse.set(c.id, state.questions.filter(q => q.courseId === c.id));
+          }
+        });
+
+        // Apply remote banks (both own & subscribed!)
+        (Array.isArray(remoteBanks) ? remoteBanks : []).forEach(b => {
+          if (deletedBankIds.has(b.id)) return;
+          const isOwner = b.owner_id === state.auth.userId;
+          metaMap[b.id] = {
+            isOwner,
+            ownerEmail: b.owner_email || '',
+            visibility: b.visibility || 'private',
+            shareCode: b.share_code || '',
+            classCode: b.class_code || '',
+            version: b.version || 1
+          };
+          if (dirtyBankIds.has(b.id) && isOwner) return; // local edit pending push
+          const meta = b.course_meta || {};
+          cMap.set(b.id, {
+            id: b.id,
+            name: meta.name || b.id,
+            category: meta.category || '专业必修课',
+            examDate: meta.examDate || '',
+            color: meta.color || 'indigo'
+          });
+          const qs = (Array.isArray(b.questions) ? b.questions : []).map(q => ({
+            ...q,
+            courseId: b.id,
+            note: mergedNotes[q.id] || q.note || ''
+          }));
+          qByCourse.set(b.id, qs);
+        });
+
+        const mergedCourses = [...cMap.values()];
+        const mergedQuestions = [...qByCourse.values()].flat();
+        state.bankMetaMap = metaMap;
+
+        hydrateUserData({
+          courses: mergedCourses,
+          questions: mergedQuestions,
+          bankMetaMap: metaMap,
+          records: mergeRecordsMap(state.records, progPayload.records),
+          dailyStats: mergeDailyStats(state.dailyStats, progPayload.dailyStats),
+          archivedCourses: Array.isArray(progPayload.archivedCourses) ? progPayload.archivedCourses : state.archivedCourses,
+          savedSessions: mergeSessionsMap(state.savedSessions, progPayload.savedSessions),
+          lastSessionKey: progPayload.lastSessionKey || state.lastSessionKey || null,
+          prefs: progPayload.prefs ? { ...state.prefs, ...progPayload.prefs } : state.prefs
+        });
+
+        if (prevActiveView === 'practice' && prevKey && state.savedSessions[prevKey]) {
+          const mergedSess = state.savedSessions[prevKey];
+          const bestIdx = computeSmartResumeIndex(mergedSess.queue || [], mergedSess);
+          state.session = { ...state.session, ...mergedSess, index: Math.max(mergedSess.index || 0, bestIdx), showNav: false, showSettings: false };
+        }
+
+        applyTheme();
+        kvSet(getActiveStorageKey(), { isLeanPayload: true, ...buildSyncPayload() });
         state.syncStatus = 'synced';
         state.lastSyncError = '';
         render();
@@ -879,53 +1069,157 @@
       }
     }
 
-    async function pushToCloud(silent = true, retried = false, isExiting = false) {
+    async function pushToCloud(silent = true, retried = false, isExiting = false, forceAllBanks = false) {
       if (!hasCloudConfig()) {
         if (!silent) showToast('缺少云端密钥：请切到「云端配置」确认已填写 Anon Key', 'error');
         return;
       }
       if (state.auth.mode !== 'cloud' || !state.auth.accessToken || !state.auth.userId) {
-        if (!silent) showToast('云端登录凭证缺失或已过期，请点击「退出/切换账号」重新登录一次', 'error');
+        if (!silent) showToast('云端登录凭证缺失或已过期，请重新登录', 'error');
         return;
       }
       state.syncStatus = 'syncing';
       state.lastSyncError = '';
       updateAccountBadge();
       try {
-        const bodyStr = JSON.stringify({
+        if (state.cloudSchema === 'v4_legacy') {
+          const bodyStr = JSON.stringify({
+            user_id: state.auth.userId,
+            email: state.auth.email,
+            payload: buildSyncPayload(),
+            updated_at: new Date().toISOString()
+          });
+          const fetchOpts = {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' }),
+            body: bodyStr
+          };
+          if (isExiting && bodyStr.length < 55000) fetchOpts.keepalive = true;
+          const res = await fetch(`${state.cloudConfig.url}/rest/v1/user_study_data?on_conflict=user_id`, fetchOpts);
+          if (res.status === 401 && !retried && await refreshCloudTokenIfNeeded()) return pushToCloud(silent, true, isExiting, forceAllBanks);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          state.syncStatus = 'synced';
+          updateAccountBadge();
+          if (!silent) showToast('已同步到云端', 'success');
+          return;
+        }
+
+        // V5: 1) Always push lightweight personal progress (only a few KB!)
+        const progBody = JSON.stringify({
           user_id: state.auth.userId,
           email: state.auth.email,
-          payload: buildSyncPayload(),
+          payload: buildProgressOnlyPayload(),
           updated_at: new Date().toISOString()
         });
-        const fetchOpts = {
+        const progOpts = {
           method: 'POST',
-          headers: {
-            'apikey': state.cloudConfig.anonKey,
-            'Authorization': 'Bearer ' + state.auth.accessToken,
-            'Content-Type': 'application/json',
-            'Prefer': 'resolution=merge-duplicates'
-          },
-          body: bodyStr
+          headers: authHeaders({ 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' }),
+          body: progBody
         };
-        // Avoid browser 64KB keepalive limit on large payloads
-        if (isExiting && bodyStr.length < 55000) fetchOpts.keepalive = true;
-        const res = await fetch(`${state.cloudConfig.url}/rest/v1/user_study_data?on_conflict=user_id`, fetchOpts);
-        if (res.status === 401 && !retried && await refreshCloudTokenIfNeeded()) return pushToCloud(silent, true);
-        if (!res.ok) {
-          const txt = await res.text().catch(() => '');
-          throw new Error(`HTTP ${res.status} ${txt.slice(0, 120)}`);
+        if (isExiting && progBody.length < 55000) progOpts.keepalive = true;
+        const pRes = await fetch(`${state.cloudConfig.url}/rest/v1/user_study_progress?on_conflict=user_id`, progOpts);
+        if (pRes.status === 401 && !retried && await refreshCloudTokenIfNeeded()) return pushToCloud(silent, true, isExiting, forceAllBanks);
+        if (pRes.status === 404 || pRes.status === 400) {
+          state.cloudSchema = 'v4_legacy';
+          return pushToCloud(silent, retried, isExiting, forceAllBanks);
         }
+        if (!pRes.ok) {
+          const txt = await pRes.text().catch(() => '');
+          throw new Error(`进度同步失败 HTTP ${pRes.status} ${txt.slice(0, 100)}`);
+        }
+
+        // V5: 2) Push only dirty owned course banks (never overwrite subscribed banks!)
+        const targetIds = forceAllBanks
+          ? state.courses.filter(c => isCourseOwner(c.id)).map(c => c.id)
+          : [...dirtyBankIds].filter(cid => isCourseOwner(cid));
+
+        for (const cid of targetIds) {
+          const course = state.courses.find(c => c.id === cid);
+          if (!course) { dirtyBankIds.delete(cid); continue; }
+          const meta = state.bankMetaMap[cid] || { isOwner: true, visibility: 'private', shareCode: '', classCode: '', version: 0 };
+          const nextVer = (meta.version || 0) + 1;
+          const cleanQs = state.questions.filter(q => q.courseId === cid).map(q => ({ ...q, note: '' }));
+          const bRes = await fetch(`${state.cloudConfig.url}/rest/v1/course_banks?on_conflict=id`, {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' }),
+            body: JSON.stringify({
+              id: cid,
+              owner_id: state.auth.userId,
+              owner_email: state.auth.email,
+              course_meta: course,
+              questions: cleanQs,
+              visibility: meta.visibility || 'private',
+              share_code: meta.shareCode || null,
+              class_code: meta.classCode || null,
+              version: nextVer,
+              updated_at: new Date().toISOString()
+            })
+          });
+          if (!bRes.ok) {
+            const txt = await bRes.text().catch(() => '');
+            throw new Error(`题库《${course.name}》同步失败 HTTP ${bRes.status} ${txt.slice(0, 100)}`);
+          }
+          state.bankMetaMap[cid] = { ...meta, isOwner: true, ownerEmail: state.auth.email, version: nextVer };
+          dirtyBankIds.delete(cid);
+        }
+
+        // V5: 3) Process deleted owned banks
+        for (const cid of [...deletedBankIds]) {
+          await fetch(`${state.cloudConfig.url}/rest/v1/course_banks?id=eq.${encodeURIComponent(cid)}&owner_id=eq.${encodeURIComponent(state.auth.userId)}`, {
+            method: 'DELETE',
+            headers: authHeaders()
+          }).catch(() => {});
+          deletedBankIds.delete(cid);
+        }
+
+        kvSet(getActiveStorageKey(), { isLeanPayload: true, ...buildSyncPayload() });
         state.syncStatus = 'synced';
         state.lastSyncError = '';
         updateAccountBadge();
-        if (!silent) showToast('已同步到云端', 'success');
+        if (!silent) showToast('已同步到云端 ✓', 'success');
       } catch (e) {
         state.syncStatus = 'error';
         state.lastSyncError = e.message || '网络异常';
         updateAccountBadge();
         if (!silent) showToast('同步失败：' + state.lastSyncError, 'error');
       }
+    }
+
+    async function subscribeByShareCode(rawCode) {
+      const code = (rawCode || '').trim().toUpperCase();
+      if (code.length < 3) throw new Error('请输入有效的分享码或班级码');
+      if (state.auth.mode !== 'cloud' || !state.auth.accessToken) throw new Error('请先登录云端账号再加入共享课');
+      const res = await fetch(`${state.cloudConfig.url}/rest/v1/rpc/subscribe_by_code`, {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ p_code: code })
+      });
+      if (res.status === 401 && await refreshCloudTokenIfNeeded()) return subscribeByShareCode(rawCode);
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(txt.includes('subscribe_by_code') ? '云端尚未升级 V5 共享表，请先在 Supabase 执行 V5 升级 SQL' : `加入失败 (${res.status})`);
+      }
+      const matched = await res.json();
+      if (!Array.isArray(matched) || !matched.length) {
+        throw new Error(`未找到分享码/班级码为「${code}」的共享课程`);
+      }
+      await pullFromCloud();
+      return matched;
+    }
+
+    async function unsubscribeSharedBank(bankId) {
+      if (state.auth.mode === 'cloud' && state.auth.accessToken && state.cloudSchema === 'v5') {
+        await fetch(`${state.cloudConfig.url}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(state.auth.userId)}&bank_id=eq.${encodeURIComponent(bankId)}`, {
+          method: 'DELETE',
+          headers: authHeaders()
+        }).catch(() => {});
+      }
+      state.courses = state.courses.filter(c => c.id !== bankId);
+      state.questions = state.questions.filter(q => q.courseId !== bankId);
+      delete state.bankMetaMap[bankId];
+      saveState();
+      render();
+      showToast('已取消订阅该共享课程', 'info');
     }
 
     function scheduleCloudSync() {
@@ -1664,9 +1958,18 @@
       root.classList.remove('font-sz-sm', 'font-sz-base', 'font-sz-lg');
       root.classList.add('font-sz-' + (state.prefs.fontSize || 'base'));
 
+      const isLoggedIn = Boolean(state.auth && state.auth.email);
+      if (!isLoggedIn && !state.demoMode) {
+        root.innerHTML = renderWelcomeGate();
+        bindWelcomeEvents();
+        if (window.lucide) window.lucide.createIcons();
+        return;
+      }
+
       if (state.activeView === 'dashboard') {
-        root.innerHTML = renderDashboard();
+        root.innerHTML = (state.demoMode && !isLoggedIn ? renderDemoBanner() : '') + renderDashboard();
         bindDashboardEvents();
+        bindDemoBannerEvents();
       } else if (state.activeView === 'practice') {
         root.innerHTML = renderPractice();
         bindPracticeEvents();
@@ -1683,6 +1986,234 @@
         window.scrollTo(0, prevScrollY);
       }
       state.session.slideDir = '';
+    }
+
+    function renderDemoBanner() {
+      return `
+        <div class="mb-4 px-4 py-2.5 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-indigo-800 font-medium">
+            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+            <span>当前为「示例预览模式」（仅含 2 道演示题），登录你的云端账号即可加载个人题库与班级共享课。</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-demo-login" class="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">登录云端</button>
+            <button type="button" id="btn-demo-exit" class="px-2.5 py-1 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-medium">退出示例</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindDemoBannerEvents() {
+      const l = document.getElementById('btn-demo-login');
+      if (l) l.addEventListener('click', () => openAuthModal('login'));
+      const ex = document.getElementById('btn-demo-exit');
+      if (ex) ex.addEventListener('click', () => {
+        state.demoMode = false;
+        state.courses = [];
+        state.questions = [];
+        render();
+      });
+    }
+
+    function renderWelcomeGate() {
+      return `
+        <div class="min-h-[74vh] flex items-center justify-center py-6 fade-in">
+          <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm text-center space-y-6">
+            <div class="mx-auto w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20">
+              <i data-lucide="graduation-cap" class="w-7 h-7"></i>
+            </div>
+            <div class="space-y-2">
+              <h1 class="text-2xl font-bold tracking-tight text-slate-900">UniQuiz 个人刷题空间</h1>
+              <p class="text-sm text-slate-500 leading-relaxed">题库数据按账号云端隔离并自动缓存在本机，离线秒开；支持凭分享码或班级码与同学同步公共课。</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-left">
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                <div class="text-xs font-bold text-slate-800">本机离线可用</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">题库存进各自设备，断网照常刷</div>
+              </div>
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                <div class="text-xs font-bold text-slate-800">班级凭码共享</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">共享课只读同步，纠错全班更新</div>
+              </div>
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                <div class="text-xs font-bold text-slate-800">进度严格私有</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">错题、笔记与选修课完全独立</div>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 pt-1">
+              <button type="button" id="btn-welcome-login" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+                <i data-lucide="log-in" class="w-4 h-4"></i> 登录 / 注册我的云端账号
+              </button>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="btn-welcome-template" class="py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="file-json" class="w-3.5 h-3.5"></i> 查看题库导入示例
+                </button>
+                <button type="button" id="btn-welcome-demo" class="py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="play-circle" class="w-3.5 h-3.5"></i> 体验 2 题交互示例
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindWelcomeEvents() {
+      const loginBtn = document.getElementById('btn-welcome-login');
+      if (loginBtn) loginBtn.addEventListener('click', () => openAuthModal('login'));
+      const tplBtn = document.getElementById('btn-welcome-template');
+      if (tplBtn) tplBtn.addEventListener('click', () => openTemplateModal());
+      const demoBtn = document.getElementById('btn-welcome-demo');
+      if (demoBtn) demoBtn.addEventListener('click', () => {
+        state.demoMode = true;
+        state.courses = [JSON.parse(JSON.stringify(SAMPLE_TEMPLATE_BUNDLE.course))];
+        state.questions = JSON.parse(JSON.stringify(SAMPLE_TEMPLATE_BUNDLE.questions));
+        state.activeView = 'dashboard';
+        render();
+      });
+    }
+
+    function openTemplateModal() {
+      const jsonStr = JSON.stringify(SAMPLE_TEMPLATE_BUNDLE, null, 2);
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-900 text-base">如何添加题库（标准 JSON 示例）</h3>
+            <button type="button" id="modal-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">登录后进入 <strong>题库 → JSON 导入 → 选择 .json 文件上传</strong>，即可自动建课并同步到所有设备。以下是标准单文件题库结构：</p>
+          <pre class="p-3 rounded-xl bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-72 overflow-y-auto">${escapeHtml(jsonStr)}</pre>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" id="btn-tpl-copy" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">复制示例 JSON</button>
+            <button type="button" id="btn-tpl-download" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">下载示例 .json 文件</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('modal-close-x').addEventListener('click', closeModal);
+      document.getElementById('btn-tpl-copy').addEventListener('click', () => copyText(jsonStr));
+      document.getElementById('btn-tpl-download').addEventListener('click', () => {
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'UniQuiz_示例题库模板.json'; a.click(); URL.revokeObjectURL(url);
+        showToast('已下载示例模板 .json', 'success');
+      });
+    }
+
+    function openSubscribeModal() {
+      if (state.auth.mode !== 'cloud' || !state.auth.accessToken) {
+        showToast('请先登录云端账号后再加入共享课程', 'error');
+        openAuthModal('login');
+        return;
+      }
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-900 text-base">凭码加入共享题库 / 班级课</h3>
+            <button type="button" id="modal-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <p class="text-xs text-slate-500 leading-relaxed">输入同学或班长分享的 <strong>6 位课程分享码</strong> 或 <strong>班级码</strong>（如 CS2401），即可将共享题库同步到你的设备。你的做题进度、错题和笔记完全独立私密。</p>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">分享码 / 班级码</label>
+            <input type="text" id="sub-code-input" placeholder="例如：MARX26 或 CS2401" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono uppercase tracking-wider outline-none focus:border-indigo-400" />
+          </div>
+          <div id="sub-code-err" class="hidden p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium"></div>
+          <div class="flex justify-end gap-2">
+            <button type="button" id="sub-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">取消</button>
+            <button type="button" id="sub-submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">立即加入并同步</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('modal-close-x').addEventListener('click', closeModal);
+      document.getElementById('sub-cancel').addEventListener('click', closeModal);
+      const submitBtn = document.getElementById('sub-submit');
+      submitBtn.addEventListener('click', async () => {
+        const code = document.getElementById('sub-code-input').value.trim();
+        const errBox = document.getElementById('sub-code-err');
+        errBox.classList.add('hidden');
+        submitBtn.disabled = true;
+        submitBtn.textContent = '同步中...';
+        try {
+          const matched = await subscribeByShareCode(code);
+          closeModal();
+          showToast(`成功加入 ${matched.length} 门共享课：${matched.map(x => x.course_name).join('、')}`, 'success');
+        } catch (e) {
+          errBox.textContent = e.message || '加入失败';
+          errBox.classList.remove('hidden');
+          submitBtn.disabled = false;
+          submitBtn.textContent = '立即加入并同步';
+        }
+      });
+    }
+
+    function openShareCourseModal(course) {
+      if (state.auth.mode !== 'cloud' || !state.auth.accessToken) {
+        showToast('请先登录云端账号后再设置共享', 'error');
+        openAuthModal('login');
+        return;
+      }
+      const meta = state.bankMetaMap[course.id] || { isOwner: true, visibility: 'private', shareCode: '', classCode: '', version: 1 };
+      const initShare = meta.shareCode || genShareCode();
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-900 text-base">共享设置 · ${escapeHtml(course.name)}</h3>
+            <button type="button" id="modal-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <p class="text-xs text-slate-500">开启共享后，同学输入分享码或班级码即可只读订阅本课程；你以后修改或新增题目时，全班会自动拉取新版且不丢进度。</p>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">可见范围</label>
+              <select id="share-vis" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+                <option value="private" ${meta.visibility === 'private' ? 'selected' : ''}>仅自己私密（他人无法订阅）</option>
+                <option value="code" ${meta.visibility === 'code' ? 'selected' : ''}>凭分享码 / 班级码共享（推荐）</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">本课程 6 位分享码</label>
+              <div class="flex gap-2">
+                <input type="text" id="share-code-val" value="${escapeHtml(initShare)}" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase" />
+                <button type="button" id="btn-regen-code" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">换一个</button>
+                <button type="button" id="btn-copy-share-code" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">复制</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">统一班级码（可选，多门必修课填同一个码即可一键全班加入）</label>
+              <input type="text" id="share-class-code" value="${escapeHtml(meta.classCode || '')}" placeholder="例如：CS2401（留空表示不绑定班级码）" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" id="share-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">取消</button>
+            <button type="button" id="share-save" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">保存并同步云端</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('modal-close-x').addEventListener('click', closeModal);
+      document.getElementById('share-cancel').addEventListener('click', closeModal);
+      document.getElementById('btn-regen-code').addEventListener('click', () => {
+        document.getElementById('share-code-val').value = genShareCode();
+      });
+      document.getElementById('btn-copy-share-code').addEventListener('click', () => {
+        copyText(document.getElementById('share-code-val').value.trim().toUpperCase());
+      });
+      document.getElementById('share-save').addEventListener('click', async () => {
+        const vis = document.getElementById('share-vis').value;
+        const sc = document.getElementById('share-code-val').value.trim().toUpperCase();
+        const cc = document.getElementById('share-class-code').value.trim().toUpperCase();
+        state.bankMetaMap[course.id] = {
+          ...meta,
+          isOwner: true,
+          visibility: vis,
+          shareCode: vis === 'code' ? (sc || genShareCode()) : '',
+          classCode: vis === 'code' ? cc : ''
+        };
+        markBankDirty(course.id);
+        saveState();
+        closeModal();
+        render();
+        await pushToCloud(false);
+      });
     }
 
     // ==================== VIEW 1: DASHBOARD (Compact V3) ====================
@@ -1779,7 +2310,15 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md hover:border-indigo-200 transition flex flex-col justify-between gap-3 ${isArch ? 'opacity-65' : ''}">
             <div>
               <div class="flex items-start justify-between gap-2 mb-1.5">
-                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${escapeHtml(c.category)}</span>
+                <div class="flex flex-wrap items-center gap-1">
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${escapeHtml(c.category)}</span>
+                  ${(() => {
+                    const bm = state.bankMetaMap && state.bankMetaMap[c.id];
+                    if (bm && bm.isOwner === false) return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">共享订阅 v${bm.version || 1}</span>`;
+                    if (bm && bm.visibility === 'code') return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">共享中 ${escapeHtml(bm.classCode || bm.shareCode || '')}</span>`;
+                    return '';
+                  })()}
+                </div>
                 ${countdownHtml}
               </div>
               <h3 class="font-bold text-slate-900 text-base leading-snug">${escapeHtml(c.name)}</h3>
@@ -1808,7 +2347,10 @@
               </button>
               ${hasProg ? `<button type="button" data-course-restart="${c.id}" title="从第1题重新开始刷本课程" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 text-xs font-medium transition shrink-0">从头</button>` : ''}
               <button type="button" data-course-study="${c.id}" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition shrink-0">背题</button>
-              <button type="button" data-course-edit="${c.id}" title="编辑课程" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              ${isCourseOwner(c.id)
+                ? `<button type="button" data-course-share="${c.id}" title="共享给同学 / 班级码" class="p-2 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition"><i data-lucide="share-2" class="w-3.5 h-3.5"></i></button>
+                   <button type="button" data-course-edit="${c.id}" title="编辑课程" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>`
+                : `<button type="button" data-course-unsub="${c.id}" title="取消订阅共享课" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"><i data-lucide="unlink" class="w-3.5 h-3.5"></i></button>`}
               <button type="button" data-course-archive="${c.id}" title="${isArch ? '取消归档' : '隐藏/归档课程'}" class="p-2 rounded-xl text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"><i data-lucide="${isArch ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i></button>
             </div>
           </div>
@@ -1934,13 +2476,19 @@
               <h2 class="font-bold text-slate-900 text-base">我的大学课程</h2>
               <div class="flex items-center gap-2">
                 ${archivedCount > 0 ? `<button type="button" id="btn-toggle-archived" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-600">${state.showArchivedCourses ? '隐藏已归档' : `已归档 (${archivedCount})`}</button>` : ''}
+                <button type="button" id="btn-join-shared" class="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition flex items-center gap-1 shadow-sm">
+                  <i data-lucide="users" class="w-3.5 h-3.5"></i> 凭码加入共享课
+                </button>
                 <button type="button" id="btn-add-course" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 transition flex items-center gap-1 shadow-sm">
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新建课程
                 </button>
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              ${courseCards || `<div class="col-span-full text-center py-8 bg-white rounded-2xl border border-dashed border-slate-300 text-slate-500 text-sm">暂无显示课程</div>`}
+              ${courseCards || `<div class="col-span-full text-center py-10 bg-white rounded-2xl border border-dashed border-slate-300 space-y-2.5">
+      <div class="text-sm font-semibold text-slate-700">你的桌面还是空的</div>
+      <div class="text-xs text-slate-500">可以点右上角「凭码加入共享课」同步班级公共题库，或前往「题库 → JSON 导入」上传自己的题库文件。</div>
+    </div>`}
             </div>
           </section>
 
@@ -2108,6 +2656,17 @@
           startSession(state.questions.filter(q => q.courseId === cid).map(q => q.id), getCourseById(cid).name + ' · 背题', true, 'course:' + cid);
         });
       });
+      document.querySelectorAll('[data-course-share]').forEach(btn => {
+        btn.addEventListener('click', () => openShareCourseModal(getCourseById(btn.dataset.courseShare)));
+      });
+      document.querySelectorAll('[data-course-unsub]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const c = getCourseById(btn.dataset.courseUnsub);
+          openConfirmModal(`取消订阅《${c.name}》？`, '取消后该共享课会从本机移除，你的历史做题记录仍会保留在云端。', () => unsubscribeSharedBank(c.id));
+        });
+      });
+      const joinSharedBtn = document.getElementById('btn-join-shared');
+      if (joinSharedBtn) joinSharedBtn.addEventListener('click', () => openSubscribeModal());
       document.querySelectorAll('[data-course-edit]').forEach(btn => {
         btn.addEventListener('click', () => openCourseModal(getCourseById(btn.dataset.courseEdit)));
       });
@@ -3309,7 +3868,10 @@
                 <h3 class="font-bold text-slate-900 text-sm">JSON 批量导入</h3>
                 <p class="text-xs text-slate-500 mt-0.5">支持直接上传 .json 题库文件或粘贴 JSON，自动去重${isCloudActive ? '并一键云同步到所有设备' : ''}</p>
               </div>
-              <button type="button" id="btn-copy-ai-prompt" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 复制 AI 录题 Prompt</button>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="btn-view-json-template" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"><i data-lucide="file-json" class="w-3.5 h-3.5"></i> 查看示例模板</button>
+                <button type="button" id="btn-copy-ai-prompt" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 复制 AI 录题 Prompt</button>
+              </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <label class="text-xs font-medium text-slate-600">导入到科目：</label>
@@ -3632,6 +4194,8 @@
           render();
         };
 
+        const viewTplBtn = document.getElementById('btn-view-json-template');
+        if (viewTplBtn) viewTplBtn.addEventListener('click', () => openTemplateModal());
         document.getElementById('btn-copy-ai-prompt').addEventListener('click', () => {
           copyText(`请把下面大学课程题目整理成 JSON 数组，每题包含：chapter(章节), type("single_choice"|"multi_choice"|"true_false"|"fill_blank"|"short_answer"), source(来源), stem(题干，公式用 $...$，填空位用 {{blank_1}}), options(选项数组), answer(选择/判断为0起始下标数组如[0]，填空为二维等价答案数组，简答为[参考答案]), keyPoints(简答题采分点数组), analysis(完整解析)。只输出合法 JSON。`);
         });
@@ -3687,9 +4251,13 @@
           const count = state.importPreview.length;
           const skipped = state.importSkippedDup;
           const targetCid = state.importPreview[0]?.courseId || null;
+          const affectedCids = new Set();
           if (state.importPendingCourses.length) {
             state.courses = [...state.courses, ...state.importPendingCourses];
+            state.importPendingCourses.forEach(c => affectedCids.add(c.id));
           }
+          state.importPreview.forEach(q => affectedCids.add(q.courseId));
+          affectedCids.forEach(cid => markBankDirty(cid));
           state.questions = [...state.importPreview, ...state.questions];
           state.importPreview = [];
           state.importPendingCourses = [];
@@ -3940,7 +4508,144 @@
 
       const renderAuthContent = () => {
         const cloudReady = hasCloudConfig();
-        const sqlSnippet = `create table if not exists public.user_study_data (\n  user_id uuid primary key references auth.users(id) on delete cascade,\n  email text,\n  payload jsonb not null default '{}'::jsonb,\n  updated_at timestamptz default now()\n);\nalter table public.user_study_data enable row level security;\ndrop policy if exists "Users manage own study data" on public.user_study_data;\ncreate policy "Users manage own study data"\n  on public.user_study_data for all\n  using (auth.uid() = user_id)\n  with check (auth.uid() = user_id);\ngrant select, insert, update, delete on table public.user_study_data to authenticated;\nnotify pgrst, 'reload schema';`;
+        const sqlSnippet = `-- =====================================================================
+-- UniQuiz V5 云端三表架构升级脚本（个人私有库 + 班级/分享码共享库 + 独立进度）
+-- 使用方法：打开 Supabase 后台 -> SQL Editor -> New query -> 全选粘贴 -> Run
+-- 说明：本脚本可重复安全执行，不会删除旧表 user_study_data，旧数据可自动平滑迁移。
+-- =====================================================================
+
+-- 1. 课程题库表（按课程拆分存储，支持私有 / 凭码共享 / 班级码批量共享）
+create table if not exists public.course_banks (
+  id text primary key,
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  owner_email text,
+  course_meta jsonb not null default '{}'::jsonb,
+  questions jsonb not null default '[]'::jsonb,
+  visibility text not null default 'private' check (visibility in ('private', 'code', 'public')),
+  share_code text,
+  class_code text,
+  version integer not null default 1,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_course_banks_owner on public.course_banks(owner_id);
+create index if not exists idx_course_banks_share_code on public.course_banks(upper(share_code));
+create index if not exists idx_course_banks_class_code on public.course_banks(upper(class_code));
+
+-- 2. 个人订阅关系表（记录每个账号订阅了哪些共享课程）
+create table if not exists public.user_subscriptions (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  bank_id text not null references public.course_banks(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (user_id, bank_id)
+);
+
+create index if not exists idx_user_subscriptions_user on public.user_subscriptions(user_id);
+
+-- 3. 个人学习进度表（仅存轻量刷题记录、错题、笔记、断点，每次答题仅同步几 KB）
+create table if not exists public.user_study_progress (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- 4. 开启行级安全策略（RLS）
+alter table public.course_banks enable row level security;
+alter table public.user_subscriptions enable row level security;
+alter table public.user_study_progress enable row level security;
+
+-- course_banks 权限：
+-- 创建者拥有完整读写权限；订阅者与公开课仅可只读，绝不会误删改原题库
+drop policy if exists "banks_select_own_or_subscribed" on public.course_banks;
+create policy "banks_select_own_or_subscribed"
+on public.course_banks for select
+using (
+  auth.uid() = owner_id
+  or visibility = 'public'
+  or (
+    visibility = 'code'
+    and exists (
+      select 1 from public.user_subscriptions s
+      where s.bank_id = course_banks.id and s.user_id = auth.uid()
+    )
+  )
+);
+
+drop policy if exists "banks_insert_own" on public.course_banks;
+create policy "banks_insert_own"
+on public.course_banks for insert
+with check (auth.uid() = owner_id);
+
+drop policy if exists "banks_update_own" on public.course_banks;
+create policy "banks_update_own"
+on public.course_banks for update
+using (auth.uid() = owner_id)
+with check (auth.uid() = owner_id);
+
+drop policy if exists "banks_delete_own" on public.course_banks;
+create policy "banks_delete_own"
+on public.course_banks for delete
+using (auth.uid() = owner_id);
+
+-- user_subscriptions 权限：仅本人可管理自己的订阅
+drop policy if exists "subs_all_own" on public.user_subscriptions;
+create policy "subs_all_own"
+on public.user_subscriptions for all
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+-- user_study_progress 权限：严格私有，仅本人可读写
+drop policy if exists "progress_all_own" on public.user_study_progress;
+create policy "progress_all_own"
+on public.user_study_progress for all
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+-- 5. 安全凭码订阅函数（支持 6 位课程分享码或统一班级码，不暴露任何私密题库）
+create or replace function public.subscribe_by_code(p_code text)
+returns table (
+  bank_id text,
+  course_name text,
+  question_count integer,
+  version integer
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_code text := upper(trim(coalesce(p_code, '')));
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception '请先登录云端账号';
+  end if;
+  if length(v_code) < 3 then
+    raise exception '请输入有效的分享码或班级码';
+  end if;
+
+  insert into public.user_subscriptions (user_id, bank_id)
+  select v_uid, cb.id
+  from public.course_banks cb
+  where cb.visibility in ('code', 'public')
+    and (upper(coalesce(cb.share_code, '')) = v_code or upper(coalesce(cb.class_code, '')) = v_code)
+    and cb.owner_id <> v_uid
+  on conflict (user_id, bank_id) do nothing;
+
+  return query
+  select
+    cb.id as bank_id,
+    coalesce(cb.course_meta->>'name', cb.id) as course_name,
+    coalesce(jsonb_array_length(cb.questions), 0) as question_count,
+    cb.version
+  from public.course_banks cb
+  where cb.visibility in ('code', 'public')
+    and (upper(coalesce(cb.share_code, '')) = v_code or upper(coalesce(cb.class_code, '')) = v_code);
+end;
+$$;
+
+grant execute on function public.subscribe_by_code(text) to authenticated;`;
 
         const tabsHtml = isLoggedIn
           ? `<div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
@@ -4058,17 +4763,29 @@
           });
         }
         const logoutBtn = document.getElementById('btn-logout');
-        if (logoutBtn) logoutBtn.addEventListener('click', () => {
+        if (logoutBtn) logoutBtn.addEventListener('click', async () => {
           saveState();
+          if (state.auth.mode === 'cloud' && hasCloudConfig()) await pushToCloud(true);
           state.auth = { email: null, userId: null, accessToken: null, refreshToken: null, mode: 'guest' };
-          saveAuthSession(); loadState(); closeModal(); showToast('已退出账号', 'info'); render();
+          state.demoMode = false;
+          dirtyBankIds.clear();
+          deletedBankIds.clear();
+          saveAuthSession();
+          state.courses = [];
+          state.questions = [];
+          state.records = {};
+          state.bankMetaMap = {};
+          state.activeView = 'dashboard';
+          closeModal();
+          showToast('已安全退出当前账号', 'info');
+          render();
         });
         const syncNowBtn = document.getElementById('btn-sync-now');
         if (syncNowBtn) syncNowBtn.addEventListener('click', async () => {
           syncNowBtn.disabled = true;
           syncNowBtn.textContent = '同步中...';
           await pullFromCloud();
-          await pushToCloud(false);
+          await pushToCloud(false, false, false, true);
           syncNowBtn.disabled = false;
           syncNowBtn.textContent = '立即同步云端';
           renderAuthContent();
@@ -4126,7 +4843,7 @@
                   tab = 'login'; renderAuthContent(); return;
                 }
                 state.auth = { email, userId: data.user && data.user.id, accessToken: data.access_token, refreshToken: data.refresh_token || null, mode: 'cloud' };
-                saveAuthSession(); loadState(); closeModal(); showToast('云端登录成功', 'success'); render();
+                state.demoMode = false; saveAuthSession(); loadState(); closeModal(); showToast('云端登录成功', 'success'); render();
                 await pullFromCloud();
               } catch (e) {
                 authSubmit.disabled = false; authSubmit.textContent = tab === 'register' ? '注册并登录' : '登录账号';

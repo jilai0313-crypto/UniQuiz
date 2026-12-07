@@ -1,11 +1,10 @@
-const CACHE_NAME = 'uniquiz-pwa-v4-module-split';
+const CACHE_NAME = 'uniquiz-pwa-v5-cloud-shared';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './apple-touch-icon.png',
   './icon-192.png',
-  './data/courses.json',
   'https://cdn.tailwindcss.com/3.4.17',
   'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js',
   'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css',
