@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v4-upload';
+const CACHE_NAME = 'uniquiz-pwa-v4-module-split';
 const CORE_ASSETS = [
   './',
   './index.html',

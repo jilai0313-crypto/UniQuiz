@@ -23,6 +23,26 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <style>
+    html, body {
+      overscroll-behavior-y: none;
+      scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
+    }
+    #global-header {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .ios-top-shield {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: env(safe-area-inset-top, 0px);
+      background-color: #ffffff;
+      z-index: 35;
+      pointer-events: none;
+    }
+    html.dark .ios-top-shield {
+      background-color: #111827;
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
       background-color: #f8fafc;
@@ -85,6 +105,8 @@
       max-width: 240px;
       padding: 2px 10px;
       margin: 0 4px;
+      font-size: 16px;
+      line-height: 1.5;
       border-bottom: 2px solid #6366f1;
       background-color: #eef2ff;
       border-radius: 6px 6px 2px 2px;
@@ -195,8 +217,11 @@
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
 
+  <!-- Opaque iOS/iPadOS Status-Bar Safe-Area Shield (prevents top edge blur over content) -->
+  <div class="ios-top-shield" aria-hidden="true"></div>
+
   <!-- Top Navigation -->
-  <header id="global-header" class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 transition-all">
+  <header id="global-header" class="sticky top-0 z-30 bg-white border-b border-slate-200 transition-all">
     <div class="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 shrink-0">
         <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -358,7 +383,7 @@
       },
       activeView: 'dashboard',
       dashTab: 'quick', // 'quick' | 'exam'
-      dashFilter: { courseId: 'all', chapter: 'all', type: 'all', onlyUnattempted: false },
+      dashFilter: { courseId: 'all', chapter: 'all', module: 'all', type: 'all', onlyUnattempted: false },
       diagCourseId: 'c_python',
       diagExpanded: false,
       showArchivedCourses: false,
@@ -393,6 +418,7 @@
       bankSelectedCourse: null, // null = show subject folders only!
       bankSelectedChapter: 'all',
       bankSearch: '',
+      bankModule: 'all', // 'all' | 'choice' | 'other'
       bankType: 'all',
       bankPage: 1,
       importPreview: [],
@@ -1005,6 +1031,14 @@
         .replace(/\s+/g, '');
     }
 
+    function getQuestionModule(q) {
+      if (q && (q.module === 'choice' || q.module === 'other')) return q.module;
+      return (q && (q.type === 'single_choice' || q.type === 'multi_choice')) ? 'choice' : 'other';
+    }
+    function matchesModule(q, mod) {
+      return !mod || mod === 'all' || getQuestionModule(q) === mod;
+    }
+
     function getCourseById(id) {
       return state.courses.find(c => c.id === id) || { id, name: '未分类课程', category: '其他', color: 'slate' };
     }
@@ -1615,6 +1649,10 @@
       if (header) {
         const hideHeader = state.activeView === 'practice' && state.prefs.focusMode;
         header.classList.toggle('hidden', hideHeader);
+        const appRootEl = document.getElementById('app-root');
+        if (appRootEl) {
+          appRootEl.style.paddingTop = hideHeader ? 'calc(1.25rem + env(safe-area-inset-top, 0px))' : '';
+        }
       }
     }
 
@@ -1696,11 +1734,17 @@
       )];
       if (state.dashFilter.chapter !== 'all' && !availableChapters.includes(state.dashFilter.chapter)) state.dashFilter.chapter = 'all';
 
-      const filteredQs = state.questions.filter(q => {
+      const baseDashQs = state.questions.filter(q => {
         if (state.dashFilter.courseId !== 'all' && q.courseId !== state.dashFilter.courseId) return false;
         if (state.dashFilter.chapter !== 'all' && q.chapter !== state.dashFilter.chapter) return false;
-        if (state.dashFilter.type !== 'all' && q.type !== state.dashFilter.type) return false;
         if (state.dashFilter.onlyUnattempted && getRecord(q.id).attempts > 0) return false;
+        return true;
+      });
+      const dashChoiceCount = baseDashQs.filter(q => getQuestionModule(q) === 'choice').length;
+      const dashOtherCount = baseDashQs.length - dashChoiceCount;
+      const filteredQs = baseDashQs.filter(q => {
+        if (!matchesModule(q, state.dashFilter.module)) return false;
+        if (state.dashFilter.type !== 'all' && q.type !== state.dashFilter.type) return false;
         return true;
       });
 
@@ -1713,6 +1757,8 @@
       const courseCards = visibleCourses.map(c => {
         const isArch = state.archivedCourses.includes(c.id);
         const cQs = state.questions.filter(q => q.courseId === c.id);
+        const cChoiceQs = cQs.filter(q => getQuestionModule(q) === 'choice');
+        const cOtherQs = cQs.filter(q => getQuestionModule(q) === 'other');
         const cDone = cQs.filter(q => getRecord(q.id).lastResult === 'correct').length;
         const pct = cQs.length ? Math.round((cDone / cQs.length) * 100) : 0;
         const days = daysUntil(c.examDate);
@@ -1727,7 +1773,7 @@
         const cAttempted = cQs.filter(q => getRecord(q.id).attempts > 0).length;
         const resumeIdx = computeSmartResumeIndex(cIds, savedC);
         const hasProg = cAttempted > 0 || (savedC && (savedC.index > 0 || Object.keys(savedC.answers || {}).length > 0));
-        const btnLabel = hasProg ? `继续刷题 (第${resumeIdx + 1}题)` : '开始刷题';
+        const btnLabel = hasProg ? `全部刷题 (第${resumeIdx + 1}题)` : '全部刷题';
 
         return `
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md hover:border-indigo-200 transition flex flex-col justify-between gap-3 ${isArch ? 'opacity-65' : ''}">
@@ -1746,6 +1792,14 @@
                 <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                   <div class="h-full bg-indigo-600 rounded-full transition-all" style="width: ${pct}%"></div>
                 </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 mt-3">
+                <button type="button" data-course-module-course="${c.id}" data-course-module="choice" ${cChoiceQs.length ? '' : 'disabled'} class="py-1.5 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 disabled:opacity-40 text-blue-700 border border-blue-200/80 text-xs font-semibold transition flex items-center justify-center gap-1">
+                  <span>选择题</span><span class="text-[11px] opacity-80">(${cChoiceQs.length})</span>
+                </button>
+                <button type="button" data-course-module-course="${c.id}" data-course-module="other" ${cOtherQs.length ? '' : 'disabled'} class="py-1.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-700 border border-emerald-200/80 text-xs font-semibold transition flex items-center justify-center gap-1">
+                  <span>其他题</span><span class="text-[11px] opacity-80">(${cOtherQs.length})</span>
+                </button>
               </div>
             </div>
             <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
@@ -1835,6 +1889,12 @@
             </div>
 
             ${state.dashTab === 'quick' ? `
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-semibold text-slate-500 mr-1">题型模块：</span>
+                <button type="button" data-dash-module="all" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.dashFilter.module === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">全部 (${baseDashQs.length})</button>
+                <button type="button" data-dash-module="choice" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.dashFilter.module === 'choice' ? 'bg-blue-600 text-white border-blue-600' : 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'}">选择题模块 (${dashChoiceCount})</button>
+                <button type="button" data-dash-module="other" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.dashFilter.module === 'other' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50/70 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">其他题模块 (${dashOtherCount})</button>
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <select id="dash-course-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
                   <option value="all" ${state.dashFilter.courseId === 'all' ? 'selected' : ''}>全部课程</option>
@@ -1974,6 +2034,18 @@
       });
 
       if (state.dashTab === 'quick') {
+        document.querySelectorAll('[data-dash-module]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.dashFilter.module = btn.dataset.dashModule;
+            if (state.dashFilter.type !== 'all') {
+              const isChoiceType = state.dashFilter.type === 'single_choice' || state.dashFilter.type === 'multi_choice';
+              if ((state.dashFilter.module === 'choice' && !isChoiceType) || (state.dashFilter.module === 'other' && isChoiceType)) {
+                state.dashFilter.type = 'all';
+              }
+            }
+            render();
+          });
+        });
         document.getElementById('dash-course-filter').addEventListener('change', e => { state.dashFilter.courseId = e.target.value; state.dashFilter.chapter = 'all'; render(); });
         document.getElementById('dash-chapter-filter').addEventListener('change', e => { state.dashFilter.chapter = e.target.value; render(); });
         document.getElementById('dash-type-filter').addEventListener('change', e => { state.dashFilter.type = e.target.value; render(); });
@@ -1982,19 +2054,21 @@
         const getFiltered = () => state.questions.filter(q => {
           if (state.dashFilter.courseId !== 'all' && q.courseId !== state.dashFilter.courseId) return false;
           if (state.dashFilter.chapter !== 'all' && q.chapter !== state.dashFilter.chapter) return false;
+          if (!matchesModule(q, state.dashFilter.module)) return false;
           if (state.dashFilter.type !== 'all' && q.type !== state.dashFilter.type) return false;
           if (state.dashFilter.onlyUnattempted && getRecord(q.id).attempts > 0) return false;
           return true;
         }).map(q => q.id);
 
+        const modLabel = state.dashFilter.module === 'choice' ? ' · 选择题模块' : state.dashFilter.module === 'other' ? ' · 其他题模块' : '';
         document.getElementById('btn-quick-start').addEventListener('click', () => {
           const cName = state.dashFilter.courseId === 'all' ? '综合练习' : getCourseById(state.dashFilter.courseId).name;
           const chSuffix = state.dashFilter.chapter !== 'all' ? ' · ' + state.dashFilter.chapter : '';
-          startSession(getFiltered(), cName + chSuffix, false, `quick:${state.dashFilter.courseId}:${state.dashFilter.chapter}:${state.dashFilter.type}:${state.dashFilter.onlyUnattempted}`);
+          startSession(getFiltered(), cName + modLabel + chSuffix, false, `quick:${state.dashFilter.courseId}:${state.dashFilter.chapter}:${state.dashFilter.module}:${state.dashFilter.type}:${state.dashFilter.onlyUnattempted}`);
         });
         document.getElementById('btn-quick-study').addEventListener('click', () => {
           const cName = state.dashFilter.courseId === 'all' ? '综合背题' : getCourseById(state.dashFilter.courseId).name + ' · 背题';
-          startSession(getFiltered(), cName, true, `quick:${state.dashFilter.courseId}:${state.dashFilter.chapter}:${state.dashFilter.type}:${state.dashFilter.onlyUnattempted}`);
+          startSession(getFiltered(), cName + modLabel, true, `quick:${state.dashFilter.courseId}:${state.dashFilter.chapter}:${state.dashFilter.module}:${state.dashFilter.type}:${state.dashFilter.onlyUnattempted}`);
         });
       } else {
         document.getElementById('btn-start-exam').addEventListener('click', () => {
@@ -2004,6 +2078,15 @@
         });
       }
 
+      document.querySelectorAll('[data-course-module-course]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.dataset.courseModuleCourse;
+          const mod = btn.dataset.courseModule;
+          const ids = state.questions.filter(q => q.courseId === cid && matchesModule(q, mod)).map(q => q.id);
+          const mTitle = mod === 'choice' ? '选择题模块' : '其他题模块';
+          startSession(ids, `${getCourseById(cid).name} · ${mTitle}`, false, `course:${cid}:${mod}`, false);
+        });
+      });
       document.querySelectorAll('[data-course-practice]').forEach(btn => {
         btn.addEventListener('click', () => {
           const cid = btn.dataset.coursePractice;
@@ -2795,9 +2878,10 @@
       blankInputs.forEach((inp, bi) => {
         inp.addEventListener('input', e => { ans.userBlanks[Number(inp.dataset.blankIdx)] = e.target.value; saveState(); });
         inp.addEventListener('keydown', e => {
+          if (e.isComposing || e.keyCode === 229) return;
           if (e.key === 'Enter') {
             e.preventDefault();
-            if (bi < blankInputs.length - 1) blankInputs[bi + 1].focus();
+            if (bi < blankInputs.length - 1) blankInputs[bi + 1].focus({ preventScroll: true });
             else submitCurrentQuestion();
           }
         });
@@ -3115,15 +3199,21 @@
             ? [...new Set(state.questions.filter(q => q.courseId === curCourse.id).map(q => q.chapter).filter(Boolean))]
             : [];
 
-          const filtered = state.questions.filter(q => {
+          const baseBankQs = state.questions.filter(q => {
             if (curCourse && q.courseId !== curCourse.id) return false;
             if (curCourse && state.bankSelectedChapter !== 'all' && q.chapter !== state.bankSelectedChapter) return false;
-            if (state.bankType !== 'all' && q.type !== state.bankType) return false;
             if (isSearching) {
               const kw = state.bankSearch.trim().toLowerCase().replace(/^#/, '');
               const hay = (q.stem + ' ' + (q.chapter || '') + ' ' + (q.tags || []).join(' ')).toLowerCase();
               if (!hay.includes(kw)) return false;
             }
+            return true;
+          });
+          const bankChoiceCount = baseBankQs.filter(q => getQuestionModule(q) === 'choice').length;
+          const bankOtherCount = baseBankQs.length - bankChoiceCount;
+          const filtered = baseBankQs.filter(q => {
+            if (!matchesModule(q, state.bankModule)) return false;
+            if (state.bankType !== 'all' && q.type !== state.bankType) return false;
             return true;
           });
 
@@ -3142,6 +3232,17 @@
                   <span class="font-bold text-sm text-slate-900">${curCourse ? escapeHtml(curCourse.name) : '全局搜索结果'} <span class="text-xs font-normal text-slate-400">(${filtered.length}题)</span></span>
                 </div>
                 <button type="button" id="btn-new-question" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增单题</button>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" data-bank-module="all" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.bankModule === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">全部 (${baseBankQs.length})</button>
+                  <button type="button" data-bank-module="choice" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.bankModule === 'choice' ? 'bg-blue-600 text-white border-blue-600' : 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'}">选择题模块 (${bankChoiceCount})</button>
+                  <button type="button" data-bank-module="other" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.bankModule === 'other' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50/70 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">其他题模块 (${bankOtherCount})</button>
+                </div>
+                <button type="button" id="btn-bank-practice-filtered" ${filtered.length ? '' : 'disabled'} class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold transition flex items-center gap-1">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i> 刷当前模块 (${filtered.length})
+                </button>
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
@@ -3343,6 +3444,8 @@
           btn.addEventListener('click', () => {
             state.bankSelectedCourse = btn.dataset.bankOpenCourse;
             state.bankSelectedChapter = 'all';
+            state.bankModule = 'all';
+            state.bankType = 'all';
             state.bankPage = 1;
             render();
           });
@@ -3351,6 +3454,41 @@
         if (backBtn) backBtn.addEventListener('click', () => { state.bankSelectedCourse = null; state.bankSearch = ''; state.bankPage = 1; render(); });
         const chSel = document.getElementById('bank-chapter-filter');
         if (chSel) chSel.addEventListener('change', e => { state.bankSelectedChapter = e.target.value; state.bankPage = 1; render(); });
+        document.querySelectorAll('[data-bank-module]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.bankModule = btn.dataset.bankModule;
+            if (state.bankType !== 'all') {
+              const isChoiceType = state.bankType === 'single_choice' || state.bankType === 'multi_choice';
+              if ((state.bankModule === 'choice' && !isChoiceType) || (state.bankModule === 'other' && isChoiceType)) {
+                state.bankType = 'all';
+              }
+            }
+            state.bankPage = 1;
+            render();
+          });
+        });
+        const bankPracBtn = document.getElementById('btn-bank-practice-filtered');
+        if (bankPracBtn) {
+          bankPracBtn.addEventListener('click', () => {
+            const curC = state.bankSelectedCourse ? getCourseById(state.bankSelectedCourse) : null;
+            const isSearching = Boolean(state.bankSearch && state.bankSearch.trim());
+            const ids = state.questions.filter(q => {
+              if (curC && q.courseId !== curC.id) return false;
+              if (curC && state.bankSelectedChapter !== 'all' && q.chapter !== state.bankSelectedChapter) return false;
+              if (!matchesModule(q, state.bankModule)) return false;
+              if (state.bankType !== 'all' && q.type !== state.bankType) return false;
+              if (isSearching) {
+                const kw = state.bankSearch.trim().toLowerCase().replace(/^#/, '');
+                const hay = (q.stem + ' ' + (q.chapter || '') + ' ' + (q.tags || []).join(' ')).toLowerCase();
+                if (!hay.includes(kw)) return false;
+              }
+              return true;
+            }).map(q => q.id);
+            const mTitle = state.bankModule === 'choice' ? ' · 选择题模块' : state.bankModule === 'other' ? ' · 其他题模块' : '';
+            const title = (curC ? curC.name : '搜索筛选') + mTitle;
+            startSession(ids, title, false, `bank:${state.bankSelectedCourse || 'all'}:${state.bankSelectedChapter}:${state.bankModule}:${state.bankType}`);
+          });
+        }
         const tpSel = document.getElementById('bank-type-filter');
         if (tpSel) tpSel.addEventListener('change', e => { state.bankType = e.target.value; state.bankPage = 1; render(); });
         const prevPg = document.getElementById('btn-bank-prev-page');
@@ -4017,8 +4155,79 @@
       renderAuthContent();
     }
 
+    // ==================== iPadOS WebClip + Hardware Keyboard Scroll Guard ====================
+    (function setupIpadKeyboardScrollGuard() {
+      const isAppleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!isAppleTouch) return;
+
+      let lockedScrollY = null;
+      let activeField = null;
+      let restoreTimer = null;
+
+      function isHardwareKeyboardLikely() {
+        if (!window.visualViewport) return true;
+        // When only the tiny hardware-keyboard shortcut bar is shown, visualViewport stays >= 75% of innerHeight
+        return window.visualViewport.height >= window.innerHeight * 0.75;
+      }
+
+      function scheduleRestore() {
+        if (lockedScrollY === null || !activeField || !isHardwareKeyboardLikely()) return;
+        clearTimeout(restoreTimer);
+        const targetY = lockedScrollY;
+        const restore = () => {
+          if (lockedScrollY === null || !isHardwareKeyboardLikely()) return;
+          if (Math.abs(window.scrollY - targetY) > 40) {
+            window.scrollTo({ top: targetY, behavior: 'instant' });
+          }
+        };
+        requestAnimationFrame(restore);
+        restoreTimer = setTimeout(restore, 80);
+      }
+
+      document.addEventListener('focusin', (e) => {
+        const el = e.target;
+        if (!el || !['INPUT', 'TEXTAREA'].includes(el.tagName)) return;
+        const rect = el.getBoundingClientRect();
+        // Only lock scroll if the input is already comfortably visible on screen
+        if (rect.top >= 48 && rect.bottom <= window.innerHeight - 60) {
+          activeField = el;
+          lockedScrollY = window.scrollY;
+          scheduleRestore();
+        } else {
+          activeField = null;
+          lockedScrollY = null;
+        }
+      }, true);
+
+      document.addEventListener('focusout', () => {
+        activeField = null;
+        lockedScrollY = null;
+      }, true);
+
+      // Update locked position only when the user intentionally scrolls with touch/trackpad
+      window.addEventListener('touchmove', () => {
+        if (activeField) lockedScrollY = window.scrollY;
+      }, { passive: true });
+      window.addEventListener('wheel', () => {
+        if (activeField) lockedScrollY = window.scrollY;
+      }, { passive: true });
+
+      ['input', 'compositionstart', 'compositionupdate', 'compositionend'].forEach(evt => {
+        document.addEventListener(evt, (e) => {
+          if (activeField && e.target === activeField) scheduleRestore();
+        }, true);
+      });
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('scroll', scheduleRestore);
+        window.visualViewport.addEventListener('resize', scheduleRestore);
+      }
+    })();
+
     // ==================== Global Keyboard Shortcuts & Init ====================
     document.addEventListener('keydown', e => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (state.activeView !== 'practice' || state.session.sessionCompleted || state.session.examFinished) return;
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
