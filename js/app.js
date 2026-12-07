@@ -1,0 +1,1173 @@
+// ==================== 错题本、分科题库（含防吞字搜索与 AI 导题）及全局启动入口 ====================
+
+// ==================== 视图 3：错题本 / 存疑题 / 收藏夹 ====================
+function renderWrongBook() {
+  const list = state.questions.filter(q => {
+    const rec = getRecord(q.id);
+    if (state.wbTab === 'wrong' && !rec.inWrongBook) return false;
+    if (state.wbTab === 'favorite' && !rec.favorite) return false;
+    if (state.wbTab === 'flagged' && !rec.flagged) return false;
+    if (state.wbCourse !== 'all' && q.courseId !== state.wbCourse) return false;
+    if (state.wbType !== 'all' && q.type !== state.wbType) return false;
+    return true;
+  });
+
+  const itemsHtml = list.map(q => {
+    const c = getCourseById(q.courseId);
+    const rec = getRecord(q.id);
+    const t = TYPE_META[q.type] || TYPE_META.single_choice;
+    return `
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full border ${t.color}">${t.label}</span>
+            <span class="text-xs font-medium text-slate-600">${escapeHtml(c.name)}</span>
+            ${rec.wrongCount > 0 ? `<span class="text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-medium">错 ${rec.wrongCount} 次</span>` : ''}
+          </div>
+          <div class="rich-content text-sm text-slate-800 line-clamp-3">${renderRichText(q.stem)}</div>
+          ${q.note ? `<div class="text-xs text-indigo-700 bg-indigo-50/70 px-3 py-1.5 rounded-lg">笔记：${escapeHtml(q.note)}</div>` : ''}
+        </div>
+        <div class="flex sm:flex-col items-center gap-2 shrink-0">
+          <button type="button" data-wb-redo="${q.id}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">重做</button>
+          <button type="button" data-wb-remove="${q.id}" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium">
+            ${state.wbTab === 'wrong' ? '移出' : state.wbTab === 'favorite' ? '取藏' : '取消存疑'}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="space-y-4 fade-in">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+            <button type="button" data-wb-tab="wrong" class="px-3 py-1.5 rounded-lg ${state.wbTab === 'wrong' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">错题本</button>
+            <button type="button" data-wb-tab="flagged" class="px-3 py-1.5 rounded-lg ${state.wbTab === 'flagged' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">存疑题</button>
+            <button type="button" data-wb-tab="favorite" class="px-3 py-1.5 rounded-lg ${state.wbTab === 'favorite' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">收藏夹</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-print-wb" ${list.length ? '' : 'disabled'} class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 text-xs font-semibold flex items-center gap-1">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> 打印 / 导出 PDF
+            </button>
+            <button type="button" id="btn-redo-all-wb" ${list.length ? '' : 'disabled'} class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-semibold">
+              一键重做 (${list.length})
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="wb-course-filter" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50">
+              <option value="all">全部课程</option>
+              ${state.courses.map(c => `<option value="${c.id}" ${state.wbCourse === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+            </select>
+            <select id="wb-type-filter" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50">
+              <option value="all">全部题型</option>
+              ${Object.entries(TYPE_META).map(([k, v]) => `<option value="${k}" ${state.wbType === k ? 'selected' : ''}>${v.label}</option>`).join('')}
+            </select>
+          </div>
+          ${state.wbTab === 'wrong' ? `
+            <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none">
+              <input type="checkbox" id="toggle-remove-on-correct" class="rounded text-indigo-600" ${state.prefs.removeWrongOnCorrect ? 'checked' : ''} />
+              <span>答对 1 次立即移出错题本</span>
+            </label>
+          ` : ''}
+        </div>
+      </div>
+      <div class="space-y-3">
+        ${itemsHtml || `<div class="bg-white rounded-2xl border border-dashed border-slate-300 py-14 text-center text-slate-500 text-sm">当前列表为空</div>`}
+      </div>
+    </div>
+  `;
+}
+
+function bindWrongBookEvents() {
+  const getList = () => state.questions.filter(q => {
+    const rec = getRecord(q.id);
+    if (state.wbTab === 'wrong' && !rec.inWrongBook) return false;
+    if (state.wbTab === 'favorite' && !rec.favorite) return false;
+    if (state.wbTab === 'flagged' && !rec.flagged) return false;
+    if (state.wbCourse !== 'all' && q.courseId !== state.wbCourse) return false;
+    if (state.wbType !== 'all' && q.type !== state.wbType) return false;
+    return true;
+  });
+
+  document.querySelectorAll('[data-wb-tab]').forEach(btn => btn.addEventListener('click', () => { state.wbTab = btn.dataset.wbTab; render(); }));
+  document.getElementById('wb-course-filter')?.addEventListener('change', e => { state.wbCourse = e.target.value; render(); });
+  document.getElementById('wb-type-filter')?.addEventListener('change', e => { state.wbType = e.target.value; render(); });
+  document.getElementById('toggle-remove-on-correct')?.addEventListener('change', e => { state.prefs.removeWrongOnCorrect = e.target.checked; saveState(); });
+
+  document.getElementById('btn-redo-all-wb')?.addEventListener('click', () => {
+    const ids = getList().map(q => q.id);
+    const title = state.wbTab === 'wrong' ? '错题本专项重做' : state.wbTab === 'flagged' ? '存疑题复查' : '收藏夹复习';
+    startSession(ids, title, false, 'wb:' + state.wbTab, true);
+  });
+
+  document.getElementById('btn-print-wb')?.addEventListener('click', () => {
+    const items = getList();
+    const title = state.wbTab === 'wrong' ? '个人错题集' : state.wbTab === 'flagged' ? '存疑题目汇总' : '个人收藏题集';
+    openModal(`
+      <div class="p-6 space-y-4">
+        <h3 class="font-bold text-slate-900 text-base">打印 / 导出 PDF（共 ${items.length} 题）</h3>
+        <p class="text-xs text-slate-500">选择排版版本后将调起浏览器打印窗口，选择「另存为 PDF」即可保存。</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-print-with-ans" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">含答案解析速背版</button>
+          <button type="button" id="btn-print-blank" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">纯题目空白重做卷</button>
+        </div>
+        <div class="text-right"><button type="button" id="modal-cancel" class="px-3 py-1.5 text-xs text-slate-500">取消</button></div>
+      </div>
+    `);
+    document.getElementById('modal-cancel').addEventListener('click', closeModal);
+    document.getElementById('btn-print-with-ans').addEventListener('click', () => { closeModal(); printQuestionSheet(items, title, true); });
+    document.getElementById('btn-print-blank').addEventListener('click', () => { closeModal(); printQuestionSheet(items, title, false); });
+  });
+
+  document.querySelectorAll('[data-wb-redo]').forEach(btn => btn.addEventListener('click', () => startSession([btn.dataset.wbRedo], '单题重做', false, 'single:' + btn.dataset.wbRedo, true)));
+  document.querySelectorAll('[data-wb-remove]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const qid = btn.dataset.wbRemove;
+      const r = getRecord(qid);
+      if (state.wbTab === 'wrong') r.inWrongBook = false;
+      else if (state.wbTab === 'favorite') r.favorite = false;
+      else r.flagged = false;
+      r.updatedAt = Date.now();
+      state.records[qid] = r; saveState(); showToast('已更新', 'success'); render();
+    });
+  });
+}
+
+// ==================== 视图 4：分科题库与局部防断词搜索 ====================
+function renderBankResultsInner() {
+  const isSearching = Boolean(state.bankSearch && state.bankSearch.trim());
+  const showSubjectFolders = !state.bankSelectedCourse && !isSearching;
+
+  if (showSubjectFolders) {
+    const catMap = new Map();
+    state.courses.forEach(c => {
+      const cat = c.category || '其他课程';
+      if (!catMap.has(cat)) catMap.set(cat, []);
+      catMap.get(cat).push(c);
+    });
+    const foldersHtml = [...catMap.entries()].map(([cat, list]) => `
+      <div class="space-y-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">${escapeHtml(cat)}</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${list.map(c => {
+            const cnt = state.questions.filter(q => q.courseId === c.id).length;
+            const chCnt = new Set(state.questions.filter(q => q.courseId === c.id).map(q => q.chapter).filter(Boolean)).size;
+            const ro = !isCourseOwner(c.id);
+            return `
+              <button type="button" data-bank-open-course="${c.id}" class="text-left bg-slate-50/70 hover:bg-indigo-50/50 border border-slate-200 hover:border-indigo-300 rounded-2xl p-4 transition flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(c.name)}</span>
+                    ${ro ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">只读</span>` : ''}
+                  </div>
+                  <div class="text-xs text-slate-500 mt-1">${cnt} 道题 · ${chCnt} 个章节</div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    return `
+      <div class="text-xs text-slate-500">选择一个科目进入管理，或在上方搜索框直接输入关键词实时检索：</div>
+      <div class="space-y-5">${foldersHtml || `<div class="py-10 text-center text-slate-400 text-sm">暂无科目，请前往「JSON 导入」或「AI 智能导题」添加</div>`}</div>
+    `;
+  }
+
+  const curCourse = state.bankSelectedCourse ? getCourseById(state.bankSelectedCourse) : null;
+  const courseChapters = curCourse
+    ? [...new Set(state.questions.filter(q => q.courseId === curCourse.id).map(q => q.chapter).filter(Boolean))]
+    : [];
+
+  const baseBankQs = state.questions.filter(q => {
+    if (curCourse && q.courseId !== curCourse.id) return false;
+    if (curCourse && state.bankSelectedChapter !== 'all' && q.chapter !== state.bankSelectedChapter) return false;
+    if (isSearching) {
+      const kw = state.bankSearch.trim().toLowerCase().replace(/^#/, '');
+      const hay = (q.stem + ' ' + (q.chapter || '') + ' ' + (q.tags || []).join(' ')).toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+
+  const bankChoiceCount = baseBankQs.filter(q => getQuestionModule(q) === 'choice').length;
+  const bankOtherCount = baseBankQs.length - bankChoiceCount;
+  const filtered = baseBankQs.filter(q => {
+    if (!matchesModule(q, state.bankModule)) return false;
+    if (state.bankType !== 'all' && q.type !== state.bankType) return false;
+    return true;
+  });
+
+  const pageSize = 20;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  if (state.bankPage > totalPages) state.bankPage = totalPages;
+  const pageItems = filtered.slice((state.bankPage - 1) * pageSize, state.bankPage * pageSize);
+
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+      <div class="flex items-center gap-2">
+        <button type="button" id="btn-bank-back" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-1">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> 返回科目
+        </button>
+        <span class="font-bold text-sm text-slate-900">${curCourse ? escapeHtml(curCourse.name) : '全局搜索结果'} <span class="text-xs font-normal text-slate-400">(${filtered.length}题)</span></span>
+      </div>
+      <button type="button" id="btn-bank-practice-filtered" ${filtered.length ? '' : 'disabled'} class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold transition flex items-center gap-1">
+        <i data-lucide="play" class="w-3.5 h-3.5"></i> 刷当前筛选 (${filtered.length})
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" data-bank-module="all" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.bankModule === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">全部 (${baseBankQs.length})</button>
+        <button type="button" data-bank-module="choice" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.bankModule === 'choice' ? 'bg-blue-600 text-white border-blue-600' : 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'}">选择题 (${bankChoiceCount})</button>
+        <button type="button" data-bank-module="other" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.bankModule === 'other' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50/70 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">其他题 (${bankOtherCount})</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        ${curCourse ? `
+          <select id="bank-chapter-filter" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
+            <option value="all">全部章节</option>
+            ${courseChapters.map(ch => `<option value="${escapeHtml(ch)}" ${state.bankSelectedChapter === ch ? 'selected' : ''}>${escapeHtml(ch)}</option>`).join('')}
+          </select>
+        ` : ''}
+        <select id="bank-type-filter" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
+          <option value="all">全部题型</option>
+          ${Object.entries(TYPE_META).map(([k, v]) => `<option value="${k}" ${state.bankType === k ? 'selected' : ''}>${v.label}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    <div class="divide-y divide-slate-100">
+      ${pageItems.map(q => {
+        const c = getCourseById(q.courseId);
+        const t = TYPE_META[q.type] || TYPE_META.single_choice;
+        const owned = isCourseOwner(q.courseId);
+        return `
+          <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${t.color}">${t.label}</span>
+                ${!curCourse ? `<span class="text-xs font-medium text-slate-600">${escapeHtml(c.name)}</span>` : ''}
+                ${q.chapter ? `<span class="text-xs text-slate-400">${escapeHtml(q.chapter)}</span>` : ''}
+                ${(q.tags || []).map(tg => `<span class="text-[11px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">#${escapeHtml(tg)}</span>`).join('')}
+              </div>
+              <div class="rich-content text-sm text-slate-800 line-clamp-2">${renderRichText(q.stem)}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${owned
+                ? `<button type="button" data-q-edit="${q.id}" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium">编辑</button>
+                   <button type="button" data-q-del="${q.id}" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-medium">删除</button>`
+                : `<button type="button" data-q-edit="${q.id}" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 text-xs font-medium">克隆/反馈</button>`}
+            </div>
+          </div>
+        `;
+      }).join('') || `<div class="py-10 text-center text-slate-400 text-sm">没有匹配的题目</div>`}
+    </div>
+
+    ${totalPages > 1 ? `
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+        <button type="button" id="btn-bank-prev-page" ${state.bankPage <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-medium">上一页</button>
+        <span class="text-slate-500">第 ${state.bankPage} / ${totalPages} 页</span>
+        <button type="button" id="btn-bank-next-page" ${state.bankPage >= totalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-medium">下一页</button>
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderImportPreviewBox() {
+  if (!state.importPreview.length) return '';
+  const maxShow = 20;
+  const shown = state.importPreview.slice(0, maxShow);
+  const rest = state.importPreview.length - shown.length;
+  return `
+    <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-700">
+        <span>准备导入 ${state.importPreview.length} 道新题</span>
+        ${state.importSkippedDup > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-medium">已自动跳过 ${state.importSkippedDup} 道重复题</span>` : ''}
+        ${state.importPendingCourses.length ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-medium">将自动新建 ${state.importPendingCourses.length} 门课程：${escapeHtml(state.importPendingCourses.map(c => c.name).join('、'))}</span>` : ''}
+      </div>
+      ${shown.map((q, i) => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"><span class="font-bold text-slate-400 mr-1">#${i + 1}</span><span class="text-slate-400 mr-1">[${TYPE_META[q.type]?.label || '题目'}]</span><span class="rich-content text-slate-800">${renderRichText(q.stem)}</span></div>`).join('')}
+      ${rest > 0 ? `<div class="text-[11px] text-slate-400 text-center py-1">…… 其余 ${rest} 道题已解析就绪，点击上方「确认导入」即可全部入库</div>` : ''}
+    </div>
+  `;
+}
+
+function renderBank() {
+  const tabBtn = (id, label) => `<button type="button" data-bank-tab="${id}" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${state.bankTab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">${label}</button>`;
+  const ownedCourses = state.courses.filter(c => isCourseOwner(c.id));
+  const isCloudActive = state.auth.mode === 'cloud' && hasCloudConfig();
+  let contentHtml = '';
+
+  if (state.bankTab === 'list') {
+    contentHtml = `
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="relative w-full sm:w-72">
+            <input type="text" id="bank-search-input" value="${escapeHtml(state.bankSearch)}" placeholder="搜索题干 / 章节 / #标签（支持拼音连续输入）..." class="w-full pl-3 pr-8 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 outline-none focus:border-indigo-400" />
+            <button type="button" id="btn-clear-bank-search" class="${state.bankSearch ? '' : 'hidden'} absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-export-json" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">导出完整备份</button>
+            <button type="button" id="btn-restore-json" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">恢复备份</button>
+            <input type="file" id="restore-json-file" accept=".json" class="hidden" />
+            <button type="button" id="btn-new-question" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增单题</button>
+          </div>
+        </div>
+        <div id="bank-results-region" class="space-y-4">
+          ${renderBankResultsInner()}
+        </div>
+      </div>
+    `;
+  } else if (state.bankTab === 'import_ai') {
+    const aiReady = hasAiConfig();
+    const curAi = loadAiConfig();
+    contentHtml = `
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-1.5"><i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i> AI 智能一键导题</h3>
+            <p class="text-xs text-slate-500 mt-0.5">直接把 Word / PDF / 课件 / 微信群里的凌乱复习题复制粘贴进来，AI 自动提取题型、公式与解析并入库</p>
+          </div>
+          <button type="button" id="btn-cfg-ai-import" class="px-3 py-1.5 rounded-xl ${aiReady ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-600 text-white'} text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            <span>${aiReady ? `已连接 ${escapeHtml(curAi.model)}（点击修改）` : '配置 AI 接口密钥'}</span>
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-medium text-slate-600">导入到自有科目：</label>
+          ${ownedCourses.length ? `
+            <select id="import-target-course" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
+              ${ownedCourses.map(c => `<option value="${c.id}" ${c.id === state.bankSelectedCourse ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+            </select>
+          ` : `<button type="button" id="btn-import-create-course" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">+ 先新建一门课程</button>`}
+          <input type="text" id="import-ai-chapter" value="AI 智能导入" placeholder="默认章节名称" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50" />
+        </div>
+        <textarea id="import-ai-raw" rows="8" placeholder="在此粘贴任意格式的复习题原文（支持单选、多选、判断、填空、简答题混排，单次建议粘贴 5～25 道题效果最佳）..." class="w-full p-3 rounded-xl border border-slate-200 text-xs bg-slate-50 outline-none">${escapeHtml(state.importAiRawText)}</textarea>
+        ${state.importError ? `<div class="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium">${escapeHtml(state.importError)}</div>` : ''}
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-run-ai-extract" ${state.importAiLoading ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="wand-sparkles" class="w-3.5 h-3.5"></i>
+            <span>${state.importAiLoading ? 'AI 正在结构化提取题目（约 10–25 秒）...' : '✨ AI 一键提取并预览'}</span>
+          </button>
+          <button type="button" id="btn-copy-ai-prompt" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium">或复制 Prompt 去网页聊天转换</button>
+          ${state.importPreview.length ? `<button type="button" id="btn-confirm-import" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5"><i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> 确认入库 ${state.importPreview.length} 道新题${isCloudActive ? '并云同步' : ''}</button>` : ''}
+        </div>
+        ${renderImportPreviewBox()}
+      </div>
+    `;
+  } else if (state.bankTab === 'import_json') {
+    const sampleJson = JSON.stringify([{
+      "chapter": "第四章 不定积分", "type": "single_choice", "source": "2025作业",
+      "stem": "不定积分 $\\int \\frac{1}{x} dx = $（ ）。",
+      "options": ["$\\ln x + C$", "$\\ln |x| + C$", "$-\\frac{1}{x^2} + C$", "$e^x + C$"],
+      "answer": [1], "analysis": "注意定义域为 $x \\neq 0$，原函数必须带绝对值 $\\ln |x| + C$。"
+    }], null, 2);
+
+    contentHtml = `
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm">JSON 批量导入</h3>
+            <p class="text-xs text-slate-500 mt-0.5">支持上传 .json 题库文件或粘贴 JSON，自动清洗配图、去重${isCloudActive ? '并同步到所有设备' : ''}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btn-bank-load-presets" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold">载入预置 5 门课程库</button>
+            <button type="button" id="btn-view-json-template" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">查看示例模板</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-medium text-slate-600">默认导入到科目：</label>
+          ${ownedCourses.length ? `
+            <select id="import-target-course" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
+              ${ownedCourses.map(c => `<option value="${c.id}" ${c.id === state.bankSelectedCourse ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+            </select>
+          ` : `<span class="text-xs text-slate-500">尚未建课（若 JSON 内含 course 字段将自动建课，也可先新建课程）</span>`}
+        </div>
+        <div id="json-drop-zone" class="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/30 cursor-pointer">
+          <input type="file" id="import-json-file" accept=".json,application/json" class="hidden" />
+          <div class="flex flex-col items-center gap-1.5">
+            <div class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-sm">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> 选择 .json 题库文件上传
+            </div>
+            <div class="text-[11px] text-slate-500">
+              ${state.importFileName ? `已加载：<span class="font-semibold text-indigo-600">${escapeHtml(state.importFileName)}</span>` : '支持点击选择或拖拽 .json 文件到此处'}
+            </div>
+          </div>
+        </div>
+        <details ${state.importFileName ? '' : 'open'}>
+          <summary class="text-xs font-medium text-slate-500 cursor-pointer select-none">或手动粘贴 JSON 文本</summary>
+          <textarea id="import-json-text" rows="7" class="mt-2 w-full p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none">${escapeHtml(state.importJsonText || sampleJson)}</textarea>
+        </details>
+        ${state.importError ? `<div class="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium">${escapeHtml(state.importError)}</div>` : ''}
+        ${(!state.importPreview.length && state.importSkippedDup > 0 && !state.importError) ? `<div class="p-3 rounded-xl bg-amber-50 text-amber-800 text-xs font-medium">检测到 ${state.importSkippedDup} 道题均已存在于当前题库，无需重复导入。</div>` : ''}
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-parse-json" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">解析预览</button>
+          ${state.importPreview.length ? `<button type="button" id="btn-confirm-import" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5"><i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> 确认导入 ${state.importPreview.length} 道新题${isCloudActive ? '并云同步' : ''}</button>` : ''}
+        </div>
+        ${renderImportPreviewBox()}
+      </div>
+    `;
+  } else if (state.bankTab === 'import_md') {
+    const sampleMd = `[单选] 设 $A$ 为 $3$ 阶方阵且 $|A| = 2$，则 $|2A| = $（ ）。\nA. 4\nB. 6\nC. 8\nD. 16\n答案: D\n解析: 由行列式性质 $|kA| = k^n |A|$，得 $|2A| = 2^3 \\times 2 = 16$。`;
+    contentHtml = `
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <h3 class="font-bold text-slate-900 text-sm">Markdown 快捷录入</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          ${ownedCourses.length ? `
+            <select id="import-target-course" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
+              ${ownedCourses.map(c => `<option value="${c.id}" ${c.id === state.bankSelectedCourse ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+            </select>
+          ` : `<button type="button" id="btn-import-create-course" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">+ 先新建一门课程</button>`}
+          <input type="text" id="import-md-chapter" value="自定义导入章节" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50" />
+        </div>
+        <textarea id="import-md-text" rows="9" class="w-full p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none">${escapeHtml(sampleMd)}</textarea>
+        ${state.importError ? `<div class="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium">${escapeHtml(state.importError)}</div>` : ''}
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-parse-md" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">解析预览</button>
+          ${state.importPreview.length ? `<button type="button" id="btn-confirm-import" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">确认导入 ${state.importPreview.length} 道题</button>` : ''}
+        </div>
+        ${renderImportPreviewBox()}
+      </div>
+    `;
+  }
+
+  return `
+    <div class="space-y-4 fade-in">
+      <div class="inline-flex flex-wrap items-center gap-1 bg-slate-200/70 p-1 rounded-xl">
+        ${tabBtn('list', `分科题库 (${state.questions.length})`)}
+        ${tabBtn('import_ai', '✨ AI 智能导题')}
+        ${tabBtn('import_json', 'JSON 导入')}
+        ${tabBtn('import_md', 'Markdown 导入')}
+      </div>
+      ${contentHtml}
+    </div>
+  `;
+}
+
+function parseMarkdownQuestions(rawText, courseId, chapter) {
+  if (!courseId) throw new Error('请先新建并选择要导入的目标课程');
+  const blocks = rawText.split(/\n---+\n/).map(b => b.trim()).filter(Boolean);
+  const result = [];
+  const typeMap = { '单选': 'single_choice', '多选': 'multi_choice', '判断': 'true_false', '填空': 'fill_blank', '简答': 'short_answer' };
+  for (const block of blocks) {
+    const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    const m = lines[0].match(/^\[(单选|多选|判断|填空|简答)\]\s*(.*)$/);
+    if (!m) throw new Error('首行需以 [单选]/[多选]/[判断]/[填空]/[简答] 开头：' + lines[0]);
+    const type = typeMap[m[1]];
+    let stem = m[2], answerRaw = '', analysis = '';
+    const options = []; let keyPoints = [];
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^[A-F][\.、]\s*/.test(line)) options.push(line.replace(/^[A-F][\.、]\s*/, ''));
+      else if (/^答案[:：]\s*/.test(line)) answerRaw = line.replace(/^答案[:：]\s*/, '').trim();
+      else if (/^解析[:：]\s*/.test(line)) analysis = line.replace(/^解析[:：]\s*/, '').trim();
+      else if (/^采分点[:：]\s*/.test(line)) keyPoints = line.replace(/^采分点[:：]\s*/, '').split(/[|｜]/).map(s => s.trim()).filter(Boolean);
+      else stem += '\n' + line;
+    }
+    let answer = [];
+    if (type === 'single_choice' || type === 'multi_choice') answer = answerRaw.toUpperCase().replace(/[^A-F]/g, '').split('').map(ch => ch.charCodeAt(0) - 65);
+    else if (type === 'true_false') { answer = [/对|正确|T|true|√/i.test(answerRaw) ? 0 : 1]; if (!options.length) options.push('正确', '错误'); }
+    else if (type === 'fill_blank') answer = answerRaw.split(/[;；]/).map(g => g.split(/[|｜]/).map(s => s.trim()).filter(Boolean));
+    else answer = [answerRaw];
+    result.push({ id: uid('q'), courseId, chapter: chapter || '批量导入', type, source: 'Markdown 导入', stem, options, answer, keyPoints, analysis, note: '' });
+  }
+  return result;
+}
+
+function stageParsedQuestionArray(arr, fallbackCid, pendingCourses = [], defaultChapter = '批量导入') {
+  const existingCourseIds = new Set(state.courses.map(c => c.id));
+  const validCourseIds = new Set([...existingCourseIds, ...pendingCourses.map(c => c.id)]);
+  if (!fallbackCid && !pendingCourses.length) {
+    throw new Error('请先新建一门自有课程，或在 JSON 中附带 course 字段');
+  }
+  const normStem = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+  const existingKeys = new Set(state.questions.map(q => `${q.courseId}||${normStem(q.stem)}`));
+  const staged = [];
+  let skipped = 0;
+
+  arr.forEach(item => {
+    const stem = String(item.stem || '').trim();
+    if (!stem) return;
+    const targetCid = (item.courseId && validCourseIds.has(item.courseId) && isCourseOwner(item.courseId))
+      ? item.courseId
+      : fallbackCid;
+    const dedupKey = `${targetCid}||${normStem(stem)}`;
+    if (existingKeys.has(dedupKey)) {
+      skipped += 1;
+      return;
+    }
+    existingKeys.add(dedupKey);
+    staged.push({
+      id: item.id && !state.questions.some(q => q.id === item.id) ? String(item.id) : uid('q'),
+      courseId: targetCid,
+      chapter: item.chapter || defaultChapter,
+      type: TYPE_META[item.type] ? item.type : 'single_choice',
+      source: item.source || (state.importFileName ? state.importFileName.replace(/\.json$/i, '') : '批量导入'),
+      stem,
+      options: Array.isArray(item.options) ? item.options : [],
+      answer: Array.isArray(item.answer) ? item.answer : [],
+      keyPoints: Array.isArray(item.keyPoints) ? item.keyPoints : [],
+      tags: Array.isArray(item.tags) ? item.tags : [],
+      image: sanitizeImageUrl(item.image),
+      analysis: String(item.analysis || ''),
+      note: String(item.note || '')
+    });
+  });
+
+  state.importPreview = staged;
+  state.importPendingCourses = pendingCourses;
+  state.importSkippedDup = skipped;
+  state.importError = '';
+}
+
+// 仅局部刷新题库列表容器，彻底解决搜索框中文输入法断词与丢焦点 Bug
+function refreshBankResultsRegionOnly() {
+  const region = document.getElementById('bank-results-region');
+  if (!region) { render(); return; }
+  region.innerHTML = renderBankResultsInner();
+  bindBankResultsInnerEvents();
+  if (window.lucide) window.lucide.createIcons({ nodes: [region] });
+  renderMathIn(region);
+  const clr = document.getElementById('btn-clear-bank-search');
+  if (clr) clr.classList.toggle('hidden', !state.bankSearch);
+}
+
+function bindBankResultsInnerEvents() {
+  document.querySelectorAll('[data-bank-open-course]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.bankSelectedCourse = btn.dataset.bankOpenCourse;
+      state.bankSelectedChapter = 'all';
+      state.bankModule = 'all';
+      state.bankType = 'all';
+      state.bankPage = 1;
+      refreshBankResultsRegionOnly();
+    });
+  });
+  document.getElementById('btn-bank-back')?.addEventListener('click', () => {
+    state.bankSelectedCourse = null;
+    state.bankSearch = '';
+    const inp = document.getElementById('bank-search-input');
+    if (inp) inp.value = '';
+    state.bankPage = 1;
+    refreshBankResultsRegionOnly();
+  });
+  document.getElementById('bank-chapter-filter')?.addEventListener('change', e => {
+    state.bankSelectedChapter = e.target.value;
+    state.bankPage = 1;
+    refreshBankResultsRegionOnly();
+  });
+  document.querySelectorAll('[data-bank-module]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.bankModule = btn.dataset.bankModule;
+      if (state.bankType !== 'all') {
+        const isChoiceType = state.bankType === 'single_choice' || state.bankType === 'multi_choice';
+        if ((state.bankModule === 'choice' && !isChoiceType) || (state.bankModule === 'other' && isChoiceType)) {
+          state.bankType = 'all';
+        }
+      }
+      state.bankPage = 1;
+      refreshBankResultsRegionOnly();
+    });
+  });
+  document.getElementById('bank-type-filter')?.addEventListener('change', e => {
+    state.bankType = e.target.value;
+    state.bankPage = 1;
+    refreshBankResultsRegionOnly();
+  });
+  document.getElementById('btn-bank-practice-filtered')?.addEventListener('click', () => {
+    const curC = state.bankSelectedCourse ? getCourseById(state.bankSelectedCourse) : null;
+    const isSearching = Boolean(state.bankSearch && state.bankSearch.trim());
+    const ids = state.questions.filter(q => {
+      if (curC && q.courseId !== curC.id) return false;
+      if (curC && state.bankSelectedChapter !== 'all' && q.chapter !== state.bankSelectedChapter) return false;
+      if (!matchesModule(q, state.bankModule)) return false;
+      if (state.bankType !== 'all' && q.type !== state.bankType) return false;
+      if (isSearching) {
+        const kw = state.bankSearch.trim().toLowerCase().replace(/^#/, '');
+        const hay = (q.stem + ' ' + (q.chapter || '') + ' ' + (q.tags || []).join(' ')).toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    }).map(q => q.id);
+    const mTitle = state.bankModule === 'choice' ? ' · 选择题' : state.bankModule === 'other' ? ' · 其他题' : '';
+    startSession(ids, (curC ? curC.name : '搜索筛选') + mTitle, false, `bank:${state.bankSelectedCourse || 'all'}:${state.bankSelectedChapter}:${state.bankModule}:${state.bankType}`);
+  });
+  document.getElementById('btn-bank-prev-page')?.addEventListener('click', () => {
+    state.bankPage = Math.max(1, state.bankPage - 1);
+    refreshBankResultsRegionOnly();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.getElementById('btn-bank-next-page')?.addEventListener('click', () => {
+    state.bankPage += 1;
+    refreshBankResultsRegionOnly();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.querySelectorAll('[data-q-edit]').forEach(btn => btn.addEventListener('click', () => {
+    const q = state.questions.find(x => x.id === btn.dataset.qEdit);
+    if (q) openQuestionModal(q);
+  }));
+  document.querySelectorAll('[data-q-del]').forEach(btn => btn.addEventListener('click', () => {
+    const qid = btn.dataset.qDel;
+    const targetQ = state.questions.find(x => x.id === qid);
+    if (!targetQ || !isCourseOwner(targetQ.courseId)) return;
+    openConfirmModal('删除这道题目？', '删除后将同步更新云端题库，无法恢复。', () => {
+      state.questions = state.questions.filter(x => x.id !== qid);
+      delete state.records[qid];
+      markBankDirty(targetQ.courseId); // 修复删题不触发云同步的 Bug
+      saveState();
+      showToast('题目已删除', 'info');
+      render();
+    });
+  }));
+}
+
+function bindBankEvents() {
+  document.querySelectorAll('[data-bank-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.bankTab = btn.dataset.bankTab;
+      state.importPreview = [];
+      state.importPendingCourses = [];
+      state.importSkippedDup = 0;
+      state.importFileName = '';
+      state.importError = '';
+      render();
+    });
+  });
+
+  document.getElementById('btn-import-create-course')?.addEventListener('click', () => openCourseModal(null));
+
+  if (state.bankTab === 'list') {
+    const searchInp = document.getElementById('bank-search-input');
+    if (searchInp) {
+      let composing = false;
+      searchInp.addEventListener('compositionstart', () => { composing = true; });
+      searchInp.addEventListener('compositionend', e => {
+        composing = false;
+        state.bankSearch = e.target.value;
+        state.bankPage = 1;
+        refreshBankResultsRegionOnly();
+      });
+      searchInp.addEventListener('input', e => {
+        state.bankSearch = e.target.value;
+        if (composing) return; // 中文拼音合成期间不重绘，丝滑选词
+        state.bankPage = 1;
+        refreshBankResultsRegionOnly();
+      });
+    }
+    document.getElementById('btn-clear-bank-search')?.addEventListener('click', () => {
+      state.bankSearch = '';
+      state.bankPage = 1;
+      const inp = document.getElementById('bank-search-input');
+      if (inp) { inp.value = ''; inp.focus(); }
+      refreshBankResultsRegionOnly();
+    });
+
+    bindBankResultsInnerEvents();
+
+    document.getElementById('btn-new-question')?.addEventListener('click', () => openQuestionModal(null));
+    document.getElementById('btn-export-json')?.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ version: 5, exportedAt: new Date().toISOString(), ...buildSyncPayload() }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `uniquiz_backup_${todayKey(0)}.json`; a.click(); URL.revokeObjectURL(url);
+      showToast('已导出完整备份 JSON', 'success');
+    });
+
+    const resBtn = document.getElementById('btn-restore-json');
+    const resFile = document.getElementById('restore-json-file');
+    if (resBtn && resFile) {
+      resBtn.addEventListener('click', () => resFile.click());
+      resFile.addEventListener('change', e => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed.records || parsed.courses || parsed.customQuestions) {
+              applyCloudPayload(parsed, true);
+              state.courses.forEach(c => { if (isCourseOwner(c.id)) markBankDirty(c.id); });
+              saveState();
+              showToast('完整备份已成功恢复并加入同步队列！', 'success');
+              render();
+            } else {
+              showToast('备份文件格式不正确', 'error');
+            }
+          } catch (err) {
+            showToast('解析失败：' + err.message, 'error');
+          }
+        };
+        reader.readAsText(f);
+      });
+    }
+  } else if (state.bankTab === 'import_ai') {
+    document.getElementById('btn-cfg-ai-import')?.addEventListener('click', () => openAiConfigModal());
+    document.getElementById('import-ai-raw')?.addEventListener('input', e => { state.importAiRawText = e.target.value; });
+    document.getElementById('btn-copy-ai-prompt')?.addEventListener('click', () => {
+      const raw = document.getElementById('import-ai-raw')?.value || '';
+      copyText(buildImportSystemPrompt() + '\n\n原始题目文本如下：\n' + raw);
+    });
+    document.getElementById('btn-run-ai-extract')?.addEventListener('click', async () => {
+      const raw = (document.getElementById('import-ai-raw')?.value || '').trim();
+      state.importAiRawText = raw;
+      if (!raw) { showToast('请先粘贴需要提取的原始题目文本', 'error'); return; }
+      const targetCid = document.getElementById('import-target-course')?.value;
+      if (!targetCid) { showToast('请先新建一门课程作为导入目标', 'error'); openCourseModal(null); return; }
+      if (!hasAiConfig()) {
+        openAiConfigModal();
+        return;
+      }
+      const defChap = (document.getElementById('import-ai-chapter')?.value || '').trim() || 'AI 智能导入';
+      state.importAiLoading = true;
+      state.importError = '';
+      render();
+      try {
+        const reply = await callAiChat([
+          { role: 'system', content: buildImportSystemPrompt() },
+          { role: 'user', content: `默认章节名：${defChap}\n\n请提取以下题目文本为 JSON 数组：\n${raw}` }
+        ], 0.1);
+        const arr = extractJsonArrayFromText(reply);
+        if (!Array.isArray(arr) || !arr.length) throw new Error('未提取到有效题目');
+        stageParsedQuestionArray(arr, targetCid, [], defChap);
+      } catch (err) {
+        state.importPreview = [];
+        state.importError = 'AI 提取失败：' + err.message;
+      } finally {
+        state.importAiLoading = false;
+        render();
+      }
+    });
+  } else if (state.bankTab === 'import_json') {
+    document.getElementById('btn-bank-load-presets')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = '载入中...';
+      try {
+        const { addedCourses, addedQuestions } = await importPresetDataBanks();
+        state.bankTab = 'list';
+        showToast(`已导入 ${addedCourses} 门预置课程、${addedQuestions} 道题目`, 'success');
+        render();
+      } catch (err) {
+        showToast(err.message || '载入失败', 'error');
+        btn.disabled = false;
+        btn.textContent = '载入预置 5 门课程库';
+      }
+    });
+
+    const parseAndStageJson = (rawText, selectedCid) => {
+      state.importJsonText = rawText;
+      try {
+        const parsed = JSON.parse(rawText);
+        let arr = [];
+        const pendingCourses = [];
+        const existingCourseIds = new Set(state.courses.map(c => c.id));
+        const registerCourse = (cObj) => {
+          if (!cObj || !cObj.name) return null;
+          let id = cObj.id || uid('c');
+          if (existingCourseIds.has(id) && !isCourseOwner(id)) id = uid('c');
+          if (!existingCourseIds.has(id) && !pendingCourses.some(x => x.id === id)) {
+            pendingCourses.push({
+              id,
+              name: String(cObj.name),
+              category: cObj.category || '专业必修课',
+              color: cObj.color || 'indigo',
+              examDate: cObj.examDate || ''
+            });
+          }
+          return id;
+        };
+
+        let fallbackCid = selectedCid;
+        if (Array.isArray(parsed)) {
+          arr = parsed;
+        } else if (parsed && typeof parsed === 'object') {
+          if (parsed.course && typeof parsed.course === 'object') {
+            const newCid = registerCourse(parsed.course);
+            if (newCid) fallbackCid = newCid;
+          }
+          if (Array.isArray(parsed.courses)) {
+            parsed.courses.forEach(c => registerCourse(c));
+            if (pendingCourses[0]?.id) fallbackCid = pendingCourses[0].id;
+          }
+          if (Array.isArray(parsed.questions)) arr = parsed.questions;
+          else throw new Error('JSON 必须是题目数组，或包含 questions 数组的对象');
+        } else {
+          throw new Error('JSON 必须是非空数组或题库对象');
+        }
+        if (!arr.length) throw new Error('JSON 中没有可导入的题目');
+        stageParsedQuestionArray(arr, fallbackCid, pendingCourses, 'JSON 导入');
+      } catch (e) {
+        state.importPreview = [];
+        state.importPendingCourses = [];
+        state.importSkippedDup = 0;
+        state.importError = '解析失败：' + e.message;
+      }
+      render();
+    };
+
+    document.getElementById('btn-view-json-template')?.addEventListener('click', () => openTemplateModal());
+    const fileInput = document.getElementById('import-json-file');
+    const dropZone = document.getElementById('json-drop-zone');
+    const handleJsonFile = (file) => {
+      if (!file) return;
+      const cid = document.getElementById('import-target-course')?.value || '';
+      state.importFileName = file.name;
+      const reader = new FileReader();
+      reader.onload = () => parseAndStageJson(String(reader.result || ''), cid);
+      reader.onerror = () => { state.importError = '读取文件失败，请重试'; render(); };
+      reader.readAsText(file, 'utf-8');
+    };
+    if (dropZone && fileInput) {
+      dropZone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', e => {
+        if (e.target.files && e.target.files[0]) handleJsonFile(e.target.files[0]);
+        e.target.value = '';
+      });
+      dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('border-indigo-500', 'bg-indigo-50/50'); });
+      dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50'); });
+      dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+        const f = e.dataTransfer?.files?.[0];
+        if (f) handleJsonFile(f);
+      });
+    }
+    document.getElementById('btn-parse-json')?.addEventListener('click', () => {
+      const cid = document.getElementById('import-target-course')?.value || '';
+      state.importFileName = '';
+      parseAndStageJson(document.getElementById('import-json-text').value, cid);
+    });
+  } else if (state.bankTab === 'import_md') {
+    document.getElementById('btn-parse-md')?.addEventListener('click', () => {
+      try {
+        const cid = document.getElementById('import-target-course')?.value || '';
+        state.importPreview = parseMarkdownQuestions(document.getElementById('import-md-text').value, cid, document.getElementById('import-md-chapter').value.trim());
+        if (!state.importPreview.length) throw new Error('未识别到有效题目');
+        state.importPendingCourses = [];
+        state.importSkippedDup = 0;
+        state.importError = '';
+      } catch (e) {
+        state.importPreview = [];
+        state.importError = '解析失败：' + e.message;
+      }
+      render();
+    });
+  }
+
+  document.getElementById('btn-confirm-import')?.addEventListener('click', async () => {
+    const count = state.importPreview.length;
+    const skipped = state.importSkippedDup;
+    const targetCid = state.importPreview[0]?.courseId || null;
+    const affectedCids = new Set();
+    if (state.importPendingCourses.length) {
+      state.courses = [...state.courses, ...state.importPendingCourses];
+      state.importPendingCourses.forEach(c => {
+        state.bankMetaMap[c.id] = { isOwner: true, ownerEmail: state.auth.email || '', visibility: 'private', shareCode: '', classCode: '', version: 0 };
+        affectedCids.add(c.id);
+      });
+    }
+    state.importPreview.forEach(q => affectedCids.add(q.courseId));
+    affectedCids.forEach(cid => markBankDirty(cid)); // JSON / AI / Markdown 导入统一标脏上云
+    state.questions = [...state.importPreview, ...state.questions];
+    state.importPreview = [];
+    state.importPendingCourses = [];
+    state.importSkippedDup = 0;
+    state.importFileName = '';
+    state.importJsonText = '';
+    state.importAiRawText = '';
+    state.bankTab = 'list';
+    state.bankSelectedCourse = targetCid;
+    saveState();
+    render();
+    const skipMsg = skipped > 0 ? `（跳过 ${skipped} 道重复题）` : '';
+    if (state.auth.mode === 'cloud' && hasCloudConfig()) {
+      clearTimeout(cloudSyncTimer);
+      showToast(`已导入 ${count} 道新题${skipMsg}，正在同步到云端…`, 'info');
+      await pushToCloud(false);
+    } else {
+      showToast(`成功导入 ${count} 道新题${skipMsg}`, 'success');
+    }
+  });
+}
+
+// ==================== 悬浮演草板打开与全局渲染入口 ====================
+function openScratchpad() {
+  const root = document.getElementById('scratchpad-root');
+  root.classList.remove('hidden');
+  root.classList.add('flex');
+  const chk = document.getElementById('modal-pencil-only');
+  if (chk) chk.checked = Boolean(state.prefs.pencilOnly);
+  const canvas = document.getElementById('scratchpad-canvas');
+  bindPointerCanvas(canvas, () => state.prefs.pencilOnly);
+  redrawScratchCanvas(canvas);
+  if (window.lucide) window.lucide.createIcons({ nodes: [root] });
+}
+
+function initScratchpadEvents() {
+  const canvas = document.getElementById('scratchpad-canvas');
+  bindPointerCanvas(canvas, () => state.prefs.pencilOnly);
+
+  document.getElementById('modal-pencil-only')?.addEventListener('change', e => {
+    state.prefs.pencilOnly = e.target.checked;
+    saveState();
+  });
+  document.querySelectorAll('#scratchpad-root [data-pen-color]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      scratchEraser = false;
+      scratchColor = btn.dataset.penColor;
+      document.querySelectorAll('#scratchpad-root [data-pen-color]').forEach(b => b.classList.remove('ring-2', 'ring-offset-1', 'ring-indigo-500'));
+      btn.classList.add('ring-2', 'ring-offset-1', 'ring-indigo-500');
+      document.getElementById('btn-scratch-eraser')?.classList.remove('bg-indigo-600', 'text-white');
+    });
+  });
+  document.getElementById('btn-scratch-eraser')?.addEventListener('click', () => {
+    scratchEraser = !scratchEraser;
+    const eb = document.getElementById('btn-scratch-eraser');
+    if (eb) {
+      eb.classList.toggle('bg-indigo-600', scratchEraser);
+      eb.classList.toggle('text-white', scratchEraser);
+    }
+  });
+  document.getElementById('btn-scratch-undo')?.addEventListener('click', undoScratchStroke);
+  document.getElementById('btn-scratch-clear')?.addEventListener('click', clearScratchStrokes);
+  document.getElementById('btn-scratch-close')?.addEventListener('click', () => {
+    const root = document.getElementById('scratchpad-root');
+    root.classList.add('hidden');
+    root.classList.remove('flex');
+  });
+}
+
+function render() {
+  const prevScrollY = window.scrollY;
+  applyTheme();
+  updateNavBadges();
+  const root = document.getElementById('app-root');
+  if (!root) return;
+  root.classList.remove('font-sz-sm', 'font-sz-base', 'font-sz-lg');
+  root.classList.add('font-sz-' + (state.prefs.fontSize || 'base'));
+
+  const isLoggedIn = Boolean(state.auth && state.auth.email);
+  if (!isLoggedIn && !state.demoMode) {
+    root.innerHTML = renderWelcomeGate();
+    bindWelcomeEvents();
+    if (window.lucide) window.lucide.createIcons({ nodes: [root] });
+    return;
+  }
+
+  if (state.activeView === 'dashboard') {
+    root.innerHTML = (state.demoMode && !isLoggedIn ? renderDemoBanner() : '') + renderDashboard();
+    bindDashboardEvents();
+    bindDemoBannerEvents();
+  } else if (state.activeView === 'practice') {
+    root.innerHTML = renderPractice();
+    bindPracticeEvents();
+  } else if (state.activeView === 'wrongbook') {
+    root.innerHTML = renderWrongBook();
+    bindWrongBookEvents();
+  } else if (state.activeView === 'bank') {
+    root.innerHTML = renderBank();
+    bindBankEvents();
+  }
+  if (window.lucide) window.lucide.createIcons({ nodes: [root] });
+  renderMathIn(root);
+  if (state.activeView === 'practice' && !state.session.slideDir) {
+    window.scrollTo(0, prevScrollY);
+  }
+  state.session.slideDir = '';
+}
+
+// ==================== iPadOS 妙控键盘输入滚动防抖保护 ====================
+(function setupIpadKeyboardScrollGuard() {
+  const isAppleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!isAppleTouch) return;
+
+  let lockedScrollY = null;
+  let activeField = null;
+  let restoreTimer = null;
+
+  function isHardwareKeyboardLikely() {
+    if (!window.visualViewport) return true;
+    return window.visualViewport.height >= window.innerHeight * 0.75;
+  }
+
+  function scheduleRestore() {
+    if (lockedScrollY === null || !activeField || !isHardwareKeyboardLikely()) return;
+    clearTimeout(restoreTimer);
+    const targetY = lockedScrollY;
+    const restore = () => {
+      if (lockedScrollY === null || !isHardwareKeyboardLikely()) return;
+      if (Math.abs(window.scrollY - targetY) > 40) {
+        window.scrollTo({ top: targetY, behavior: 'instant' });
+      }
+    };
+    requestAnimationFrame(restore);
+    restoreTimer = setTimeout(restore, 80);
+  }
+
+  document.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (!el || !['INPUT', 'TEXTAREA'].includes(el.tagName)) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top >= 48 && rect.bottom <= window.innerHeight - 60) {
+      activeField = el;
+      lockedScrollY = window.scrollY;
+      scheduleRestore();
+    } else {
+      activeField = null;
+      lockedScrollY = null;
+    }
+  }, true);
+
+  document.addEventListener('focusout', () => {
+    activeField = null;
+    lockedScrollY = null;
+  }, true);
+
+  window.addEventListener('touchmove', () => { if (activeField) lockedScrollY = window.scrollY; }, { passive: true });
+  window.addEventListener('wheel', () => { if (activeField) lockedScrollY = window.scrollY; }, { passive: true });
+  ['input', 'compositionstart', 'compositionupdate', 'compositionend'].forEach(evt => {
+    document.addEventListener(evt, (e) => { if (activeField && e.target === activeField) scheduleRestore(); }, true);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('scroll', scheduleRestore);
+    window.visualViewport.addEventListener('resize', scheduleRestore);
+  }
+})();
+
+// ==================== 键盘快捷键、导航绑定与启动生命周期 ====================
+document.addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (state.activeView !== 'practice' || state.session.sessionCompleted || state.session.examFinished) return;
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+  const qid = state.session.queue[state.session.index];
+  const q = state.questions.find(item => item.id === qid);
+  if (!q) return;
+  const ans = ensureSessionAnswer(qid);
+
+  if (e.key === 'ArrowRight') { goQuestion(1); return; }
+  if (e.key === 'ArrowLeft') { goQuestion(-1); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoScratchStroke(); return; }
+  const lk = e.key.toLowerCase();
+  if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (lk === 'd') {
+      if (window.innerWidth >= 1024) { state.prefs.splitScratchpad = !state.prefs.splitScratchpad; saveState(); render(); }
+      else openScratchpad();
+      return;
+    }
+    if (lk === 'g') { state.session.showNav = !state.session.showNav; render(); return; }
+    if (lk === 'm') { document.getElementById('btn-toggle-flag')?.click(); return; }
+    if (lk === 's') { document.getElementById('btn-toggle-fav')?.click(); return; }
+    if (lk === 'e') { document.getElementById('btn-inline-edit-q')?.click(); return; }
+    if (lk === 'c' && state.prefs.splitScratchpad) { clearScratchStrokes(); showToast('已清空本题演草板', 'info'); return; }
+  }
+
+  if (e.key === 'Enter' || e.key === ' ') {
+    if (state.session.studyMode && state.prefs.flashcardHideAnswer && !ans.revealedFlashcard) {
+      e.preventDefault(); ans.revealedFlashcard = true; render(); return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!ans.submitted && !state.session.studyMode) {
+        if (q.type === 'short_answer' && !state.session.isExam) { ans.submitted = true; saveState(); render(); }
+        else submitCurrentQuestion();
+      } else goQuestion(1);
+    }
+    return;
+  }
+
+  if ((!ans.submitted || state.session.isExam) && !state.session.studyMode) {
+    const order = getOptionOrder(q, ans);
+    if (q.type === 'true_false') {
+      if (e.key === '1' || lk === 't') { ans.userChoice = [0]; if (!state.session.isExam && state.prefs.instantGrade) submitCurrentQuestion(); else render(); }
+      if (e.key === '2' || lk === 'f') { ans.userChoice = [1]; if (!state.session.isExam && state.prefs.instantGrade) submitCurrentQuestion(); else render(); }
+    } else if (q.type === 'single_choice' || q.type === 'multi_choice') {
+      const num = parseInt(e.key, 10);
+      if (num >= 1 && num <= order.length) {
+        const origIdx = order[num - 1];
+        if (q.type === 'multi_choice') {
+          ans.userChoice = ans.userChoice.includes(origIdx) ? ans.userChoice.filter(x => x !== origIdx) : [...ans.userChoice, origIdx];
+          render();
+        } else {
+          ans.userChoice = [origIdx];
+          if (!state.session.isExam && state.prefs.instantGrade) submitCurrentQuestion();
+          else render();
+        }
+      }
+    }
+  }
+});
+
+document.querySelectorAll('[data-nav]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    cancelAutoNext();
+    state.activeView = btn.dataset.nav;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
+  const order = ['system', 'light', 'dark'];
+  const cur = state.prefs.theme || 'system';
+  state.prefs.theme = order[(order.indexOf(cur) + 1) % order.length];
+  applyTheme();
+  saveState();
+  const names = { system: '跟随系统主题', light: '浅色模式', dark: '深色模式' };
+  showToast('已切换为：' + names[state.prefs.theme], 'info');
+});
+
+document.getElementById('btn-account-entry')?.addEventListener('click', () => openAuthModal('login'));
+document.getElementById('modal-root')?.addEventListener('click', e => { if (e.target.id === 'modal-root') closeModal(); });
+
+document.addEventListener('visibilitychange', () => {
+  if (state.auth.mode !== 'cloud' || !hasCloudConfig()) return;
+  if (document.visibilityState === 'hidden') {
+    clearTimeout(cloudSyncTimer);
+    pushToCloud(true, false, true);
+  } else if (document.visibilityState === 'visible' && Date.now() - lastCloudPullAt > 5000) {
+    pullFromCloud();
+  }
+});
+
+window.addEventListener('pagehide', () => {
+  if (state.auth.mode === 'cloud' && hasCloudConfig()) {
+    clearTimeout(cloudSyncTimer);
+    pushToCloud(true, false, true);
+  }
+});
+
+window.addEventListener('load', async () => {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  initScratchpadEvents();
+  await initStorageEngine();
+
+  // 支持新设备一键配置链接 (#cfg=base64)
+  if (window.location.hash && window.location.hash.startsWith('#cfg=')) {
+    try {
+      const parsed = JSON.parse(atob(window.location.hash.slice(5)));
+      if (parsed.u && parsed.k) {
+        saveCloudConfig(parsed.u, parsed.k);
+        history.replaceState(null, '', window.location.pathname);
+        showToast('已自动导入云端同步配置，直接登录即可！', 'success');
+      }
+    } catch (e) {}
+  }
+
+  loadCloudConfig();
+  loadAuthSession();
+  loadState();
+  applyTheme();
+  render();
+  if (window.lucide) window.lucide.createIcons();
+  if (state.auth.mode === 'cloud' && hasCloudConfig()) pullFromCloud();
+});

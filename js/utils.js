@@ -1,0 +1,411 @@
+// ==================== 通用常量、安全转义、公式保护富文本引擎与沙箱控制器 ====================
+
+const STORAGE_KEY = 'uniquiz_v1_state_2026';
+const AUTH_KEY = 'uniquiz_v1_auth_2026';
+const LOCAL_ACCOUNTS_KEY = 'uniquiz_v1_local_accounts_2026';
+const CLOUD_CFG_KEY = 'uniquiz_v1_cloud_cfg_2026';
+const AI_CFG_KEY = 'uniquiz_v5_ai_cfg_2026';
+const DIRTY_SYNC_KEY = 'uniquiz_v5_dirty_sync_2026';
+
+// 默认公开的 Supabase URL 与 Anon Key（可通过云端配置弹窗覆盖）
+const DEFAULT_SUPABASE_URL = 'https://asqzjbrawkujzwbmoqyj.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_PkJ9CLllZOWN8ovkET1cCA_K-Xle1wN';
+
+const TYPE_META = {
+  single_choice: { label: '单选题', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  multi_choice:  { label: '多选题', color: 'bg-violet-50 text-violet-700 border-violet-200' },
+  true_false:    { label: '判断题', color: 'bg-amber-50 text-amber-700 border-amber-200' },
+  fill_blank:    { label: '填空题', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  short_answer:  { label: '简答题', color: 'bg-rose-50 text-rose-700 border-rose-200' }
+};
+
+const SAMPLE_TEMPLATE_BUNDLE = {
+  course: {
+    id: 'c_demo_sample',
+    name: '示例课程（如何导入题库）',
+    category: '公共基础课',
+    examDate: '2026-12-30',
+    color: 'indigo'
+  },
+  questions: [
+    {
+      id: 'demo_1',
+      courseId: 'c_demo_sample',
+      chapter: '第一章 导入格式演示',
+      source: '格式示例',
+      type: 'single_choice',
+      module: 'choice',
+      stem: '在 UniQuiz V5 中，如何将新课程题库一键同步到你的 iPhone、iPad、安卓手机和电脑？',
+      options: [
+        '必须手动把文件传到每台设备',
+        '在任意一台已登录设备的「题库 → JSON 导入」上传 .json 文件或用「AI 智能导题」即可自动云同步',
+        '只能用电脑端查看，手机无法同步',
+        '每次刷题前需要重新导入'
+      ],
+      answer: [1],
+      keyPoints: [],
+      tags: ['使用指引'],
+      analysis: '上传 .json 或使用 AI 导题后会自动建课并按版本号增量同步至你的个人云端（同时缓存在本机 IndexedDB 支持大容量离线刷题）；还可以设置 6 位分享码或班级码共享给同班同学。',
+      note: ''
+    },
+    {
+      id: 'demo_2',
+      courseId: 'c_demo_sample',
+      chapter: '第一章 导入格式演示',
+      source: '格式示例',
+      type: 'short_answer',
+      module: 'other',
+      stem: '简述 UniQuiz V5 共享题库与个人进度的隔离机制。',
+      options: [],
+      answer: ['题库内容按课程独立存储在 course_banks 表中（创建者可凭分享码或班级码共享，同学只读订阅并可克隆为私有副本）；每个人的刷题记录、错题本和个人笔记完全私有，保存在各自设备本地缓存与个人进度表中。'],
+      keyPoints: ['题库按课独立存储、支持分享码/班级码只读订阅与按版本增量拉取', '个人刷题记录、错题本、笔记完全私有且本地离线可用'],
+      tags: ['架构说明'],
+      analysis: '这样既能让全班同学同步同一套公共课并自动接收纠错更新，又保证每个人的私人科目和刷题记录互不干扰。',
+      note: ''
+    }
+  ]
+};
+
+// HTML 安全转义（含单双引号）
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// 图片地址白名单清洗，彻底封堵共享题库中的 <img src="x" onerror="..."> 存储型 XSS
+function sanitizeImageUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  // 仅允许光栅图 Base64 Data URL（禁止 image/svg+xml 携带脚本）
+  if (/^data:image\/(png|jpe?g|webp|gif|bmp);base64,[a-z0-9+/=\s]+$/i.test(trimmed)) {
+    return trimmed.replace(/\s+/g, '');
+  }
+  // 允许标准 https/http URL，且不含引号、尖括号与空白字符
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  // 允许同源相对静态图片路径
+  if (/^\.?\/[a-z0-9_\-./]+\.(png|jpe?g|webp|gif|bmp)$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
+/**
+ * 富文本安全渲染管线：
+ * 1. 先提取保护多行代码块与行内代码（不被公式、填空、Markdown 误伤）
+ * 2. 提取保护 $$...$$ 与 $...$ LaTeX 公式（防止公式内的 *、**、换行、<、>、{{}} 被破坏）
+ * 3. 若为填空题（传入 blankReplacer），仅在普通题干文本区替换 {{blank}} 为输入框
+ * 4. HTML 转义、加粗、否定陷阱词高亮、换行转 <br>
+ * 5. 按序无损还原所有占位符
+ */
+function renderRichText(text, highlightNegatives = false, blankReplacer = null) {
+  if (!text) return '';
+  let s = String(text);
+
+  const codeBlocks = [];
+  s = s.replace(/```(\w*)\r?\n([\s\S]*?)```/g, (_, lang, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(`<pre><code>${escapeHtml(code.trimEnd())}</code></pre>`);
+    return `@@UQ_CB_${idx}@@`;
+  });
+
+  const inlineCodes = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, code) => {
+    const idx = inlineCodes.length;
+    inlineCodes.push(`<code>${escapeHtml(code)}</code>`);
+    return `@@UQ_IC_${idx}@@`;
+  });
+
+  const displayMaths = [];
+  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, math) => {
+    const idx = displayMaths.length;
+    displayMaths.push(`$$${escapeHtml(math)}$$`);
+    return `@@UQ_DM_${idx}@@`;
+  });
+
+  const inlineMaths = [];
+  s = s.replace(/\$(?!\$)((?:\\\$|[^$\n])+?)\$/g, (_, math) => {
+    const idx = inlineMaths.length;
+    inlineMaths.push(`$${escapeHtml(math)}$`);
+    return `@@UQ_IM_${idx}@@`;
+  });
+
+  const blankInputs = [];
+  if (typeof blankReplacer === 'function') {
+    let blankIdx = 0;
+    s = s.replace(/\{\{([^}]+)\}\}/g, (_, placeholder) => {
+      const idx = blankInputs.length;
+      blankInputs.push(blankReplacer(blankIdx++, placeholder));
+      return `@@UQ_BL_${idx}@@`;
+    });
+  }
+
+  s = escapeHtml(s);
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>');
+  if (highlightNegatives) {
+    s = s.replace(/(错误的是|不正确的是|说法不正确|描述错误|不可能|不属于|不能正确|不是有效|无法|不能够)/g, '<span class="neg-kw">$1</span>');
+  }
+  s = s.replace(/\r?\n/g, '<br>');
+
+  s = s.replace(/@@UQ_BL_(\d+)@@/g, (_, i) => blankInputs[Number(i)]);
+  s = s.replace(/@@UQ_IM_(\d+)@@/g, (_, i) => inlineMaths[Number(i)]);
+  s = s.replace(/@@UQ_DM_(\d+)@@/g, (_, i) => displayMaths[Number(i)]);
+  s = s.replace(/@@UQ_IC_(\d+)@@/g, (_, i) => inlineCodes[Number(i)]);
+  s = s.replace(/@@UQ_CB_(\d+)@@/g, (_, i) => codeBlocks[Number(i)]);
+  return s;
+}
+
+function renderMathIn(el) {
+  if (!el || typeof window.renderMathInElement !== 'function') return;
+  try {
+    window.renderMathInElement(el, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false }
+      ],
+      ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'input'],
+      throwOnError: false
+    });
+  } catch (e) {}
+}
+
+// 宽容填空判分标准化（全角转半角、统一中英文标点与引号、忽略多余空格）
+function normalizeBlank(val) {
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/（/g, '(').replace(/）/g, ')')
+    .replace(/【/g, '[').replace(/】/g, ']')
+    .replace(/，/g, ',').replace(/：/g, ':').replace(/；/g, ';')
+    .replace(/\s+/g, '');
+}
+
+function uid(prefix) {
+  return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+}
+
+function todayKey(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const target = new Date(dateStr + 'T00:00:00');
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  if (isNaN(target.getTime())) return null;
+  return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+}
+
+function formatSec(sec) {
+  const safe = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(safe / 60);
+  const r = safe % 60;
+  return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+}
+
+function simpleHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const colors = {
+    info: 'bg-slate-900 text-white',
+    success: 'bg-emerald-600 text-white',
+    error: 'bg-rose-600 text-white'
+  };
+  const div = document.createElement('div');
+  div.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 fade-in ${colors[type] || colors.info}`;
+  div.textContent = msg;
+  container.appendChild(div);
+  setTimeout(() => {
+    div.style.opacity = '0';
+    div.style.transition = 'opacity 0.2s';
+    setTimeout(() => div.remove(), 220);
+  }, 2400);
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    showToast('已复制到剪贴板', 'success');
+  } catch (e) {
+    showToast('复制失败，请手动选中复制', 'error');
+  }
+  ta.remove();
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast('已复制到剪贴板', 'success'))
+      .catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 900;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.onerror = () => reject(new Error('图片读取失败'));
+      img.src = ev.target.result;
+    };
+    reader.onerror = () => reject(new Error('文件读取失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
+// ==================== Python 沙箱管理器（Worker 隔离 + 一键强杀死循环） ====================
+function sanitizePythonCode(raw) {
+  return String(raw || '')
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/（/g, '(').replace(/）/g, ')')
+    .replace(/，/g, ',').replace(/：/g, ':');
+}
+
+function extractPythonCodeFromQuestion(q) {
+  const m = (q.stem || '').match(/```(?:python)?\r?\n([\s\S]*?)```/);
+  if (m) return sanitizePythonCode(m[1].trim());
+  const lines = (q.stem || '').split('\n').slice(1).filter(l => l.trim());
+  if (lines.length) return sanitizePythonCode(lines.join('\n'));
+  return '# 在这里输入或修改 Python 代码实跑验证\nprint("Hello UniQuiz!")';
+}
+
+const PY_WORKER_FALLBACK_SRC = `
+let pyodide = null;
+async function ensurePy() {
+  if (pyodide) return pyodide;
+  const urls = ['https://cdn.jsdelivr.net/pyodide/v0.26.4/full/', 'https://fastly.jsdelivr.net/pyodide/v0.26.4/full/'];
+  let err = null;
+  for (const u of urls) {
+    try { if (typeof self.loadPyodide !== 'function') importScripts(u + 'pyodide.js'); pyodide = await self.loadPyodide({ indexURL: u }); return pyodide; }
+    catch (e) { err = e; }
+  }
+  throw err || new Error('无法加载 Pyodide');
+}
+self.onmessage = async (ev) => {
+  const { id, code } = ev.data || {};
+  try {
+    self.postMessage({ id, type: 'status', output: pyodide ? '正在运行 Python 代码...' : '首次运行正在后台线程加载 Python 3 引擎...' });
+    const py = await ensurePy();
+    let buf = '';
+    py.setStdout({ batched: t => { buf += t + '\\n'; } });
+    py.setStderr({ batched: t => { buf += '[Error] ' + t + '\\n'; } });
+    const res = await py.runPythonAsync(String(code || ''));
+    if (!buf.trim() && res !== undefined && res !== null) buf = String(res);
+    self.postMessage({ id, type: 'done', output: buf.trim() || '(执行完成，无 print 输出)' });
+  } catch (e) {
+    self.postMessage({ id, type: 'error', output: '运行出错：\\n' + (e.message || String(e)) });
+  }
+};
+`;
+
+const PySandbox = {
+  worker: null,
+  reqId: 0,
+  timeoutTimer: null,
+
+  createWorker() {
+    if (this.worker) return this.worker;
+    try {
+      this.worker = new Worker('./js/py-worker.js');
+    } catch (e) {
+      // file:// 本地直接双击打开时的兼容降级方案
+      const blob = new Blob([PY_WORKER_FALLBACK_SRC], { type: 'application/javascript' });
+      this.worker = new Worker(URL.createObjectURL(blob));
+    }
+    return this.worker;
+  },
+
+  run(rawCode, onStateChange) {
+    const code = sanitizePythonCode(rawCode);
+    const currentId = ++this.reqId;
+    const w = this.createWorker();
+    clearTimeout(this.timeoutTimer);
+
+    onStateChange({ running: true, output: '正在启动后台沙箱...' });
+
+    // 15 秒超时提醒（若是首次加载引擎需要下载，给足 35 秒；已加载后 12 秒未返回提示可能死循环）
+    const timeoutMs = this._loadedOnce ? 12000 : 40000;
+    this.timeoutTimer = setTimeout(() => {
+      if (this.reqId === currentId) {
+        this.terminate();
+        onStateChange({
+          running: false,
+          output: '⚠️ 执行超时已自动强行终止（请检查代码中是否存在 while True 死循环或网络阻塞）。'
+        });
+      }
+    }, timeoutMs);
+
+    w.onmessage = (ev) => {
+      const msg = ev.data || {};
+      if (msg.id !== currentId) return;
+      if (msg.type === 'status') {
+        onStateChange({ running: true, output: msg.output });
+      } else {
+        this._loadedOnce = true;
+        clearTimeout(this.timeoutTimer);
+        onStateChange({ running: false, output: msg.output });
+      }
+    };
+
+    w.onerror = (err) => {
+      if (this.reqId !== currentId) return;
+      clearTimeout(this.timeoutTimer);
+      this.terminate();
+      onStateChange({
+        running: false,
+        output: '沙箱进程异常：' + (err && err.message ? err.message : '请检查网络后重试')
+      });
+    };
+
+    w.postMessage({ id: currentId, code });
+  },
+
+  terminate() {
+    clearTimeout(this.timeoutTimer);
+    this.reqId += 1;
+    if (this.worker) {
+      try { this.worker.terminate(); } catch (e) {}
+      this.worker = null;
+    }
+    this._loadedOnce = false;
+  }
+};

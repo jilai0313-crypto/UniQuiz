@@ -1,0 +1,1027 @@
+// ==================== 弹窗交互、打印排版与账号/AI配置管理 ====================
+
+function openModal(html) {
+  const root = document.getElementById('modal-root');
+  const panel = document.getElementById('modal-panel');
+  if (!root || !panel) return;
+  panel.innerHTML = html;
+  root.classList.remove('hidden');
+  root.classList.add('flex');
+  if (window.lucide) window.lucide.createIcons({ nodes: [panel] });
+}
+
+function closeModal() {
+  const root = document.getElementById('modal-root');
+  if (!root) return;
+  root.classList.add('hidden');
+  root.classList.remove('flex');
+}
+
+function openConfirmModal(title, desc, onConfirm) {
+  openModal(`
+    <div class="p-6 space-y-4">
+      <h3 class="font-bold text-slate-900 text-base">${escapeHtml(title)}</h3>
+      <p class="text-sm text-slate-600 leading-relaxed">${escapeHtml(desc)}</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">取消</button>
+        <button type="button" id="modal-ok" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold">确认</button>
+      </div>
+    </div>
+  `);
+  document.getElementById('modal-cancel').addEventListener('click', closeModal);
+  document.getElementById('modal-ok').addEventListener('click', () => { closeModal(); onConfirm(); });
+}
+
+// 打印 / 导出 PDF 试卷（含安全图片白名单与公式保护渲染）
+function printQuestionSheet(questionList, title, includeAnswers = true) {
+  if (!questionList.length) {
+    showToast('当前没有可打印的题目', 'error');
+    return;
+  }
+  const container = document.getElementById('print-sheet-root');
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+  container.innerHTML = `
+    <div style="border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 20px;">
+      <h1 style="font-size: 20px; font-weight: 700; margin: 0;">${escapeHtml(title)}</h1>
+      <div style="font-size: 12px; color: #475569; margin-top: 4px;">共 ${questionList.length} 题 · ${includeAnswers ? '含答案解析速背版' : '空白刷题卷'} · 生成日期 ${todayKey(0)}</div>
+    </div>
+    ${questionList.map((q, idx) => {
+      const t = (TYPE_META[q.type] || TYPE_META.single_choice).label;
+      const safeImg = sanitizeImageUrl(q.image);
+      const imgHtml = safeImg ? `<div style="margin: 8px 0;"><img src="${escapeHtml(safeImg)}" alt="配图" style="max-width: 320px; max-height: 200px; object-fit: contain;" /></div>` : '';
+      const opts = (q.options || []).length && q.type !== 'true_false'
+        ? `<div style="margin: 6px 0 6px 16px;">${q.options.map((o, i) => `<div>${letters[i]}. ${renderRichText(o)}</div>`).join('')}</div>`
+        : '';
+      let ansText = '';
+      if (q.type === 'single_choice' || q.type === 'multi_choice') ansText = q.answer.map(i => letters[i]).join('');
+      else if (q.type === 'true_false') ansText = q.answer[0] === 0 ? '正确' : '错误';
+      else if (q.type === 'fill_blank') ansText = q.answer.map(a => Array.isArray(a) ? a[0] : a).join('；');
+      else ansText = q.answer[0] || '';
+      const stemHtml = renderRichText(q.stem, false, () => '______');
+      return `
+        <div style="margin-bottom: 18px; page-break-inside: avoid; font-size: 13px; line-height: 1.65;">
+          <div><strong>${idx + 1}. [${t}]</strong> ${stemHtml}</div>
+          ${imgHtml}
+          ${opts}
+          ${includeAnswers ? `
+            <div style="margin-top: 6px; padding: 6px 10px; background: #f8fafc; border-left: 3px solid #4f46e5; font-size: 12px;">
+              <div><strong>答案：</strong>${escapeHtml(ansText)}</div>
+              ${q.analysis ? `<div style="margin-top: 2px;"><strong>解析：</strong>${renderRichText(q.analysis)}</div>` : ''}
+              ${q.note ? `<div style="margin-top: 2px; color: #4338ca;"><strong>个人笔记：</strong>${escapeHtml(q.note)}</div>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('')}
+  `;
+  renderMathIn(container);
+  setTimeout(() => window.print(), 120);
+}
+
+function openTemplateModal() {
+  const jsonStr = JSON.stringify(SAMPLE_TEMPLATE_BUNDLE, null, 2);
+  openModal(`
+    <div class="p-6 space-y-4 overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">如何添加题库（标准 JSON 示例）</h3>
+        <button type="button" id="modal-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">登录后进入 <strong>题库 → JSON 导入 / AI 智能导题</strong>，上传 .json 或粘贴原始题目文本即可自动建课并同步到所有设备：</p>
+      <pre class="p-3 rounded-xl bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-72 overflow-y-auto">${escapeHtml(jsonStr)}</pre>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" id="btn-tpl-copy" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">复制示例 JSON</button>
+        <button type="button" id="btn-tpl-download" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">下载示例 .json 文件</button>
+      </div>
+    </div>
+  `);
+  document.getElementById('modal-close-x').addEventListener('click', closeModal);
+  document.getElementById('btn-tpl-copy').addEventListener('click', () => copyText(jsonStr));
+  document.getElementById('btn-tpl-download').addEventListener('click', () => {
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'UniQuiz_示例题库模板.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('已下载示例模板 .json', 'success');
+  });
+}
+
+function openSubscribeModal() {
+  if (state.auth.mode !== 'cloud' || !state.auth.accessToken) {
+    showToast('请先登录云端账号后再加入共享课程', 'error');
+    openAuthModal('login');
+    return;
+  }
+  openModal(`
+    <div class="p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">凭码加入共享题库 / 班级课</h3>
+        <button type="button" id="modal-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">输入同学或班长分享的 <strong>6 位课程分享码</strong> 或 <strong>班级码</strong>（如 CS2401），即可按版本增量同步该题库。你的做题进度、错题和笔记完全独立私密。</p>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">分享码 / 班级码</label>
+        <input type="text" id="sub-code-input" placeholder="例如：MARX26 或 CS2401" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono uppercase tracking-wider outline-none focus:border-indigo-400" />
+      </div>
+      <div id="sub-code-err" class="hidden p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium"></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="sub-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">取消</button>
+        <button type="button" id="sub-submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">立即加入并同步</button>
+      </div>
+    </div>
+  `);
+  document.getElementById('modal-close-x').addEventListener('click', closeModal);
+  document.getElementById('sub-cancel').addEventListener('click', closeModal);
+  const submitBtn = document.getElementById('sub-submit');
+  submitBtn.addEventListener('click', async () => {
+    const code = document.getElementById('sub-code-input').value.trim();
+    const errBox = document.getElementById('sub-code-err');
+    errBox.classList.add('hidden');
+    submitBtn.disabled = true;
+    submitBtn.textContent = '同步中...';
+    try {
+      const matched = await subscribeByShareCode(code);
+      closeModal();
+      showToast(`成功加入 ${matched.length} 门共享课：${matched.map(x => x.course_name).join('、')}`, 'success');
+    } catch (e) {
+      errBox.textContent = e.message || '加入失败';
+      errBox.classList.remove('hidden');
+      submitBtn.disabled = false;
+      submitBtn.textContent = '立即加入并同步';
+    }
+  });
+}
+
+function openShareCourseModal(course) {
+  if (state.auth.mode !== 'cloud' || !state.auth.accessToken) {
+    showToast('请先登录云端账号后再设置共享', 'error');
+    openAuthModal('login');
+    return;
+  }
+  const meta = state.bankMetaMap[course.id] || { isOwner: true, visibility: 'private', shareCode: '', classCode: '', version: 1 };
+  const initShare = meta.shareCode || genShareCode();
+  openModal(`
+    <div class="p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">共享设置 · ${escapeHtml(course.name)}</h3>
+        <button type="button" id="modal-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">开启共享后，同学输入分享码或班级码即可只读订阅本课程；你以后修改或新增题目时，全班会自动增量拉取新版且不丢进度。</p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">可见范围</label>
+          <select id="share-vis" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+            <option value="private" ${meta.visibility === 'private' ? 'selected' : ''}>仅自己私密（他人无法订阅）</option>
+            <option value="code" ${meta.visibility === 'code' ? 'selected' : ''}>凭分享码 / 班级码共享（推荐）</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">本课程 6 位分享码</label>
+          <div class="flex gap-2">
+            <input type="text" id="share-code-val" value="${escapeHtml(initShare)}" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase" />
+            <button type="button" id="btn-regen-code" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">换一个</button>
+            <button type="button" id="btn-copy-share-code" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">复制</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">统一班级码（可选，多门必修课填同一个码即可一键全班加入）</label>
+          <input type="text" id="share-class-code" value="${escapeHtml(meta.classCode || '')}" placeholder="例如：CS2401（留空表示不绑定班级码）" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="share-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">取消</button>
+        <button type="button" id="share-save" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">保存并同步云端</button>
+      </div>
+    </div>
+  `);
+  document.getElementById('modal-close-x').addEventListener('click', closeModal);
+  document.getElementById('share-cancel').addEventListener('click', closeModal);
+  document.getElementById('btn-regen-code').addEventListener('click', () => {
+    document.getElementById('share-code-val').value = genShareCode();
+  });
+  document.getElementById('btn-copy-share-code').addEventListener('click', () => {
+    copyText(document.getElementById('share-code-val').value.trim().toUpperCase());
+  });
+  document.getElementById('share-save').addEventListener('click', async () => {
+    const vis = document.getElementById('share-vis').value;
+    const sc = document.getElementById('share-code-val').value.trim().toUpperCase();
+    const cc = document.getElementById('share-class-code').value.trim().toUpperCase();
+    state.bankMetaMap[course.id] = {
+      ...meta,
+      isOwner: true,
+      visibility: vis,
+      shareCode: vis === 'code' ? (sc || genShareCode()) : '',
+      classCode: vis === 'code' ? cc : ''
+    };
+    markBankDirty(course.id);
+    saveState();
+    closeModal();
+    render();
+    await pushToCloud(false);
+  });
+}
+
+// 课程新建/编辑/删除（已修复漏标 markBankDirty 与 markBankDeleted 的致命 Bug）
+function openCourseModal(existing) {
+  if (existing && !isCourseOwner(existing.id)) {
+    showToast('共享订阅课程为只读，请先克隆为个人副本再编辑', 'error');
+    return;
+  }
+  const c = existing || { id: null, name: '', category: '专业必修课', examDate: '' };
+  openModal(`
+    <div class="p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">${existing ? '编辑课程' : '新建大学课程'}</h3>
+        <button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">课程名称 *</label>
+          <input type="text" id="cm-name" value="${escapeHtml(c.name)}" placeholder="例如：计算机网络 / 线性代数" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">课程类别</label>
+            <select id="cm-cat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+              ${['公共基础课','专业必修课','专业选修课','通识思政课'].map(k => `<option value="${k}" ${c.category === k ? 'selected' : ''}>${k}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">考试日期（可选）</label>
+            <input type="date" id="cm-date" value="${escapeHtml(c.examDate || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between pt-2">
+        ${existing ? `<button type="button" id="modal-del-course" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold">删除课程</button>` : '<span></span>'}
+        <div class="flex gap-2">
+          <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">取消</button>
+          <button type="button" id="modal-save-course" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">${existing ? '保存修改' : '创建课程'}</button>
+        </div>
+      </div>
+    </div>
+  `);
+  document.getElementById('modal-close-x').addEventListener('click', closeModal);
+  document.getElementById('modal-cancel').addEventListener('click', closeModal);
+  const delBtn = document.getElementById('modal-del-course');
+  if (delBtn) {
+    delBtn.addEventListener('click', () => {
+      openConfirmModal(`删除课程「${existing.name}」？`, '该课程下的所有题目将同时从本机与云端移除，不可撤销。', () => {
+        const delId = existing.id;
+        state.courses = state.courses.filter(x => x.id !== delId);
+        state.questions = state.questions.filter(q => q.courseId !== delId);
+        delete state.bankMetaMap[delId];
+        if (state.bankSelectedCourse === delId) state.bankSelectedCourse = null;
+        markBankDeleted(delId);
+        saveState();
+        showToast('课程已删除并同步队列', 'info');
+        render();
+      });
+    });
+  }
+  document.getElementById('modal-save-course').addEventListener('click', () => {
+    const name = document.getElementById('cm-name').value.trim();
+    if (!name) {
+      showToast('请输入课程名称', 'error');
+      return;
+    }
+    const cat = document.getElementById('cm-cat').value;
+    const examDate = document.getElementById('cm-date').value;
+    if (existing) {
+      existing.name = name;
+      existing.category = cat;
+      existing.examDate = examDate;
+      markBankDirty(existing.id);
+    } else {
+      const newId = uid('c');
+      state.courses.unshift({ id: newId, name, category: cat, examDate, color: 'indigo' });
+      state.bankMetaMap[newId] = { isOwner: true, ownerEmail: state.auth.email || '', visibility: 'private', shareCode: '', classCode: '', version: 0 };
+      markBankDirty(newId);
+    }
+    saveState();
+    closeModal();
+    showToast(existing ? '课程已更新' : '课程已创建', 'success');
+    render();
+  });
+}
+
+// 共享只读题目的友好提示：支持一键克隆为私有副本或复制纠错反馈
+function openSharedReadonlyModal(q) {
+  const course = getCourseById(q.courseId);
+  const meta = state.bankMetaMap[q.courseId] || {};
+  openModal(`
+    <div class="p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">共享订阅题库只读保护</h3>
+        <button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        《<strong>${escapeHtml(course.name)}</strong>》是由 ${meta.ownerEmail ? `<code>${escapeHtml(meta.ownerEmail)}</code>` : '创建者'} 维护的班级共享课程。为保证全班版本一致，订阅者不能直接覆盖原题库，但你可以：
+      </p>
+      <div class="space-y-2.5">
+        <button type="button" id="btn-fork-and-edit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center gap-2">
+          <i data-lucide="copy-plus" class="w-4 h-4"></i> 一键克隆整门课为「我的私有副本」并自由编辑
+        </button>
+        <button type="button" id="btn-copy-err-report" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-2">
+          <i data-lucide="clipboard-Signature" class="w-4 h-4"></i> 复制本题纠错信息发给班长/创建者
+        </button>
+      </div>
+    </div>
+  `);
+  document.getElementById('modal-close-x').addEventListener('click', closeModal);
+  document.getElementById('btn-fork-and-edit').addEventListener('click', () => {
+    const res = cloneSharedCourseToPrivate(q.courseId);
+    closeModal();
+    if (res) {
+      showToast(`已创建私有副本《${res.course.name}》`, 'success');
+      const newQid = res.idMap.get(q.id);
+      const clonedQ = state.questions.find(x => x.id === newQid);
+      render();
+      if (clonedQ) openQuestionModal(clonedQ);
+    }
+  });
+  document.getElementById('btn-copy-err-report').addEventListener('click', () => {
+    copyText(`【题库纠错反馈】课程：《${course.name}》\n章节：${q.chapter || '未分章节'}\n题干：${q.stem}\n当前答案：${JSON.stringify(q.answer)}\n建议修改说明：`);
+    closeModal();
+  });
+}
+
+// 题目新增 / 就地纠错（已补齐只读校验、XSS 图片清洗与双课程 markBankDirty）
+function openQuestionModal(existing) {
+  if (existing && !isCourseOwner(existing.courseId)) {
+    openSharedReadonlyModal(existing);
+    return;
+  }
+  const ownedCourses = state.courses.filter(c => isCourseOwner(c.id));
+  if (!ownedCourses.length) {
+    showToast('你当前还没有自有可编辑课程，请先新建一门课程', 'error');
+    openCourseModal(null);
+    return;
+  }
+
+  const defaultCid = (state.bankSelectedCourse && isCourseOwner(state.bankSelectedCourse))
+    ? state.bankSelectedCourse
+    : ownedCourses[0].id;
+
+  const q = existing || {
+    id: null, courseId: defaultCid, chapter: '',
+    type: 'single_choice', source: '', stem: '', options: ['', '', '', ''],
+    answer: [0], keyPoints: [], tags: [], image: '', analysis: '', note: ''
+  };
+  let draftImg = sanitizeImageUrl(q.image || '');
+  const answerStr = q.type === 'single_choice' || q.type === 'multi_choice'
+    ? q.answer.map(i => String.fromCharCode(65 + i)).join('')
+    : q.type === 'true_false' ? (q.answer[0] === 0 ? '正确' : '错误')
+    : q.type === 'fill_blank' ? q.answer.map(arr => Array.isArray(arr) ? arr.join(' | ') : arr).join(' ; ')
+    : (q.answer[0] || '');
+
+  openModal(`
+    <div class="p-6 overflow-y-auto space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">${existing ? '纠错 / 编辑题目' : '新增单题'}</h3>
+        <button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <select id="qm-course" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">${ownedCourses.map(c => `<option value="${c.id}" ${q.courseId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select>
+        <select id="qm-type" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">${Object.entries(TYPE_META).map(([k, v]) => `<option value="${k}" ${q.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+        <input type="text" id="qm-chapter" value="${escapeHtml(q.chapter)}" placeholder="章节名" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">题干（支持 $LaTeX$、代码块、填空占位 {{blank_1}}、直接 Ctrl+V 贴图）</label>
+        <textarea id="qm-stem" rows="3" class="w-full p-2.5 rounded-xl border border-slate-200 text-sm">${escapeHtml(q.stem)}</textarea>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button type="button" id="qm-pick-img" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium flex items-center gap-1"><i data-lucide="image-plus" class="w-3.5 h-3.5"></i> 上传配图</button>
+        <input type="file" id="qm-img-file" accept="image/*" class="hidden" />
+        <span id="qm-img-status" class="text-slate-400">${draftImg ? '已附带安全配图 ✓' : '无配图（也可在题干框 Ctrl+V 贴图）'}</span>
+        ${draftImg ? `<button type="button" id="qm-clear-img" class="text-rose-600 underline">移除配图</button>` : ''}
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">选项（每行一个，选择题必填）</label>
+        <textarea id="qm-options" rows="4" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs">${escapeHtml((q.options || []).join('\n'))}</textarea>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">答案（A / AC / 正确 / 填空用 ; 分隔多空、| 分隔等价答案）</label>
+          <input type="text" id="qm-answer" value="${escapeHtml(answerStr)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">知识点标签（空格分隔，如 切片 易错）</label>
+          <input type="text" id="qm-tags" value="${escapeHtml((q.tags || []).join(' '))}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">简答题采分点（可选，用 | 分隔）</label>
+        <input type="text" id="qm-kp" value="${escapeHtml((q.keyPoints || []).join(' | '))}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">完整解析</label>
+        <textarea id="qm-analysis" rows="2" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs">${escapeHtml(q.analysis)}</textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-medium">取消</button>
+        <button type="button" id="modal-save-q" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">保存题目</button>
+      </div>
+    </div>
+  `);
+
+  document.getElementById('modal-close-x').addEventListener('click', closeModal);
+  document.getElementById('modal-cancel').addEventListener('click', closeModal);
+  const imgFile = document.getElementById('qm-img-file');
+  document.getElementById('qm-pick-img').addEventListener('click', () => imgFile.click());
+  imgFile.addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      draftImg = sanitizeImageUrl(await compressImageFile(f));
+      document.getElementById('qm-img-status').textContent = '配图已压缩就绪 ✓';
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+  document.getElementById('qm-stem').addEventListener('paste', async e => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const it of items) {
+      if (it.type && it.type.startsWith('image/')) {
+        e.preventDefault();
+        try {
+          draftImg = sanitizeImageUrl(await compressImageFile(it.getAsFile()));
+          document.getElementById('qm-img-status').textContent = '已从剪贴板粘贴配图 ✓';
+        } catch (err) {}
+      }
+    }
+  });
+  const clrImg = document.getElementById('qm-clear-img');
+  if (clrImg) clrImg.addEventListener('click', () => {
+    draftImg = '';
+    document.getElementById('qm-img-status').textContent = '已移除配图';
+  });
+
+  document.getElementById('modal-save-q').addEventListener('click', () => {
+    const type = document.getElementById('qm-type').value;
+    const stem = document.getElementById('qm-stem').value.trim();
+    if (!stem) {
+      showToast('题干不能为空', 'error');
+      return;
+    }
+    let options = document.getElementById('qm-options').value.split('\n').map(s => s.trim()).filter(Boolean);
+    const ansRaw = document.getElementById('qm-answer').value.trim();
+    let answer = [];
+    if (type === 'single_choice' || type === 'multi_choice') {
+      answer = ansRaw.toUpperCase().replace(/[^A-F]/g, '').split('').map(c => c.charCodeAt(0) - 65);
+      if (!options.length || !answer.length) {
+        showToast('请填写选项和正确字母（如 A 或 AC）', 'error');
+        return;
+      }
+    } else if (type === 'true_false') {
+      options = ['正确', '错误'];
+      answer = [/对|正确|T|true|√/i.test(ansRaw) ? 0 : 1];
+    } else if (type === 'fill_blank') {
+      options = [];
+      answer = ansRaw.split(/[;；]/).map(g => g.split(/[|｜]/).map(s => s.trim()).filter(Boolean));
+    } else {
+      options = [];
+      answer = [ansRaw];
+    }
+
+    const newCourseId = document.getElementById('qm-course').value;
+    const payload = {
+      id: existing ? existing.id : uid('q'),
+      courseId: newCourseId,
+      chapter: document.getElementById('qm-chapter').value.trim() || '未分章节',
+      type,
+      source: existing ? existing.source : '手动录入',
+      stem,
+      options,
+      answer,
+      tags: document.getElementById('qm-tags').value.split(/[\s,，#]+/).map(s => s.trim()).filter(Boolean),
+      keyPoints: document.getElementById('qm-kp').value.split(/[|｜]/).map(s => s.trim()).filter(Boolean),
+      image: sanitizeImageUrl(draftImg),
+      analysis: document.getElementById('qm-analysis').value.trim(),
+      note: existing ? existing.note : '',
+      userEdited: true
+    };
+
+    if (existing) {
+      if (existing.courseId && existing.courseId !== newCourseId) {
+        markBankDirty(existing.courseId); // 跨课程移动题目时同步更新原课程
+      }
+      const idx = state.questions.findIndex(x => x.id === existing.id);
+      if (idx >= 0) state.questions[idx] = payload;
+    } else {
+      state.questions.unshift(payload);
+    }
+    markBankDirty(newCourseId);
+    saveState();
+    closeModal();
+    showToast(existing ? '题目已更新并加入云同步队列' : '题目已添加并加入云同步队列', 'success');
+    render();
+  });
+}
+
+// AI 助教配置弹窗
+function openAiConfigModal(onSaved) {
+  const cur = loadAiConfig();
+  openModal(`
+    <div class="p-6 space-y-4 overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-5 h-5 text-indigo-600"></i>
+          <h3 class="font-bold text-slate-900 text-base">配置 AI 智能助教（导题 + 错题答疑）</h3>
+        </div>
+        <button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-900 leading-relaxed">
+        <strong>隐私说明：</strong>API Key 仅保存在你本机浏览器中，前端直接请求官方模型接口，绝不上传到任何第三方或云端同步表。
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">快速选择服务商预设</label>
+          <select id="ai-provider-select" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
+            ${Object.entries(AI_PRESETS).map(([k, v]) => `<option value="${k}" ${cur.provider === k ? 'selected' : ''}>${escapeHtml(v.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">接口地址 (Base URL)</label>
+          <input type="url" id="ai-base-url" value="${escapeHtml(cur.baseUrl)}" placeholder="https://api.deepseek.com/v1" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">模型名称 (Model)</label>
+          <input type="text" id="ai-model" value="${escapeHtml(cur.model)}" placeholder="deepseek-chat" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">API Key</label>
+          <input type="password" id="ai-api-key" value="${escapeHtml(cur.apiKey)}" placeholder="sk-..." class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+        </div>
+        <div id="ai-test-msg" class="hidden p-2.5 rounded-xl text-xs font-medium"></div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <div class="flex gap-1.5">
+          <button type="button" id="btn-ai-test" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">测试连通性</button>
+          ${cur.apiKey ? `<button type="button" id="btn-ai-clear" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-medium">清除密钥</button>` : ''}
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">取消</button>
+          <button type="button" id="btn-ai-save" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">保存配置</button>
+        </div>
+      </div>
+    </div>
+  `);
+
+  document.getElementById('modal-close-x').addEventListener('click', closeModal);
+  document.getElementById('modal-cancel').addEventListener('click', closeModal);
+  document.getElementById('ai-provider-select').addEventListener('change', e => {
+    const p = AI_PRESETS[e.target.value];
+    if (p && p.baseUrl) {
+      document.getElementById('ai-base-url').value = p.baseUrl;
+      document.getElementById('ai-model').value = p.model;
+    }
+  });
+  const clrBtn = document.getElementById('btn-ai-clear');
+  if (clrBtn) {
+    clrBtn.addEventListener('click', () => {
+      saveAiConfig({ provider: 'deepseek', baseUrl: AI_PRESETS.deepseek.baseUrl, apiKey: '', model: AI_PRESETS.deepseek.model });
+      closeModal();
+      showToast('已清除本机 AI 密钥', 'info');
+      render();
+    });
+  }
+  const collectForm = () => ({
+    provider: document.getElementById('ai-provider-select').value,
+    baseUrl: document.getElementById('ai-base-url').value,
+    model: document.getElementById('ai-model').value,
+    apiKey: document.getElementById('ai-api-key').value
+  });
+
+  document.getElementById('btn-ai-test').addEventListener('click', async () => {
+    const msgEl = document.getElementById('ai-test-msg');
+    const btn = document.getElementById('btn-ai-test');
+    saveAiConfig(collectForm());
+    btn.disabled = true;
+    btn.textContent = '连接测试中...';
+    msgEl.classList.add('hidden');
+    try {
+      const reply = await callAiChat([{ role: 'user', content: '请只回复 OK 两个字母' }], 0);
+      msgEl.className = 'p-2.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-medium';
+      msgEl.textContent = '连通成功！模型响应：' + reply.slice(0, 40);
+      msgEl.classList.remove('hidden');
+    } catch (e) {
+      msgEl.className = 'p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium';
+      msgEl.textContent = '连接失败：' + e.message;
+      msgEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '测试连通性';
+    }
+  });
+
+  document.getElementById('btn-ai-save').addEventListener('click', () => {
+    const saved = saveAiConfig(collectForm());
+    if (!saved.apiKey) {
+      showToast('请填写有效的 API Key', 'error');
+      return;
+    }
+    closeModal();
+    showToast('AI 助教配置已保存在本机 ✓', 'success');
+    render();
+    if (typeof onSaved === 'function') onSaved();
+  });
+}
+
+// 本地账号存取
+function getLocalAccounts() {
+  try { return JSON.parse(kvGet(LOCAL_ACCOUNTS_KEY) || '{}'); } catch (e) { return {}; }
+}
+function saveLocalAccounts(obj) {
+  kvSet(LOCAL_ACCOUNTS_KEY, obj);
+}
+
+// 登录、注册与云端配置弹窗
+function openAuthModal(defaultTab = 'login') {
+  const isLoggedIn = Boolean(state.auth && state.auth.email);
+  let tab = isLoggedIn && defaultTab === 'login' ? 'profile' : defaultTab;
+
+  const renderAuthContent = () => {
+    const cloudReady = hasCloudConfig();
+    const sqlSnippet = `-- =====================================================================
+-- UniQuiz V5 云端三表架构升级脚本（个人私有库 + 班级/分享码共享库 + 独立进度）
+-- 使用方法：打开 Supabase 后台 -> SQL Editor -> New query -> 全选粘贴 -> Run
+-- =====================================================================
+
+create table if not exists public.course_banks (
+  id text primary key,
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  owner_email text,
+  course_meta jsonb not null default '{}'::jsonb,
+  questions jsonb not null default '[]'::jsonb,
+  visibility text not null default 'private' check (visibility in ('private', 'code', 'public')),
+  share_code text,
+  class_code text,
+  version integer not null default 1,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_course_banks_owner on public.course_banks(owner_id);
+create index if not exists idx_course_banks_share_code on public.course_banks(upper(share_code));
+create index if not exists idx_course_banks_class_code on public.course_banks(upper(class_code));
+
+create table if not exists public.user_subscriptions (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  bank_id text not null references public.course_banks(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (user_id, bank_id)
+);
+
+create index if not exists idx_user_subscriptions_user on public.user_subscriptions(user_id);
+
+create table if not exists public.user_study_progress (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.course_banks enable row level security;
+alter table public.user_subscriptions enable row level security;
+alter table public.user_study_progress enable row level security;
+
+drop policy if exists "banks_select_own_or_subscribed" on public.course_banks;
+create policy "banks_select_own_or_subscribed"
+on public.course_banks for select
+using (
+  auth.uid() = owner_id
+  or visibility = 'public'
+  or (
+    visibility = 'code'
+    and exists (
+      select 1 from public.user_subscriptions s
+      where s.bank_id = course_banks.id and s.user_id = auth.uid()
+    )
+  )
+);
+
+drop policy if exists "banks_insert_own" on public.course_banks;
+create policy "banks_insert_own" on public.course_banks for insert with check (auth.uid() = owner_id);
+
+drop policy if exists "banks_update_own" on public.course_banks;
+create policy "banks_update_own" on public.course_banks for update using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+
+drop policy if exists "banks_delete_own" on public.course_banks;
+create policy "banks_delete_own" on public.course_banks for delete using (auth.uid() = owner_id);
+
+drop policy if exists "subs_all_own" on public.user_subscriptions;
+create policy "subs_all_own" on public.user_subscriptions for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "progress_all_own" on public.user_study_progress;
+create policy "progress_all_own" on public.user_study_progress for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create or replace function public.subscribe_by_code(p_code text)
+returns table (bank_id text, course_name text, question_count integer, version integer)
+language plpgsql security definer set search_path = public as $$
+declare
+  v_code text := upper(trim(coalesce(p_code, '')));
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception '请先登录云端账号'; end if;
+  if length(v_code) < 3 then raise exception '请输入有效的分享码或班级码'; end if;
+  insert into public.user_subscriptions (user_id, bank_id)
+  select v_uid, cb.id from public.course_banks cb
+  where cb.visibility in ('code', 'public')
+    and (upper(coalesce(cb.share_code, '')) = v_code or upper(coalesce(cb.class_code, '')) = v_code)
+    and cb.owner_id <> v_uid
+  on conflict (user_id, bank_id) do nothing;
+
+  return query
+  select cb.id, coalesce(cb.course_meta->>'name', cb.id), coalesce(jsonb_array_length(cb.questions), 0), cb.version
+  from public.course_banks cb
+  where cb.visibility in ('code', 'public')
+    and (upper(coalesce(cb.share_code, '')) = v_code or upper(coalesce(cb.class_code, '')) = v_code);
+end;
+$$;
+
+grant execute on function public.subscribe_by_code(text) to authenticated;`;
+
+    const tabsHtml = isLoggedIn
+      ? `<div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+           <button type="button" data-auth-tab="profile" class="px-3 py-1.5 rounded-lg ${tab === 'profile' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">当前账号</button>
+           <button type="button" data-auth-tab="cloud" class="px-3 py-1.5 rounded-lg ${tab === 'cloud' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">云端配置</button>
+         </div>`
+      : `<div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+           <button type="button" data-auth-tab="login" class="px-3 py-1.5 rounded-lg ${tab === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">邮箱登录</button>
+           <button type="button" data-auth-tab="register" class="px-3 py-1.5 rounded-lg ${tab === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">注册账号</button>
+           <button type="button" data-auth-tab="cloud" class="px-3 py-1.5 rounded-lg ${tab === 'cloud' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">云端配置</button>
+         </div>`;
+
+    let body = '';
+    if (tab === 'profile' && isLoggedIn) {
+      const pendingSyncCnt = dirtyBankIds.size + deletedBankIds.size;
+      body = `
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-500">当前登录邮箱</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${state.auth.mode === 'cloud' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}">
+              ${state.auth.mode === 'cloud' ? 'Supabase V5 增量云同步' : '本机独立账号缓存'}
+            </span>
+          </div>
+          <div class="font-bold text-slate-900 text-base">${escapeHtml(state.auth.email)}</div>
+          ${state.syncStatus === 'synced' ? `<div class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">云端已同步 ✓${pendingSyncCnt ? `（待推送变更 ${pendingSyncCnt} 项）` : ''}</div>` : ''}
+          ${state.lastSyncError ? `<div class="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 break-all">最近同步报错：${escapeHtml(state.lastSyncError)}</div>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex flex-wrap gap-2">
+            ${state.auth.mode === 'cloud'
+              ? `<button type="button" id="btn-sync-now" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">立即同步云端</button>`
+              : `<button type="button" id="btn-goto-cloud" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">配置 Supabase 云同步</button>`}
+            <button type="button" id="btn-open-ai-cfg" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i> AI 助教配置</button>
+          </div>
+          <button type="button" id="btn-logout" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">退出 / 切换账号</button>
+        </div>
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <div class="text-xs font-semibold text-slate-600">修改当前账号密码</div>
+          <div class="flex gap-2">
+            <input type="password" id="new-pw-input" placeholder="输入新密码（至少 6 位）" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none" />
+            <button type="button" id="btn-change-pw" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0">更新密码</button>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed">
+          <strong>iPhone / iPad 全屏安装提示：</strong>使用 Safari「分享 → 添加到主屏幕」即可获得无底栏全屏体验。注意 iOS 桌面应用与 Safari 浏览器缓存相互独立，首次从桌面图标打开时登录同一云端账号即可秒同步全部数据。
+        </div>
+      `;
+    } else if (tab === 'login' || tab === 'register') {
+      const isReg = tab === 'register';
+      const savedAccEmails = Object.keys(getLocalAccounts());
+      const quickAccHtml = (!cloudReady && !isReg && savedAccEmails.length)
+        ? `<div class="flex flex-wrap gap-1.5">${savedAccEmails.map(em => `<button type="button" data-pick-email="${escapeHtml(em)}" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-medium border border-indigo-200">${escapeHtml(em)}</button>`).join('')}</div>`
+        : '';
+      body = `
+        <div class="text-xs px-3 py-2 rounded-xl ${cloudReady ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600'}">
+          ${cloudReady ? '已连接 Supabase 云端：登录/注册将自动按版本增量合并多设备数据。' : '当前为本机多账号模式；如需跨设备同步，点上方「云端配置」填入 Supabase 即可。'}
+        </div>
+        ${quickAccHtml}
+        <div class="space-y-3">
+          <input type="email" id="auth-email" placeholder="邮箱地址（如 12345678@qq.com）" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none" />
+          <input type="password" id="auth-password" placeholder="密码（至少 6 位）" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none" />
+          <div id="auth-error-msg" class="hidden text-xs text-rose-600 font-medium"></div>
+          <button type="button" id="btn-auth-submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">${isReg ? '注册并登录' : '登录账号'}</button>
+        </div>
+      `;
+    } else {
+      body = `
+        <div class="space-y-3 text-xs text-slate-600">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Supabase Project URL</label>
+            <input type="url" id="cloud-url" value="${escapeHtml(state.cloudConfig.url)}" placeholder="https://xxxxxxxx.supabase.co" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Supabase Anon Public Key</label>
+            <input type="text" id="cloud-key" value="${escapeHtml(state.cloudConfig.anonKey)}" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex gap-1.5">
+              <button type="button" id="btn-copy-sql" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-semibold">复制 V5 建表 SQL</button>
+              <button type="button" id="btn-copy-cfg-link" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">复制新设备一键配置链接</button>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" id="btn-clear-cloud" class="px-2.5 py-1.5 rounded-lg text-slate-500">清除</button>
+              <button type="button" id="btn-save-cloud" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold">保存</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    openModal(`<div class="p-6 space-y-4 overflow-y-auto"><div class="flex items-center justify-between gap-2">${tabsHtml}<button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button></div>${body}</div>`);
+    document.getElementById('modal-close-x').addEventListener('click', closeModal);
+    document.querySelectorAll('[data-auth-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.authTab; renderAuthContent(); }));
+
+    const aiCfgBtn = document.getElementById('btn-open-ai-cfg');
+    if (aiCfgBtn) aiCfgBtn.addEventListener('click', () => openAiConfigModal());
+
+    const changePwBtn = document.getElementById('btn-change-pw');
+    if (changePwBtn) {
+      changePwBtn.addEventListener('click', async () => {
+        const newPw = (document.getElementById('new-pw-input').value || '').trim();
+        if (newPw.length < 6) { showToast('新密码长度至少为 6 位', 'error'); return; }
+        if (state.auth.mode === 'cloud' && hasCloudConfig()) {
+          changePwBtn.disabled = true; changePwBtn.textContent = '更新中...';
+          try {
+            const res = await fetch(`${state.cloudConfig.url}/auth/v1/user`, {
+              method: 'PUT',
+              headers: { 'apikey': state.cloudConfig.anonKey, 'Authorization': 'Bearer ' + state.auth.accessToken, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: newPw })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.msg || data.message || ('HTTP ' + res.status));
+            document.getElementById('new-pw-input').value = '';
+            showToast('云端账号密码已更新 ✓', 'success');
+          } catch (e) {
+            showToast('修改失败：' + e.message, 'error');
+          } finally {
+            changePwBtn.disabled = false; changePwBtn.textContent = '更新密码';
+          }
+        } else {
+          const accs = getLocalAccounts();
+          accs[state.auth.email] = { hash: simpleHash(state.auth.email + '::' + newPw), createdAt: Date.now() };
+          saveLocalAccounts(accs);
+          document.getElementById('new-pw-input').value = '';
+          showToast('本机账号密码已更新 ✓', 'success');
+        }
+      });
+    }
+
+    const logoutBtn = document.getElementById('btn-logout');
+    if (logoutBtn) logoutBtn.addEventListener('click', async () => {
+      stopTimers();
+      saveState();
+      if (state.auth.mode === 'cloud' && hasCloudConfig()) await pushToCloud(true);
+      state.auth = { email: null, userId: null, accessToken: null, refreshToken: null, mode: 'guest' };
+      state.demoMode = false;
+      hasPulledOnceInSession = false;
+      dirtyBankIds.clear();
+      deletedBankIds.clear();
+      saveAuthSession();
+      state.courses = [];
+      state.questions = [];
+      state.records = {};
+      state.bankMetaMap = {};
+      state.session = createDefaultSession();
+      state.activeView = 'dashboard';
+      closeModal();
+      showToast('已安全退出当前账号', 'info');
+      render();
+    });
+
+    const syncNowBtn = document.getElementById('btn-sync-now');
+    if (syncNowBtn) syncNowBtn.addEventListener('click', async () => {
+      syncNowBtn.disabled = true;
+      syncNowBtn.textContent = '同步中...';
+      await pullFromCloud();
+      await pushToCloud(false, false, false, true);
+      syncNowBtn.disabled = false;
+      syncNowBtn.textContent = '立即同步云端';
+      renderAuthContent();
+    });
+
+    const gotoCloudBtn = document.getElementById('btn-goto-cloud');
+    if (gotoCloudBtn) gotoCloudBtn.addEventListener('click', () => { tab = 'cloud'; renderAuthContent(); });
+    const copySqlBtn = document.getElementById('btn-copy-sql');
+    if (copySqlBtn) copySqlBtn.addEventListener('click', () => copyText(sqlSnippet));
+    const copyCfgBtn = document.getElementById('btn-copy-cfg-link');
+    if (copyCfgBtn) copyCfgBtn.addEventListener('click', () => {
+      const u = document.getElementById('cloud-url').value.trim();
+      const k = document.getElementById('cloud-key').value.trim();
+      if (!u || !k) { showToast('请先填好 URL 和 Key', 'error'); return; }
+      const hash = '#cfg=' + btoa(JSON.stringify({ u, k }));
+      copyText(window.location.origin + window.location.pathname + hash);
+      showToast('已复制一键配置链接，发给新设备打开即可自动连云端', 'success');
+    });
+    const saveCloudBtn = document.getElementById('btn-save-cloud');
+    if (saveCloudBtn) saveCloudBtn.addEventListener('click', () => {
+      saveCloudConfig(document.getElementById('cloud-url').value, document.getElementById('cloud-key').value);
+      showToast('云端配置已保存', 'success');
+      tab = isLoggedIn ? 'profile' : 'login';
+      renderAuthContent();
+    });
+    const clearCloudBtn = document.getElementById('btn-clear-cloud');
+    if (clearCloudBtn) clearCloudBtn.addEventListener('click', () => { saveCloudConfig('', ''); showToast('已切回本机模式', 'info'); renderAuthContent(); });
+
+    document.querySelectorAll('[data-pick-email]').forEach(btn => btn.addEventListener('click', () => {
+      document.getElementById('auth-email').value = btn.dataset.pickEmail;
+      document.getElementById('auth-password').focus();
+    }));
+    const pwEnter = document.getElementById('auth-password');
+    if (pwEnter) pwEnter.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-auth-submit')?.click(); });
+
+    const authSubmit = document.getElementById('btn-auth-submit');
+    if (authSubmit) {
+      authSubmit.addEventListener('click', async () => {
+        const email = document.getElementById('auth-email').value.trim().toLowerCase();
+        const password = document.getElementById('auth-password').value;
+        const errEl = document.getElementById('auth-error-msg');
+        const showErr = msg => { errEl.textContent = msg; errEl.classList.remove('hidden'); };
+        if (!email || !email.includes('@')) return showErr('请输入有效的邮箱地址');
+        if (!password || password.length < 6) return showErr('密码至少 6 位');
+        errEl.classList.add('hidden');
+        authSubmit.disabled = true;
+        authSubmit.textContent = '处理中...';
+
+        if (hasCloudConfig()) {
+          try {
+            const endpoint = tab === 'register'
+              ? `${state.cloudConfig.url}/auth/v1/signup`
+              : `${state.cloudConfig.url}/auth/v1/token?grant_type=password`;
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'apikey': state.cloudConfig.anonKey, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, password })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error_description || data.msg || data.message || '认证失败');
+            if (!data.access_token) {
+              authSubmit.disabled = false;
+              authSubmit.textContent = tab === 'register' ? '注册并登录' : '登录账号';
+              showToast('注册成功！请前往邮箱验证后再登录', 'success');
+              tab = 'login';
+              renderAuthContent();
+              return;
+            }
+            state.auth = { email, userId: data.user && data.user.id, accessToken: data.access_token, refreshToken: data.refresh_token || null, mode: 'cloud' };
+            state.demoMode = false;
+            hasPulledOnceInSession = false;
+            saveAuthSession();
+            loadState();
+            closeModal();
+            showToast('云端登录成功', 'success');
+            render();
+            await pullFromCloud();
+          } catch (e) {
+            authSubmit.disabled = false;
+            authSubmit.textContent = tab === 'register' ? '注册并登录' : '登录账号';
+            showErr('登录失败：' + e.message);
+          }
+        } else {
+          const accs = getLocalAccounts();
+          const hashed = simpleHash(email + '::' + password);
+          if (tab === 'register') {
+            if (accs[email]) {
+              authSubmit.disabled = false;
+              authSubmit.textContent = '注册并登录';
+              return showErr('该邮箱已注册，请直接登录');
+            }
+            accs[email] = { hash: hashed, createdAt: Date.now() };
+            saveLocalAccounts(accs);
+          } else {
+            if (!accs[email]) {
+              authSubmit.disabled = false;
+              authSubmit.textContent = '登录账号';
+              return showErr('尚未注册，请先注册');
+            }
+            if (accs[email].hash !== hashed) {
+              authSubmit.disabled = false;
+              authSubmit.textContent = '登录账号';
+              return showErr('密码错误');
+            }
+          }
+          const guestPayload = (tab === 'register' && !state.auth.email && !state.demoMode) ? buildSyncPayload() : null;
+          state.auth = { email, userId: 'local_' + email, accessToken: null, refreshToken: null, mode: 'local' };
+          state.demoMode = false;
+          saveAuthSession();
+          if (guestPayload && guestPayload.courses && guestPayload.courses.length) {
+            applyCloudPayload(guestPayload, false);
+            saveState();
+          } else {
+            loadState();
+            saveState();
+          }
+          closeModal();
+          showToast(`已登录：${email}`, 'success');
+          render();
+        }
+      });
+    }
+  };
+  renderAuthContent();
+}
