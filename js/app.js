@@ -23,6 +23,7 @@ function renderWrongBook() {
             <span class="text-xs font-semibold px-2 py-0.5 rounded-full border ${t.color}">${t.label}</span>
             <span class="text-xs font-medium text-slate-600">${escapeHtml(c.name)}</span>
             ${rec.wrongCount > 0 ? `<span class="text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-medium">错 ${rec.wrongCount} 次</span>` : ''}
+            ${state.wbTab === 'wrong' && rec.repetitions > 0 ? `<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">已连对 ${rec.repetitions} 次</span>` : ''}
           </div>
           <div class="rich-content text-sm text-slate-800 line-clamp-3">${renderRichText(q.stem)}</div>
           ${q.note ? `<div class="text-xs text-indigo-700 bg-indigo-50/70 px-3 py-1.5 rounded-lg">笔记：${escapeHtml(q.note)}</div>` : ''}
@@ -66,12 +67,21 @@ function renderWrongBook() {
               ${Object.entries(TYPE_META).map(([k, v]) => `<option value="${k}" ${state.wbType === k ? 'selected' : ''}>${v.label}</option>`).join('')}
             </select>
           </div>
-          ${state.wbTab === 'wrong' ? `
-            <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none">
-              <input type="checkbox" id="toggle-remove-on-correct" class="rounded text-indigo-600" ${state.prefs.removeWrongOnCorrect ? 'checked' : ''} />
-              <span>答对 1 次立即移出错题本</span>
-            </label>
-          ` : ''}
+          ${state.wbTab === 'wrong' ? (() => {
+            const curStreak = typeof state.prefs.wrongClearStreak === 'number'
+              ? state.prefs.wrongClearStreak
+              : (state.prefs.removeWrongOnCorrect ? 1 : 2);
+            return `
+            <label class="flex items-center gap-1.5 text-slate-600 select-none">
+              <span>自动消错：</span>
+              <select id="select-wrong-clear-streak" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700">
+                <option value="1" ${curStreak === 1 ? 'selected' : ''}>答对 1 次移出</option>
+                <option value="2" ${curStreak === 2 ? 'selected' : ''}>连对 2 次移出（推荐）</option>
+                <option value="3" ${curStreak === 3 ? 'selected' : ''}>连对 3 次移出</option>
+                <option value="0" ${curStreak === 0 ? 'selected' : ''}>仅手动移出</option>
+              </select>
+            </label>`;
+          })() : ''}
         </div>
       </div>
       <div class="space-y-3">
@@ -95,7 +105,13 @@ function bindWrongBookEvents() {
   document.querySelectorAll('[data-wb-tab]').forEach(btn => btn.addEventListener('click', () => { state.wbTab = btn.dataset.wbTab; render(); }));
   document.getElementById('wb-course-filter')?.addEventListener('change', e => { state.wbCourse = e.target.value; render(); });
   document.getElementById('wb-type-filter')?.addEventListener('change', e => { state.wbType = e.target.value; render(); });
-  document.getElementById('toggle-remove-on-correct')?.addEventListener('change', e => { state.prefs.removeWrongOnCorrect = e.target.checked; saveState(); });
+  document.getElementById('select-wrong-clear-streak')?.addEventListener('change', e => {
+    const val = Number(e.target.value);
+    state.prefs.wrongClearStreak = Number.isFinite(val) ? val : 2;
+    state.prefs.removeWrongOnCorrect = val === 1;
+    saveState();
+    showToast(val === 0 ? '已切换为手动移出错题' : `已设为连续答对 ${val} 次自动移出错题本`, 'info');
+  });
 
   document.getElementById('btn-redo-all-wb')?.addEventListener('click', () => {
     const ids = getList().map(q => q.id);
@@ -414,6 +430,7 @@ function renderBank() {
             <button type="button" id="btn-export-json" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">导出完整备份</button>
             <button type="button" id="btn-restore-json" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">恢复备份</button>
             <input type="file" id="restore-json-file" accept=".json" class="hidden" />
+            <button type="button" id="btn-open-subscribe-modal" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold flex items-center gap-1"><i data-lucide="users" class="w-3.5 h-3.5"></i> 凭码加入</button>
             <button type="button" id="btn-new-question" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增单题</button>
           </div>
         </div>
@@ -422,6 +439,39 @@ function renderBank() {
         </div>
       </div>
     `;
+  } else if (state.bankTab === 'import_code') {
+    document.getElementById('btn-bank-join-login')?.addEventListener('click', () => openAuthModal('login'));
+    const joinBtn = document.getElementById('btn-bank-join-code');
+    const joinInp = document.getElementById('bank-share-code-input');
+    const errBox = document.getElementById('bank-join-err');
+    const handleJoin = async () => {
+      const code = (joinInp?.value || '').trim().toUpperCase();
+      if (!code || code.length < 3) {
+        if (errBox) { errBox.textContent = '请输入至少 3 位的有效分享码或班级码'; errBox.classList.remove('hidden'); }
+        return;
+      }
+      if (state.auth.mode !== 'cloud' || !state.auth.accessToken) {
+        try { localStorage.setItem('uniquiz_pending_share_code', code); } catch (_) {}
+        showToast('请先登录云端账号，登录后将自动为你添加该题库', 'info');
+        openAuthModal('login');
+        return;
+      }
+      if (errBox) errBox.classList.add('hidden');
+      if (joinBtn) { joinBtn.disabled = true; joinBtn.textContent = '正在同步添加...'; }
+      try {
+        const matched = await subscribeByShareCode(code);
+        if (joinInp) joinInp.value = '';
+        showToast(`成功添加 ${matched.length} 门题库：${matched.map(x => x.course_name).join('、')}`, 'success');
+        state.bankTab = 'list';
+        render();
+      } catch (e) {
+        if (errBox) { errBox.textContent = e.message || '添加失败，请检查分享码是否正确'; errBox.classList.remove('hidden'); }
+      } finally {
+        if (joinBtn) { joinBtn.disabled = false; joinBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i> 一键添加题库'; if (window.lucide) window.lucide.createIcons({ nodes: [joinBtn] }); }
+      }
+    };
+    joinBtn?.addEventListener('click', handleJoin);
+    joinInp?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); handleJoin(); } });
   } else if (state.bankTab === 'import_ai') {
     const aiReady = hasAiConfig();
     const curAi = loadAiConfig();
@@ -533,12 +583,41 @@ function renderBank() {
         ${renderImportPreviewBox()}
       </div>
     `;
+  } else if (state.bankTab === 'import_code') {
+    const cloudLoggedIn = state.auth.mode === 'cloud' && Boolean(state.auth.accessToken);
+    contentHtml = `
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-1.5"><i data-lucide="users" class="w-4 h-4 text-blue-600"></i> 分享码 / 班级码一键添加题库</h3>
+            <p class="text-xs text-slate-500 mt-0.5">输入同学或老师分享的 <strong>6 位课程分享码</strong> 或 <strong>班级码</strong>（如 CS2401），即可一键导入题库并自动按版本增量同步；你的做题进度、错题和笔记完全独立。</p>
+          </div>
+        </div>
+        ${!cloudLoggedIn ? `
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs text-amber-800 font-medium">当前尚未登录云端账号，请先登录后再通过分享码添加共享题库。</span>
+            <button type="button" id="btn-bank-join-login" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">立即登录</button>
+          </div>
+        ` : ''}
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="bank-share-code-input" placeholder="输入 6 位分享码或班级码，例如：MARX26" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono uppercase tracking-wider bg-slate-50 outline-none focus:border-indigo-400" />
+          <button type="button" id="btn-bank-join-code" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shrink-0">
+            <i data-lucide="download" class="w-4 h-4"></i> 一键添加题库
+          </button>
+        </div>
+        <div id="bank-join-err" class="hidden p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium"></div>
+        <div class="text-[11px] text-slate-400 leading-relaxed">
+          提示：添加后的共享题库如需单独修改或删减题目，可在「分科题库」或首页课程卡片里一键克隆为个人私有副本。
+        </div>
+      </div>
+    `;
   }
 
   return `
     <div class="space-y-4 fade-in">
       <div class="inline-flex flex-wrap items-center gap-1 bg-slate-200/70 p-1 rounded-xl">
         ${tabBtn('list', `分科题库 (${state.questions.length})`)}
+        ${tabBtn('import_code', '🔑 分享码加入')}
         ${tabBtn('import_ai', '✨ AI 智能导题')}
         ${tabBtn('import_json', 'JSON 导入')}
         ${tabBtn('import_md', 'Markdown 导入')}
@@ -873,6 +952,7 @@ function bindBankEvents() {
 
     bindBankResultsInnerEvents();
 
+    document.getElementById('btn-open-subscribe-modal')?.addEventListener('click', () => openSubscribeModal());
     document.getElementById('btn-new-question')?.addEventListener('click', () => openQuestionModal(null));
     document.getElementById('btn-export-json')?.addEventListener('click', () => {
       const blob = new Blob([JSON.stringify({ version: 5, exportedAt: new Date().toISOString(), ...buildSyncPayload() }, null, 2)], { type: 'application/json' });
@@ -1340,6 +1420,20 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+window.addEventListener('online', async () => {
+  if (typeof updateAccountBadge === 'function') updateAccountBadge();
+  if (state.auth.mode === 'cloud' && hasCloudConfig()) {
+    showToast('网络已恢复，正在自动同步云端进度…', 'info');
+    await pushToCloud(true);
+    await pullFromCloud();
+  }
+});
+
+window.addEventListener('offline', () => {
+  if (typeof updateAccountBadge === 'function') updateAccountBadge();
+  showToast('当前已离线，刷题进度将暂存本机，联网后自动同步', 'info');
+});
+
 window.addEventListener('pagehide', () => {
   if (state.auth.mode === 'cloud' && hasCloudConfig()) {
     clearTimeout(cloudSyncTimer);
@@ -1353,6 +1447,18 @@ window.addEventListener('load', async () => {
   }
   initScratchpadEvents();
   await initStorageEngine();
+
+  // 支持分享码直达链接 (?code=XXXXXX)
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const linkCode = (urlParams.get('code') || '').trim().toUpperCase();
+    if (linkCode.length >= 3) {
+      localStorage.setItem('uniquiz_pending_share_code', linkCode);
+      urlParams.delete('code');
+      const cleanQuery = urlParams.toString();
+      history.replaceState(null, '', window.location.pathname + (cleanQuery ? '?' + cleanQuery : '') + window.location.hash);
+    }
+  } catch (e) {}
 
   // 支持新设备一键配置链接 (#cfg=base64)
   if (window.location.hash && window.location.hash.startsWith('#cfg=')) {
@@ -1372,5 +1478,12 @@ window.addEventListener('load', async () => {
   applyTheme();
   render();
   if (window.lucide) window.lucide.createIcons();
-  if (state.auth.mode === 'cloud' && hasCloudConfig()) pullFromCloud();
+  if (state.auth.mode === 'cloud' && hasCloudConfig()) {
+    await pullFromCloud();
+  } else {
+    try {
+      const pendingCode = localStorage.getItem('uniquiz_pending_share_code');
+      if (pendingCode) showToast(`已识别分享码 ${pendingCode}，登录后将自动为你添加题库`, 'info');
+    } catch (_) {}
+  }
 });

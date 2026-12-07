@@ -1002,9 +1002,9 @@ function renderPractice() {
                 ${!state.aiTutor.loading && aiExplainText ? `<button type="button" id="btn-ai-tutor-regen" class="text-indigo-600 hover:underline">重新生成</button>` : ''}
               </div>
             </div>
-            ${state.aiTutor.loading ? `<div class="text-xs text-indigo-700 py-2 animate-pulse">AI 助教正在结合你的选项与考点深度推演中...</div>` : ''}
+            ${state.aiTutor.loading && !aiExplainText ? `<div id="ai-tutor-loading" class="text-xs text-indigo-700 py-2 animate-pulse">AI 助教正在结合你的选项与考点深度推演中...</div>` : ''}
             ${state.aiTutor.error ? `<div class="text-xs text-rose-600 font-medium">${escapeHtml(state.aiTutor.error)}</div>` : ''}
-            ${aiExplainText ? `<div class="rich-content text-sm text-slate-800 leading-relaxed">${renderRichText(aiExplainText)}</div>` : ''}
+            <div id="ai-tutor-stream-body" class="rich-content text-sm text-slate-800 leading-relaxed ${aiExplainText ? '' : 'hidden'}">${aiExplainText ? renderRichText(aiExplainText) : ''}</div>
           </div>
         ` : ''}
 
@@ -1306,13 +1306,28 @@ async function triggerAiTutorExplain(q, ans, forceRegen = false) {
   }
   state.aiTutor.loading = true;
   state.aiTutor.error = '';
+  state.aiTutor.contentByQid[q.id] = '';
   render();
+  let lastPaint = 0;
   try {
     const prompt = buildTutorPromptForQuestion(q, ans);
     const reply = await callAiChat([
       { role: 'system', content: '你是一位擅长一针见血讲透大学期末考点的金牌助教。' },
       { role: 'user', content: prompt }
-    ], 0.3);
+    ], 0.3, partial => {
+      state.aiTutor.contentByQid[q.id] = partial;
+      const now = Date.now();
+      if (now - lastPaint > 60) {
+        lastPaint = now;
+        const bodyEl = document.getElementById('ai-tutor-stream-body');
+        const loadEl = document.getElementById('ai-tutor-loading');
+        if (loadEl) loadEl.classList.add('hidden');
+        if (bodyEl) {
+          bodyEl.classList.remove('hidden');
+          bodyEl.innerHTML = renderRichText(partial);
+        }
+      }
+    });
     state.aiTutor.contentByQid[q.id] = reply;
   } catch (e) {
     state.aiTutor.error = 'AI 助教请求失败：' + e.message;

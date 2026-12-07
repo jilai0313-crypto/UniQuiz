@@ -182,7 +182,8 @@ function openShareCourseModal(course) {
           <div class="flex gap-2">
             <input type="text" id="share-code-val" value="${escapeHtml(initShare)}" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase" />
             <button type="button" id="btn-regen-code" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">换一个</button>
-            <button type="button" id="btn-copy-share-code" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">复制</button>
+            <button type="button" id="btn-copy-share-code" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">复制码</button>
+            <button type="button" id="btn-copy-share-link" class="px-3 py-2 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold">复制链接</button>
           </div>
         </div>
         <div>
@@ -203,6 +204,11 @@ function openShareCourseModal(course) {
   });
   document.getElementById('btn-copy-share-code').addEventListener('click', () => {
     copyText(document.getElementById('share-code-val').value.trim().toUpperCase());
+  });
+  document.getElementById('btn-copy-share-link').addEventListener('click', () => {
+    const code = document.getElementById('share-code-val').value.trim().toUpperCase();
+    const link = `${window.location.origin}${window.location.pathname}?code=${encodeURIComponent(code)}`;
+    copyText(link);
   });
   document.getElementById('share-save').addEventListener('click', async () => {
     const vis = document.getElementById('share-vis').value;
@@ -392,11 +398,14 @@ function openQuestionModal(existing) {
         <label class="block text-xs font-medium text-slate-600 mb-1">题干（支持 $LaTeX$、代码块、填空占位 {{blank_1}}、直接 Ctrl+V 贴图）</label>
         <textarea id="qm-stem" rows="3" class="w-full p-2.5 rounded-xl border border-slate-200 text-sm">${escapeHtml(q.stem)}</textarea>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" id="qm-pick-img" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium flex items-center gap-1"><i data-lucide="image-plus" class="w-3.5 h-3.5"></i> 上传配图</button>
-        <input type="file" id="qm-img-file" accept="image/*" class="hidden" />
-        <span id="qm-img-status" class="text-slate-400">${draftImg ? '已附带安全配图 ✓' : '无配图（也可在题干框 Ctrl+V 贴图）'}</span>
-        ${draftImg ? `<button type="button" id="qm-clear-img" class="text-rose-600 underline">移除配图</button>` : ''}
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button type="button" id="qm-pick-img" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium flex items-center gap-1"><i data-lucide="image-plus" class="w-3.5 h-3.5"></i> 上传配图</button>
+          <input type="file" id="qm-img-file" accept="image/*" class="hidden" />
+          <span id="qm-img-status" class="text-slate-400">${draftImg ? '已附带安全配图 ✓' : '无配图（也可在题干框 Ctrl+V 贴图）'}</span>
+          <button type="button" id="qm-clear-img" class="${draftImg ? '' : 'hidden'} text-rose-600 underline">移除配图</button>
+        </div>
+        <img id="qm-img-preview" src="${draftImg || ''}" alt="配图预览" class="${draftImg ? '' : 'hidden'} max-h-40 rounded-xl border border-slate-200 object-contain bg-slate-50 p-1" />
       </div>
       <div>
         <label class="block text-xs font-medium text-slate-600 mb-1">选项（每行一个，选择题必填）</label>
@@ -437,6 +446,9 @@ function openQuestionModal(existing) {
     try {
       draftImg = sanitizeImageUrl(await compressImageFile(f));
       document.getElementById('qm-img-status').textContent = '配图已压缩就绪 ✓';
+      const prevEl = document.getElementById('qm-img-preview');
+      if (prevEl) { prevEl.src = draftImg; prevEl.classList.remove('hidden'); }
+      document.getElementById('qm-clear-img')?.classList.remove('hidden');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -450,6 +462,9 @@ function openQuestionModal(existing) {
         try {
           draftImg = sanitizeImageUrl(await compressImageFile(it.getAsFile()));
           document.getElementById('qm-img-status').textContent = '已从剪贴板粘贴配图 ✓';
+            const prevEl = document.getElementById('qm-img-preview');
+            if (prevEl) { prevEl.src = draftImg; prevEl.classList.remove('hidden'); }
+            document.getElementById('qm-clear-img')?.classList.remove('hidden');
         } catch (err) {}
       }
     }
@@ -721,6 +736,7 @@ create policy "progress_all_own" on public.user_study_progress for all using (au
 create or replace function public.subscribe_by_code(p_code text)
 returns table (bank_id text, course_name text, question_count integer, version integer)
 language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
 declare
   v_code text := upper(trim(coalesce(p_code, '')));
   v_uid uuid := auth.uid();
@@ -732,10 +748,14 @@ begin
   where cb.visibility in ('code', 'public')
     and (upper(coalesce(cb.share_code, '')) = v_code or upper(coalesce(cb.class_code, '')) = v_code)
     and cb.owner_id <> v_uid
-  on conflict (user_id, bank_id) do nothing;
+  on conflict do nothing;
 
   return query
-  select cb.id, coalesce(cb.course_meta->>'name', cb.id), coalesce(jsonb_array_length(cb.questions), 0), cb.version
+  select
+    cb.id::text,
+    coalesce(cb.course_meta->>'name', cb.id::text)::text,
+    (case when jsonb_typeof(cb.questions) = 'array' then jsonb_array_length(cb.questions) else 0 end)::integer,
+    coalesce(cb.version, 1)::integer
   from public.course_banks cb
   where cb.visibility in ('code', 'public')
     and (upper(coalesce(cb.share_code, '')) = v_code or upper(coalesce(cb.class_code, '')) = v_code);
@@ -779,6 +799,12 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
           </div>
           <button type="button" id="btn-logout" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">退出 / 切换账号</button>
         </div>
+        ${hasAiConfig() ? `
+          <label class="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer select-none">
+            <input type="checkbox" id="chk-clear-ai-on-logout" class="rounded text-rose-600" />
+            <span>退出时同时清除本机保存的 AI API Key（公用电脑推荐）</span>
+          </label>
+        ` : ''}
         <div class="pt-3 border-t border-slate-100 space-y-2">
           <div class="text-xs font-semibold text-slate-600">修改当前账号密码</div>
           <div class="flex gap-2">
@@ -786,8 +812,9 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
             <button type="button" id="btn-change-pw" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0">更新密码</button>
           </div>
         </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed">
-          <strong>iPhone / iPad 全屏安装提示：</strong>使用 Safari「分享 → 添加到主屏幕」即可获得无底栏全屏体验。注意 iOS 桌面应用与 Safari 浏览器缓存相互独立，首次从桌面图标打开时登录同一云端账号即可秒同步全部数据。
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed space-y-1.5">
+          <div><strong>iPhone / iPad 全屏安装：</strong>用 Safari「分享 → 添加到主屏幕」或直接下载 <a href="./UniQuiz.mobileconfig" class="text-indigo-600 underline font-semibold">iOS 桌面描述文件</a>。</div>
+          <div><strong>安卓（vivo / 小米等）无角标安装：</strong>推荐使用 Chrome / Firefox / Via 添加到主屏幕，或通过 PWABuilder 打包成独立 APK 安装以彻底去掉浏览器角标。</div>
         </div>
       `;
     } else if (tab === 'login' || tab === 'register') {
@@ -876,7 +903,9 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
     if (logoutBtn) logoutBtn.addEventListener('click', async () => {
       stopTimers();
       saveState();
+      const clearAiOnLogout = Boolean(document.getElementById('chk-clear-ai-on-logout')?.checked);
       if (state.auth.mode === 'cloud' && hasCloudConfig()) await pushToCloud(true);
+      if (clearAiOnLogout && typeof clearAiConfig === 'function') clearAiConfig();
       state.auth = { email: null, userId: null, accessToken: null, refreshToken: null, mode: 'guest' };
       state.demoMode = false;
       hasPulledOnceInSession = false;

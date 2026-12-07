@@ -9,3 +9,189 @@
     font-size: 16px !important;
   }
 }
+.max-h-40{max-height:10rem}
+
+/* 修复深色模式半透明浅底按钮（如 bg-blue-50/70 选择题模块、bg-rose-50/70 批量栏等）与弱对比度辅助文字 */
+html.dark .bg-blue-50\/70 { background-color: rgba(59, 130, 246, 0.2) !important; }
+html.dark .bg-rose-50\/70 { background-color: rgba(244, 63, 94, 0.18) !important; }
+html.dark .bg-amber-50\/70 { background-color: rgba(245, 158, 11, 0.18) !important; }
+html.dark .bg-violet-50\/70 { background-color: rgba(139, 92, 246, 0.2) !important; }
+html.dark .border-blue-200 { border-color: rgba(59, 130, 246, 0.45) !important; }
+html.dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.45) !important; }
+html.dark .border-rose-200, html.dark .border-rose-300 { border-color: rgba(244, 63, 94, 0.45) !important; }
+html.dark .border-amber-200 { border-color: rgba(245, 158, 11, 0.45) !important; }
+html.dark .border-violet-200 { border-color: rgba(139, 92, 246, 0.45) !important; }
+html.dark .hover\:bg-blue-100:hover { background-color: rgba(59, 130, 246, 0.3) !important; }
+html.dark .hover\:bg-emerald-100:hover { background-color: rgba(16, 185, 129, 0.28) !important; }
+html.dark .hover\:bg-rose-100:hover { background-color: rgba(244, 63, 94, 0.28) !important; }
+html.dark .hover\:bg-indigo-100:hover, html.dark .hover\:bg-indigo-50\/50:hover { background-color: rgba(99, 102, 241, 0.28) !important; }
+html.dark .text-slate-400 { color: #94a3b8 !important; }
+
+/* ==================== iOS 26/27 Liquid Glass 液态玻璃 + 圆润微调 + 深色高对比度 ==================== */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, .font-bold {
+  letter-spacing: -0.015em;
+}
+
+/* 顶栏与状态栏遮罩：液态高通透毛玻璃 */
+.ios-top-shield {
+  background-color: rgba(255, 255, 255, 0.76) !important;
+  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  backdrop-filter: saturate(190%) blur(26px);
+}
+html.dark .ios-top-shield {
+  background-color: rgba(11, 15, 25, 0.76) !important;
+}
+#global-header {
+  background-color: rgba(255, 255, 255, 0.76) !important;
+  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  backdrop-filter: saturate(190%) blur(26px);
+  border-bottom-color: rgba(15, 23, 42, 0.07) !important;
+}
+html.dark #global-header {
+  background-color: rgba(11, 15, 25, 0.76) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* iPad / 电脑端顶栏控件：统一圆润胶囊风格 */
+#main-nav .nav-btn,
+#btn-theme-toggle,
+#btn-account-entry {
+  border-radius: 9999px !important;
+}
+#btn-account-entry {
+  padding-left: 0.75rem !important;
+  padding-right: 0.85rem !important;
+}
+
+/* 移动端底部导航：iOS 悬浮液态玻璃胶囊 + 避让安全区与 Toast */
+@media (max-width: 639px) {
+  #app-root {
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #toast-container {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #mobile-bottom-nav {
+    left: 14px !important;
+    right: 14px !important;
+    bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
+    padding: 5px 6px !important;
+    border-radius: 28px !important;
+    background-color: rgba(255, 255, 255, 0.82) !important;
+    -webkit-backdrop-filter: saturate(200%) blur(28px);
+    backdrop-filter: saturate(200%) blur(28px);
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 12px 32px -6px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+  }
+  html.dark #mobile-bottom-nav {
+    background-color: rgba(20, 26, 42, 0.78) !important;
+    border: 1px solid rgba(255, 255, 255, 0.13) !important;
+    box-shadow: 0 14px 36px -6px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  }
+  #mobile-bottom-nav .mob-nav-btn {
+    border-radius: 22px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    transition: transform 0.15s ease, background-color 0.2s ease, color 0.2s ease;
+  }
+  #mobile-bottom-nav .mob-nav-btn.text-indigo-600 {
+    background-color: rgba(79, 70, 229, 0.11);
+  }
+  html.dark #mobile-bottom-nav .mob-nav-btn.text-indigo-600 {
+    color: #a5b4fc !important;
+    background-color: rgba(129, 140, 248, 0.2);
+  }
+}
+
+/* 全站圆润度升级、卡片呼吸间距与液态高光投影 */
+.rounded-2xl { border-radius: 1.375rem !important; }
+.rounded-xl { border-radius: 0.95rem !important; }
+.rounded-lg { border-radius: 0.72rem !important; }
+.bg-white.rounded-2xl.shadow-sm {
+  box-shadow: 0 2px 14px -3px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.03) !important;
+}
+html.dark .bg-white.rounded-2xl.shadow-sm {
+  box-shadow: 0 6px 24px -6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+}
+#modal-panel {
+  border-radius: 1.75rem !important;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+html.dark #modal-panel {
+  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+
+/* 按钮触控微弹反馈 */
+button:not(:disabled), [role="button"] {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.975);
+}
+
+/* 深色模式：柔和炭黑分层 + 微光细边 + 局部高对比度与复选框修复 */
+html.dark body {
+  background-color: #080b12 !important;
+  color: #f1f5f9 !important;
+}
+html.dark .bg-white {
+  background-color: #131826 !important;
+}
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70 {
+  background-color: #1a2234 !important;
+}
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/80 {
+  background-color: #20293d !important;
+}
+html.dark .bg-slate-200\/70 {
+  background-color: #1b2335 !important;
+}
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100,
+html.dark .border-slate-300 {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark textarea,
+html.dark select {
+  background-color: #182032 !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.13) !important;
+}
+html.dark input[type="checkbox"],
+html.dark input[type="radio"] {
+  accent-color: #818cf8;
+  background-color: #1e293b !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color-scheme: dark;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #7e8da4 !important;
+}
+html.dark .text-slate-600 { color: #cbd5e1 !important; }
+html.dark .text-slate-500 { color: #a5b4c8 !important; }
+html.dark .text-slate-400 { color: #8b9bb2 !important; }
+html.dark .bg-slate-900 {
+  background-color: #2b3650 !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.32) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+html.dark .bg-indigo-50\/50,
+html.dark .bg-indigo-50\/70 {
+  background-color: rgba(99, 102, 241, 0.22) !important;
+}
+html.dark .text-indigo-600 {
+  color: #a5b4fc !important;
+}

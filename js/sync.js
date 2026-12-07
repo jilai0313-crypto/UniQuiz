@@ -38,6 +38,7 @@ let state = {
     focusMode: false,
     flashcardHideAnswer: true,
     removeWrongOnCorrect: false,
+    wrongClearStreak: 2,
     dailyGoal: 30,
     splitScratchpad: false,
     pencilOnly: false,
@@ -575,8 +576,11 @@ async function pullFromCloud(retried = false) {
       }
     });
 
+    const sharedUpdates = [];
     // 2) 应用云端课程元数据与（增量下载或本地缓存命中的）题目
     (Array.isArray(remoteMetas) ? remoteMetas : []).forEach(b => {
+      const prevMetaForToast = state.bankMetaMap && state.bankMetaMap[b.id];
+      const prevCountForToast = (localQuestionsByCourse.get(b.id) || []).length;
       if (deletedBankIds.has(b.id)) return;
       const isOwner = b.owner_id === state.auth.userId;
       metaMap[b.id] = {
@@ -601,6 +605,11 @@ async function pullFromCloud(retried = false) {
       const rawQs = downloadedQuestionsMap.has(b.id)
         ? downloadedQuestionsMap.get(b.id)
         : (localQuestionsByCourse.get(b.id) || []);
+      if (!isOwner && prevMetaForToast && Number(b.version || 1) > Number(prevMetaForToast.version || 0)) {
+        const diff = rawQs.length - prevCountForToast;
+        const diffStr = diff > 0 ? `+${diff}题` : diff < 0 ? `${diff}题` : `v${b.version}`;
+        sharedUpdates.push(`《${meta.name || b.id}》(${diffStr})`);
+      }
 
       const qs = rawQs.map(q => sanitizeQuestionItem({
         ...q,
@@ -644,7 +653,20 @@ async function pullFromCloud(retried = false) {
     kvSet(getActiveStorageKey(), { isLeanPayload: true, ...buildSyncPayload() });
     state.syncStatus = 'synced';
     state.lastSyncError = '';
+    if (sharedUpdates.length && typeof showToast === 'function') {
+      showToast(`共享题库已同步更新：${sharedUpdates.join('、')}`, 'success');
+    }
     if (typeof render === 'function') render();
+    try {
+      const pendingCode = (localStorage.getItem('uniquiz_pending_share_code') || '').trim().toUpperCase();
+      if (pendingCode && state.auth.mode === 'cloud' && state.auth.accessToken) {
+        localStorage.removeItem('uniquiz_pending_share_code');
+        const matched = await subscribeByShareCode(pendingCode);
+        showToast(`已通过分享码 ${pendingCode} 自动添加：${matched.map(x => x.course_name).join('、')}`, 'success');
+      }
+    } catch (subErr) {
+      showToast('分享码自动加入失败：' + (subErr.message || '请检查分享码'), 'error');
+    }
   } catch (e) {
     state.syncStatus = 'error';
     state.lastSyncError = e.message || '网络异常';
@@ -814,7 +836,17 @@ async function subscribeByShareCode(rawCode) {
   if (res.status === 401 && await refreshCloudTokenIfNeeded()) return subscribeByShareCode(rawCode);
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
-    throw new Error(txt.includes('subscribe_by_code') ? '云端尚未升级 V5 共享表，请先在 Supabase 执行 V5 升级 SQL' : `加入失败 (${res.status})`);
+    let msg = '';
+    try {
+      const parsed = JSON.parse(txt);
+      msg = parsed.message || parsed.error_description || parsed.hint || parsed.details || '';
+    } catch (_) {
+      msg = txt;
+    }
+    if (txt.includes('Could not find the function') || (txt.includes('subscribe_by_code') && txt.includes('schema cache'))) {
+      throw new Error('云端尚未升级 V5 共享函数，请先在「云端配置」复制 V5 升级 SQL 到 Supabase 执行');
+    }
+    throw new Error(msg ? `加入失败 (${res.status})：${msg}` : `加入失败 (${res.status})`);
   }
   const matched = await res.json();
   if (!Array.isArray(matched) || !matched.length) {
@@ -1044,8 +1076,14 @@ function applySrsUpdate(rec, quality) {
     reps += 1;
     ef = Math.max(1.3, ef + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
     rec.nextReviewAt = Date.now() + interval * dayMs;
-    if (state.prefs.removeWrongOnCorrect || (quality >= 4 && reps >= 2)) {
+    const targetStreak = typeof state.prefs.wrongClearStreak === 'number'
+      ? state.prefs.wrongClearStreak
+      : (state.prefs.removeWrongOnCorrect ? 1 : 2);
+    if (rec.inWrongBook && targetStreak > 0 && reps >= targetStreak) {
       rec.inWrongBook = false;
+      if (typeof showToast === 'function') {
+        showToast(`已连续答对 ${reps} 次，自动移出错题本`, 'success');
+      }
     }
   }
   rec.easeFactor = Number(ef.toFixed(2));

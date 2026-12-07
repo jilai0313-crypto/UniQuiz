@@ -61,7 +61,11 @@ function hasAiConfig() {
   return Boolean(cfg.baseUrl && cfg.apiKey && cfg.model);
 }
 
-async function callAiChat(messages, temperature = 0.2) {
+function clearAiConfig() {
+  try { localStorage.removeItem(AI_CFG_KEY); } catch (e) {}
+}
+
+async function callAiChat(messages, temperature = 0.2, onChunk = null) {
   const cfg = loadAiConfig();
   if (!cfg.baseUrl || !cfg.apiKey || !cfg.model) {
     throw new Error('尚未配置 AI 接口密钥，请先点击「配置 AI 助教」填写 API Key');
@@ -70,6 +74,7 @@ async function callAiChat(messages, temperature = 0.2) {
     ? cfg.baseUrl
     : `${cfg.baseUrl}/chat/completions`;
 
+  const wantStream = typeof onChunk === 'function';
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -79,17 +84,52 @@ async function callAiChat(messages, temperature = 0.2) {
     body: JSON.stringify({
       model: cfg.model,
       messages,
-      temperature
+      temperature,
+      ...(wantStream ? { stream: true } : {})
     })
   });
 
-  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
     const msg = (data.error && (data.error.message || data.error)) || data.message || `HTTP ${res.status}`;
     throw new Error(String(msg));
   }
+
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (wantStream && res.body && contentType.includes('text/event-stream')) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let fullText = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() || '';
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || !line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (payload === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(payload);
+          const delta = parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content;
+          if (delta) {
+            fullText += delta;
+            onChunk(fullText);
+          }
+        } catch (_) {}
+      }
+    }
+    if (!fullText) throw new Error('模型流式返回内容为空');
+    return fullText;
+  }
+
+  const data = await res.json().catch(() => ({}));
   const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
   if (!content) throw new Error('模型返回内容为空');
+  if (wantStream) onChunk(String(content));
   return String(content);
 }
 

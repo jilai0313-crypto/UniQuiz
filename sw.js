@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v5.4-modular-offline';
+const CACHE_NAME = 'uniquiz-pwa-v5.12-modular-offline';
 const CORE_ASSETS = [
   './',
   './index.html',
