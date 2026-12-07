@@ -14,11 +14,11 @@
     "color": "indigo"
   },
   {
-    "id": "c_ds",
-    "name": "数据结构与算法",
-    "category": "专业必修课",
-    "examDate": "2026-12-26",
-    "color": "emerald"
+  "id": "c_ds",
+  "name": "数据结构（C语言版）",
+  "category": "专业必修课",
+  "examDate": "2026-12-30",
+  "color": "indigo"
   },
   {
     "id": "c_marx",
