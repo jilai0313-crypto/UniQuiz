@@ -1,9 +1,9 @@
-/\*.mobileconfig
-Content-Type: application/x-apple-aspen-config
-Content-Disposition: attachment; filename="UniQuiz.mobileconfig"
+/*.mobileconfig
+  Content-Type: application/x-apple-aspen-config
+  Content-Disposition: attachment; filename="UniQuiz.mobileconfig"
 
 /sw.js
-Cache-Control: no-cache, no-store, must-revalidate
+  Cache-Control: no-cache, no-store, must-revalidate
 
 /manifest.json
-Cache-Control: no-cache
+  Cache-Control: no-cache
