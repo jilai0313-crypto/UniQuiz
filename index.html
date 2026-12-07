@@ -396,6 +396,10 @@
       bankType: 'all',
       bankPage: 1,
       importPreview: [],
+      importPendingCourses: [],
+      importSkippedDup: 0,
+      importFileName: '',
+      importJsonText: '',
       importError: ''
     };
 
@@ -3196,26 +3200,43 @@
           "answer": [1], "analysis": "注意定义域为 $x \\neq 0$，原函数必须带绝对值 $\\ln |x| + C$。"
         }], null, 2);
 
+        const isCloudActive = state.auth.mode === 'cloud' && hasCloudConfig();
         contentHtml = `
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="font-bold text-slate-900 text-sm">JSON 批量导入</h3>
-                <p class="text-xs text-slate-500 mt-0.5">支持按目标科目批量导入题目，也支持复制 AI 录题 Prompt 一键整理资料</p>
+                <p class="text-xs text-slate-500 mt-0.5">支持直接上传 .json 题库文件或粘贴 JSON，自动去重${isCloudActive ? '并一键云同步到所有设备' : ''}</p>
               </div>
               <button type="button" id="btn-copy-ai-prompt" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 复制 AI 录题 Prompt</button>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <label class="text-xs font-medium text-slate-600">导入到科目：</label>
               <select id="import-target-course" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
                 ${state.courses.map(c => `<option value="${c.id}" ${c.id === state.bankSelectedCourse ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
               </select>
+              <span class="text-[11px] text-slate-400">若 JSON 内含 course/courses 字段将自动建课</span>
             </div>
-            <textarea id="import-json-text" rows="8" class="w-full p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none">${escapeHtml(sampleJson)}</textarea>
+            <div id="json-drop-zone" class="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/30 cursor-pointer">
+              <input type="file" id="import-json-file" accept=".json,application/json" class="hidden" />
+              <div class="flex flex-col items-center gap-1.5">
+                <div class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-sm">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i> 选择 .json 题库文件上传
+                </div>
+                <div class="text-[11px] text-slate-500">
+                  ${state.importFileName ? `已加载文件：<span class="font-semibold text-indigo-600">${escapeHtml(state.importFileName)}</span>（点击可重新选择）` : '支持点击选择或直接拖拽 .json 文件到此处，自动解析并去重'}
+                </div>
+              </div>
+            </div>
+            <details ${state.importFileName ? '' : 'open'} class="group">
+              <summary class="text-xs font-medium text-slate-500 cursor-pointer select-none hover:text-slate-700">或手动粘贴 JSON 文本</summary>
+              <textarea id="import-json-text" rows="7" class="mt-2 w-full p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none">${escapeHtml(state.importJsonText || sampleJson)}</textarea>
+            </details>
             ${state.importError ? `<div class="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium">${escapeHtml(state.importError)}</div>` : ''}
-            <div class="flex items-center gap-2">
+            ${(!state.importPreview.length && state.importSkippedDup > 0 && !state.importError) ? `<div class="p-3 rounded-xl bg-amber-50 text-amber-800 text-xs font-medium">检测到文件里的 ${state.importSkippedDup} 道题全部已存在于当前题库，已自动跳过，无需重复导入。</div>` : ''}
+            <div class="flex flex-wrap items-center gap-2">
               <button type="button" id="btn-parse-json" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">解析预览</button>
-              ${state.importPreview.length ? `<button type="button" id="btn-confirm-import" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">确认导入 ${state.importPreview.length} 道题</button>` : ''}
+              ${state.importPreview.length ? `<button type="button" id="btn-confirm-import" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5"><i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> 确认导入 ${state.importPreview.length} 道新题${isCloudActive ? '并云同步' : ''}</button>` : ''}
             </div>
             ${renderImportPreviewBox()}
           </div>
@@ -3256,10 +3277,18 @@
 
     function renderImportPreviewBox() {
       if (!state.importPreview.length) return '';
+      const maxShow = 20;
+      const shown = state.importPreview.slice(0, maxShow);
+      const rest = state.importPreview.length - shown.length;
       return `
         <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
-          <div class="text-xs font-semibold text-emerald-700">预览 ${state.importPreview.length} 道题：</div>
-          ${state.importPreview.map((q, i) => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"><span class="font-bold text-slate-400 mr-1">#${i + 1}</span><span class="rich-content text-slate-800">${renderRichText(q.stem)}</span></div>`).join('')}
+          <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-700">
+            <span>准备导入 ${state.importPreview.length} 道新题</span>
+            ${state.importSkippedDup > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-medium">已自动跳过 ${state.importSkippedDup} 道重复题</span>` : ''}
+            ${state.importPendingCourses.length ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-medium">将自动新建 ${state.importPendingCourses.length} 门课程：${escapeHtml(state.importPendingCourses.map(c => c.name).join('、'))}</span>` : ''}
+          </div>
+          ${shown.map((q, i) => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"><span class="font-bold text-slate-400 mr-1">#${i + 1}</span><span class="text-slate-400 mr-1">[${TYPE_META[q.type]?.label || '题目'}]</span><span class="rich-content text-slate-800">${renderRichText(q.stem)}</span></div>`).join('')}
+          ${rest > 0 ? `<div class="text-[11px] text-slate-400 text-center py-1">…… 其余 ${rest} 道题已解析就绪，点击上方「确认导入」即可全部入库</div>` : ''}
         </div>
       `;
     }
@@ -3296,7 +3325,7 @@
 
     function bindBankEvents() {
       document.querySelectorAll('[data-bank-tab]').forEach(btn => {
-        btn.addEventListener('click', () => { state.bankTab = btn.dataset.bankTab; state.importPreview = []; state.importError = ''; render(); });
+        btn.addEventListener('click', () => { state.bankTab = btn.dataset.bankTab; state.importPreview = []; state.importPendingCourses = []; state.importSkippedDup = 0; state.importFileName = ''; state.importError = ''; render(); });
       });
 
       if (state.bankTab === 'list') {
@@ -3375,30 +3404,139 @@
           });
         }));
       } else if (state.bankTab === 'import_json') {
+        const parseAndStageJson = (rawText, selectedCid) => {
+          state.importJsonText = rawText;
+          try {
+            const parsed = JSON.parse(rawText);
+            let arr = [];
+            const pendingCourses = [];
+            const existingCourseIds = new Set(state.courses.map(c => c.id));
+            const registerCourse = (cObj) => {
+              if (!cObj || !cObj.name) return null;
+              const id = cObj.id || uid('c');
+              if (!existingCourseIds.has(id) && !pendingCourses.some(x => x.id === id)) {
+                pendingCourses.push({
+                  id,
+                  name: String(cObj.name),
+                  category: cObj.category || '专业必修课',
+                  color: cObj.color || '#6366f1',
+                  examDate: cObj.examDate || ''
+                });
+              }
+              return id;
+            };
+
+            let fallbackCid = selectedCid;
+            if (Array.isArray(parsed)) {
+              arr = parsed;
+            } else if (parsed && typeof parsed === 'object') {
+              if (parsed.course && typeof parsed.course === 'object') {
+                const newCid = registerCourse(parsed.course);
+                if (newCid) fallbackCid = newCid;
+              }
+              if (Array.isArray(parsed.courses)) {
+                parsed.courses.forEach(c => registerCourse(c));
+                if (parsed.courses[0]?.id) fallbackCid = parsed.courses[0].id;
+              }
+              if (Array.isArray(parsed.questions)) {
+                arr = parsed.questions;
+              } else {
+                throw new Error('JSON 必须是题目数组，或包含 questions 数组的对象');
+              }
+            } else {
+              throw new Error('JSON 必须是非空数组或题库对象');
+            }
+            if (!arr.length) throw new Error('JSON 中没有可导入的题目');
+
+            const validCourseIds = new Set([...existingCourseIds, ...pendingCourses.map(c => c.id)]);
+            const normStem = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+            const existingKeys = new Set(state.questions.map(q => `${q.courseId}||${normStem(q.stem)}`));
+            const staged = [];
+            let skipped = 0;
+
+            arr.forEach(item => {
+              const stem = String(item.stem || '').trim();
+              if (!stem) return;
+              const targetCid = (item.courseId && validCourseIds.has(item.courseId)) ? item.courseId : fallbackCid;
+              const dedupKey = `${targetCid}||${normStem(stem)}`;
+              if (existingKeys.has(dedupKey)) {
+                skipped++;
+                return;
+              }
+              existingKeys.add(dedupKey);
+              staged.push({
+                id: item.id && !state.questions.some(q => q.id === item.id) ? String(item.id) : uid('q'),
+                courseId: targetCid,
+                chapter: item.chapter || '批量导入',
+                type: TYPE_META[item.type] ? item.type : 'single_choice',
+                source: item.source || (state.importFileName ? state.importFileName.replace(/\.json$/i, '') : 'JSON 导入'),
+                stem,
+                options: Array.isArray(item.options) ? item.options : [],
+                answer: Array.isArray(item.answer) ? item.answer : [],
+                keyPoints: Array.isArray(item.keyPoints) ? item.keyPoints : [],
+                tags: Array.isArray(item.tags) ? item.tags : [],
+                image: typeof item.image === 'string' ? item.image : '',
+                analysis: String(item.analysis || ''),
+                note: String(item.note || '')
+              });
+            });
+
+            state.importPreview = staged;
+            state.importPendingCourses = pendingCourses;
+            state.importSkippedDup = skipped;
+            state.importError = '';
+          } catch (e) {
+            state.importPreview = [];
+            state.importPendingCourses = [];
+            state.importSkippedDup = 0;
+            state.importError = '解析失败：' + e.message;
+          }
+          render();
+        };
+
         document.getElementById('btn-copy-ai-prompt').addEventListener('click', () => {
           copyText(`请把下面大学课程题目整理成 JSON 数组，每题包含：chapter(章节), type("single_choice"|"multi_choice"|"true_false"|"fill_blank"|"short_answer"), source(来源), stem(题干，公式用 $...$，填空位用 {{blank_1}}), options(选项数组), answer(选择/判断为0起始下标数组如[0]，填空为二维等价答案数组，简答为[参考答案]), keyPoints(简答题采分点数组), analysis(完整解析)。只输出合法 JSON。`);
         });
+
+        const fileInput = document.getElementById('import-json-file');
+        const dropZone = document.getElementById('json-drop-zone');
+        const handleJsonFile = (file) => {
+          if (!file) return;
+          const cid = document.getElementById('import-target-course').value;
+          state.importFileName = file.name;
+          const reader = new FileReader();
+          reader.onload = () => parseAndStageJson(String(reader.result || ''), cid);
+          reader.onerror = () => { state.importError = '读取文件失败，请重试'; render(); };
+          reader.readAsText(file, 'utf-8');
+        };
+        if (dropZone && fileInput) {
+          dropZone.addEventListener('click', () => fileInput.click());
+          fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) handleJsonFile(e.target.files[0]);
+            e.target.value = '';
+          });
+          dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-indigo-500', 'bg-indigo-50/50'); });
+          dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50'); });
+          dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+            const f = e.dataTransfer?.files?.[0];
+            if (f) handleJsonFile(f);
+          });
+        }
+
         document.getElementById('btn-parse-json').addEventListener('click', () => {
           const cid = document.getElementById('import-target-course').value;
-          try {
-            const arr = JSON.parse(document.getElementById('import-json-text').value);
-            if (!Array.isArray(arr) || !arr.length) throw new Error('JSON 必须是非空数组');
-            state.importPreview = arr.map(item => ({
-              id: uid('q'), courseId: item.courseId || cid, chapter: item.chapter || '批量导入',
-              type: TYPE_META[item.type] ? item.type : 'single_choice', source: item.source || 'JSON 导入',
-              stem: String(item.stem || ''), options: Array.isArray(item.options) ? item.options : [],
-              answer: Array.isArray(item.answer) ? item.answer : [], keyPoints: Array.isArray(item.keyPoints) ? item.keyPoints : [],
-              analysis: String(item.analysis || ''), note: ''
-            }));
-            state.importError = '';
-          } catch (e) { state.importPreview = []; state.importError = '解析失败：' + e.message; }
-          render();
+          state.importFileName = '';
+          parseAndStageJson(document.getElementById('import-json-text').value, cid);
         });
       } else if (state.bankTab === 'import_md') {
         document.getElementById('btn-parse-md').addEventListener('click', () => {
           try {
             state.importPreview = parseMarkdownQuestions(document.getElementById('import-md-text').value, document.getElementById('import-target-course').value, document.getElementById('import-md-chapter').value.trim());
             if (!state.importPreview.length) throw new Error('未识别到有效题目');
+            state.importPendingCourses = [];
+            state.importSkippedDup = 0;
             state.importError = '';
           } catch (e) { state.importPreview = []; state.importError = '解析失败：' + e.message; }
           render();
@@ -3407,14 +3545,31 @@
 
       const confirmImportBtn = document.getElementById('btn-confirm-import');
       if (confirmImportBtn) {
-        confirmImportBtn.addEventListener('click', () => {
+        confirmImportBtn.addEventListener('click', async () => {
           const count = state.importPreview.length;
+          const skipped = state.importSkippedDup;
           const targetCid = state.importPreview[0]?.courseId || null;
+          if (state.importPendingCourses.length) {
+            state.courses = [...state.courses, ...state.importPendingCourses];
+          }
           state.questions = [...state.importPreview, ...state.questions];
           state.importPreview = [];
+          state.importPendingCourses = [];
+          state.importSkippedDup = 0;
+          state.importFileName = '';
+          state.importJsonText = '';
           state.bankTab = 'list';
           state.bankSelectedCourse = targetCid;
-          saveState(); showToast(`成功导入 ${count} 道题目`, 'success'); render();
+          saveState();
+          render();
+          const skipMsg = skipped > 0 ? `（跳过 ${skipped} 道重复题）` : '';
+          if (state.auth.mode === 'cloud' && hasCloudConfig()) {
+            clearTimeout(cloudSyncTimer);
+            showToast(`已导入 ${count} 道新题${skipMsg}，正在同步到云端…`, 'info');
+            await pushToCloud(false);
+          } else {
+            showToast(`成功导入 ${count} 道新题${skipMsg}`, 'success');
+          }
         });
       }
     }

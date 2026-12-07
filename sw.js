@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v4-navfix';
+const CACHE_NAME = 'uniquiz-pwa-v4-upload';
 const CORE_ASSETS = [
   './',
   './index.html',
