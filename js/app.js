@@ -439,39 +439,6 @@ function renderBank() {
         </div>
       </div>
     `;
-  } else if (state.bankTab === 'import_code') {
-    document.getElementById('btn-bank-join-login')?.addEventListener('click', () => openAuthModal('login'));
-    const joinBtn = document.getElementById('btn-bank-join-code');
-    const joinInp = document.getElementById('bank-share-code-input');
-    const errBox = document.getElementById('bank-join-err');
-    const handleJoin = async () => {
-      const code = (joinInp?.value || '').trim().toUpperCase();
-      if (!code || code.length < 3) {
-        if (errBox) { errBox.textContent = '请输入至少 3 位的有效分享码或班级码'; errBox.classList.remove('hidden'); }
-        return;
-      }
-      if (state.auth.mode !== 'cloud' || !state.auth.accessToken) {
-        try { localStorage.setItem('uniquiz_pending_share_code', code); } catch (_) {}
-        showToast('请先登录云端账号，登录后将自动为你添加该题库', 'info');
-        openAuthModal('login');
-        return;
-      }
-      if (errBox) errBox.classList.add('hidden');
-      if (joinBtn) { joinBtn.disabled = true; joinBtn.textContent = '正在同步添加...'; }
-      try {
-        const matched = await subscribeByShareCode(code);
-        if (joinInp) joinInp.value = '';
-        showToast(`成功添加 ${matched.length} 门题库：${matched.map(x => x.course_name).join('、')}`, 'success');
-        state.bankTab = 'list';
-        render();
-      } catch (e) {
-        if (errBox) { errBox.textContent = e.message || '添加失败，请检查分享码是否正确'; errBox.classList.remove('hidden'); }
-      } finally {
-        if (joinBtn) { joinBtn.disabled = false; joinBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i> 一键添加题库'; if (window.lucide) window.lucide.createIcons({ nodes: [joinBtn] }); }
-      }
-    };
-    joinBtn?.addEventListener('click', handleJoin);
-    joinInp?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); handleJoin(); } });
   } else if (state.bankTab === 'import_ai') {
     const aiReady = hasAiConfig();
     const curAi = loadAiConfig();
@@ -988,6 +955,39 @@ function bindBankEvents() {
         reader.readAsText(f);
       });
     }
+  } else if (state.bankTab === 'import_code') {
+    document.getElementById('btn-bank-join-login')?.addEventListener('click', () => openAuthModal('login'));
+    const joinBtn = document.getElementById('btn-bank-join-code');
+    const joinInp = document.getElementById('bank-share-code-input');
+    const errBox = document.getElementById('bank-join-err');
+    const handleJoin = async () => {
+      const code = (joinInp?.value || '').trim().toUpperCase();
+      if (!code || code.length < 3) {
+        if (errBox) { errBox.textContent = '请输入至少 3 位的有效分享码或班级码'; errBox.classList.remove('hidden'); }
+        return;
+      }
+      if (state.auth.mode !== 'cloud' || !state.auth.accessToken) {
+        try { localStorage.setItem('uniquiz_pending_share_code', code); } catch (_) {}
+        showToast('请先登录云端账号，登录后将自动为你添加该题库', 'info');
+        openAuthModal('login');
+        return;
+      }
+      if (errBox) errBox.classList.add('hidden');
+      if (joinBtn) { joinBtn.disabled = true; joinBtn.textContent = '正在同步添加...'; }
+      try {
+        const matched = await subscribeByShareCode(code);
+        if (joinInp) joinInp.value = '';
+        showToast(`成功添加 ${matched.length} 门题库：${matched.map(x => x.course_name).join('、')}`, 'success');
+        state.bankTab = 'list';
+        render();
+      } catch (e) {
+        if (errBox) { errBox.textContent = e.message || '添加失败，请检查分享码是否正确'; errBox.classList.remove('hidden'); }
+      } finally {
+        if (joinBtn) { joinBtn.disabled = false; joinBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i> 一键添加题库'; if (window.lucide) window.lucide.createIcons({ nodes: [joinBtn] }); }
+      }
+    };
+    joinBtn?.addEventListener('click', handleJoin);
+    joinInp?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); handleJoin(); } });
   } else if (state.bankTab === 'import_ai') {
     document.getElementById('btn-cfg-ai-import')?.addEventListener('click', () => openAiConfigModal());
     document.getElementById('import-ai-raw')?.addEventListener('input', e => { state.importAiRawText = e.target.value; });

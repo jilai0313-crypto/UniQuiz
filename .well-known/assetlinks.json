@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "xyz.app_656206.quiz.twa",
+        "sha256_cert_fingerprints": ["71:72:82:52:21:C3:B0:4C:2C:28:8D:1A:FD:59:75:AB:2C:81:D1:03:81:46:5F:29:D6:9F:14:A0:B7:0B:A2:51"]
+      }
+    }]

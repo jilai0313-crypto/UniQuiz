@@ -98,7 +98,7 @@ function renderWelcomeGate() {
           <i data-lucide="graduation-cap" class="w-7 h-7"></i>
         </div>
         <div class="space-y-2">
-          <h1 class="text-2xl font-bold tracking-tight text-slate-900">UniQuiz · 大学智能刷题空间 <span class="text-sm font-semibold text-indigo-600">V5</span></h1>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900">UniQuiz · 大学智能刷题空间 <span class="text-sm font-semibold text-indigo-600">Pro</span></h1>
           <p class="text-sm text-slate-500 leading-relaxed">题库按账号云端隔离并缓存在本机 IndexedDB，断网离线秒开；支持班级码只读共享、Retina 压感演草板与 AI 导题答疑。</p>
         </div>
         <div class="grid grid-cols-3 gap-2 text-left">
