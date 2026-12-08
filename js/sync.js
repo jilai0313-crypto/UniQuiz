@@ -44,10 +44,14 @@ let state = {
     splitScratchpad: false,
     pencilOnly: false,
     examObjectiveOnly: true,
-    displayName: ''
+    displayName: '',
+    courseOrder: []
   },
   activeView: 'dashboard',
   dashTab: 'quick', // 'quick' | 'exam'
+  dashTool: null, // null | 'quick' | 'exam' | 'diag'
+  heatmapOpen: false,
+  coursesExpanded: false,
   dashFilter: { courseId: 'all', chapter: 'all', module: 'all', type: 'all', onlyUnattempted: false },
   diagCourseId: 'c_python',
   diagExpanded: false,
@@ -116,7 +120,7 @@ function applyTheme() {
     const icon = mode === 'dark' ? 'moon' : mode === 'light' ? 'sun' : 'monitor';
     const label = mode === 'dark' ? '深色模式（点击切换）' : mode === 'light' ? '浅色模式（点击切换）' : '跟随系统主题（点击切换）';
     btn.title = label;
-    btn.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4"></i>`;
+    btn.innerHTML = `<i data-lucide="${icon}" stroke-width="1.75" class="w-[18px] h-[18px]"></i>`;
     if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
   }
 }

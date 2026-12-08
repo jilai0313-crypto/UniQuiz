@@ -447,3 +447,67 @@ input, textarea {
     text-overflow: ellipsis;
   }
 }
+
+/* ==================== 顶部紫色一体胶囊 & 苹果同心 R 角模块 ==================== */
+.brand-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 6px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 5px 16px rgba(99, 102, 241, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.brand-capsule-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.brand-capsule-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.04;
+}
+.brand-capsule-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.brand-capsule-sub {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: rgba(237, 233, 254, 0.94);
+  margin-top: 1px;
+}
+.apple-card {
+  border-radius: 24px !important;
+}
+.apple-inner {
+  border-radius: 14px !important;
+}
+.apple-pill {
+  border-radius: 9999px !important;
+}
+.course-drag-handle {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.course-drag-handle:active {
+  cursor: grabbing;
+}
+.course-card-dragging {
+  opacity: 0.85;
+  transform: scale(1.015);
+  box-shadow: 0 14px 30px rgba(79, 70, 229, 0.22) !important;
+  border-color: #6366f1 !important;
+  z-index: 20;
+}

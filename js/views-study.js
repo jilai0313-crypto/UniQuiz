@@ -160,6 +160,18 @@ function bindWelcomeEvents() {
 }
 
 // ==================== 视图 1：课程总览 ====================
+function getSortedCourses(courses) {
+  const order = Array.isArray(state.prefs && state.prefs.courseOrder) ? state.prefs.courseOrder : [];
+  if (!order.length) return [...courses];
+  const rank = new Map(order.map((id, idx) => [id, idx]));
+  return [...courses].sort((a, b) => {
+    const ra = rank.has(a.id) ? rank.get(a.id) : 999999;
+    const rb = rank.has(b.id) ? rank.get(b.id) : 999999;
+    if (ra !== rb) return ra - rb;
+    return 0;
+  });
+}
+
 function renderDashboard() {
   const totalQ = state.questions.length;
   const attemptedQ = state.questions.filter(q => getRecord(q.id).attempts > 0).length;
@@ -180,7 +192,7 @@ function renderDashboard() {
       : cnt < 10 ? 'bg-emerald-200 dark:bg-emerald-900'
       : cnt < 25 ? 'bg-emerald-400 dark:bg-emerald-700'
       : 'bg-emerald-600 dark:bg-emerald-500';
-    heatmapCells.push(`<span title="${dk}: ${cnt} 题" class="w-3 h-3 rounded-[3px] ${lvl}"></span>`);
+    heatmapCells.push(`<span title="${dk}: ${cnt} 题" class="w-3 h-3 rounded-[4px] ${lvl}"></span>`);
   }
 
   const lastSess = state.lastSessionKey ? state.savedSessions[state.lastSessionKey] : null;
@@ -191,17 +203,17 @@ function renderDashboard() {
       ? Math.max(0, Math.round((lastSess.examDeadlineAt - Date.now()) / 1000))
       : 0;
     resumeBannerHtml = `
-      <div class="${isOngoingExam ? 'bg-slate-900 border border-amber-400/50' : 'bg-indigo-600'} text-white rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="${isOngoingExam ? 'bg-slate-900 border border-amber-400/50' : 'bg-indigo-600'} text-white apple-card p-3.5 shadow-sm flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-            <i data-lucide="${isOngoingExam ? 'timer' : 'history'}" class="w-5 h-5"></i>
+          <div class="w-9 h-9 apple-pill bg-white/15 flex items-center justify-center shrink-0">
+            <i data-lucide="${isOngoingExam ? 'timer' : 'history'}" class="w-4 h-4"></i>
           </div>
           <div class="min-w-0">
-            <div class="text-xs ${isOngoingExam ? 'text-amber-300 font-semibold' : 'text-indigo-100'}">${isOngoingExam ? `正在进行中的限时模考（剩余 ${formatSec(remSec)}，已防刷新保护）` : '上次刷题进度已自动缓存'}</div>
+            <div class="text-[11px] ${isOngoingExam ? 'text-amber-300 font-semibold' : 'text-indigo-100'}">${isOngoingExam ? `正在进行中的限时模考（剩余 ${formatSec(remSec)}）` : '上次刷题进度已自动缓存'}</div>
             <div class="font-bold text-sm truncate">${escapeHtml(lastSess.title)} · 第 ${(lastSess.index || 0) + 1}/${lastSess.queue.length} 题</div>
           </div>
         </div>
-        <button type="button" id="btn-resume-last" class="px-4 py-2 rounded-xl bg-white ${isOngoingExam ? 'text-slate-900' : 'text-indigo-700'} hover:bg-indigo-50 text-xs font-bold transition shadow-sm shrink-0">${isOngoingExam ? '返回考场' : '继续答题'}</button>
+        <button type="button" id="btn-resume-last" class="px-4 py-2 apple-pill bg-white ${isOngoingExam ? 'text-slate-900' : 'text-indigo-700'} hover:bg-indigo-50 text-xs font-bold transition shadow-sm shrink-0">${isOngoingExam ? '返回考场' : '继续答题'}</button>
       </div>
     `;
   }
@@ -228,10 +240,15 @@ function renderDashboard() {
   });
 
   const dueIds = state.questions.filter(q => isDueForReview(q.id)).map(q => q.id);
-  const visibleCourses = state.courses.filter(c => state.showArchivedCourses || !state.archivedCourses.includes(c.id));
+  const sortedCourses = getSortedCourses(state.courses);
+  const visibleCourses = sortedCourses.filter(c => state.showArchivedCourses || !state.archivedCourses.includes(c.id));
   const archivedCount = state.courses.length - state.courses.filter(c => !state.archivedCourses.includes(c.id)).length;
 
-  const courseCards = visibleCourses.map(c => {
+  const COLLAPSE_LIMIT = 3;
+  const hasMoreCourses = visibleCourses.length > COLLAPSE_LIMIT;
+  const displayedCourses = (hasMoreCourses && !state.coursesExpanded) ? visibleCourses.slice(0, COLLAPSE_LIMIT) : visibleCourses;
+
+  const courseCards = displayedCourses.map((c, idx) => {
     const isArch = state.archivedCourses.includes(c.id);
     const cQs = state.questions.filter(q => q.courseId === c.id);
     const cChoiceQs = cQs.filter(q => getQuestionModule(q) === 'choice');
@@ -239,71 +256,75 @@ function renderDashboard() {
     const cDone = cQs.filter(q => getRecord(q.id).lastResult === 'correct').length;
     const pct = cQs.length ? Math.round((cDone / cQs.length) * 100) : 0;
     const days = daysUntil(c.examDate);
-    const chapters = [...new Set(cQs.map(q => q.chapter).filter(Boolean))];
-    const countdownHtml = days === null
-      ? `<span class="text-xs text-slate-400">未设考期</span>`
-      : days >= 0
-        ? `<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">距考 ${days} 天</span>`
-        : `<span class="text-xs text-slate-400">已结课</span>`;
+    const countdownHtml = days === null ? '' : days >= 0
+      ? `<span class="text-[10px] font-semibold px-2 py-0.5 apple-pill bg-amber-50 text-amber-700 border border-amber-200">距考${days}天</span>`
+      : `<span class="text-[10px] text-slate-400">已结课</span>`;
     const savedC = state.savedSessions['course:' + c.id];
     const cIds = cQs.map(q => q.id);
     const cAttempted = cQs.filter(q => getRecord(q.id).attempts > 0).length;
     const resumeIdx = computeSmartResumeIndex(cIds, savedC);
     const hasProg = cAttempted > 0 || (savedC && (savedC.index > 0 || Object.keys(savedC.answers || {}).length > 0));
-    const btnLabel = hasProg ? `全部刷题 (第${resumeIdx + 1}题)` : '全部刷题';
+    const btnLabel = hasProg ? `继续 (${resumeIdx + 1}/${cQs.length})` : `全部刷题 (${cQs.length})`;
+
+    const bm = state.bankMetaMap && state.bankMetaMap[c.id];
+    const shareBadge = bm && bm.isOwner === false
+      ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 apple-pill bg-emerald-50 text-emerald-700 border border-emerald-200">共享</span>`
+      : (bm && bm.visibility === 'code'
+        ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 apple-pill bg-blue-50 text-blue-700 border border-blue-200">${escapeHtml(bm.classCode || bm.shareCode || '共享中')}</span>`
+        : '');
 
     return `
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md hover:border-indigo-200 transition flex flex-col justify-between gap-3 ${isArch ? 'opacity-65' : ''}">
-        <div>
-          <div class="flex items-start justify-between gap-2 mb-1.5">
-            <div class="flex flex-wrap items-center gap-1">
-              <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${escapeHtml(c.category)}</span>
-              ${(() => {
-                const bm = state.bankMetaMap && state.bankMetaMap[c.id];
-                if (bm && bm.isOwner === false) return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">共享只读 v${bm.version || 1}</span>`;
-                if (bm && bm.visibility === 'code') return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">共享中 ${escapeHtml(bm.classCode || bm.shareCode || '')}</span>`;
-                return '';
-              })()}
-            </div>
+      <div data-course-card="${c.id}" class="bg-white apple-card border ${idx === 0 ? 'border-indigo-300' : 'border-slate-200'} p-3 shadow-sm hover:shadow-md transition flex flex-col gap-2.5 ${isArch ? 'opacity-65' : ''}">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0 flex-1">
+            <button type="button" data-course-drag="${c.id}" title="按住拖动排序" class="course-drag-handle p-1 text-slate-400 hover:text-indigo-600 shrink-0">
+              <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+            </button>
+            <h3 class="font-bold text-slate-900 text-sm truncate">${escapeHtml(c.name)}</h3>
+            ${shareBadge}
             ${countdownHtml}
           </div>
-          <h3 class="font-bold text-slate-900 text-base leading-snug">${escapeHtml(c.name)}</h3>
-          <p class="text-xs text-slate-500 mt-0.5">${cQs.length} 题 · ${chapters.length} 章节</p>
-          <div class="mt-3">
-            <div class="flex justify-between text-[11px] text-slate-500 mb-1">
-              <span>掌握度</span>
-              <span class="font-medium text-slate-700">${cDone}/${cQs.length} (${pct}%)</span>
-            </div>
-            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div class="h-full bg-indigo-600 rounded-full transition-all" style="width: ${pct}%"></div>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-1.5 mt-3">
-            <button type="button" data-course-module-course="${c.id}" data-course-module="choice" ${cChoiceQs.length ? '' : 'disabled'} class="py-1.5 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 disabled:opacity-40 text-blue-700 border border-blue-200/80 text-xs font-semibold transition flex items-center justify-center gap-1">
-              <span>选择题</span><span class="text-[11px] opacity-80">(${cChoiceQs.length})</span>
-            </button>
-            <button type="button" data-course-module-course="${c.id}" data-course-module="other" ${cOtherQs.length ? '' : 'disabled'} class="py-1.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-700 border border-emerald-200/80 text-xs font-semibold transition flex items-center justify-center gap-1">
-              <span>其他题</span><span class="text-[11px] opacity-80">(${cOtherQs.length})</span>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="text-[11px] font-bold px-2 py-0.5 apple-pill bg-indigo-50 text-indigo-700">${pct}%</span>
+            <button type="button" data-course-pin="${c.id}" title="${idx === 0 ? '已在最前' : '置顶到最前'}" class="w-7 h-7 apple-pill flex items-center justify-center ${idx === 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-400 hover:text-amber-600'} transition">
+              <i data-lucide="pin" class="w-3.5 h-3.5"></i>
             </button>
           </div>
         </div>
-        <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
-          <button type="button" data-course-practice="${c.id}" class="flex-1 py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1 truncate">
-            <i data-lucide="play" class="w-3.5 h-3.5 shrink-0"></i> <span class="truncate">${btnLabel}</span>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-course-module-course="${c.id}" data-course-module="choice" ${cChoiceQs.length ? '' : 'disabled'} class="py-2 px-2 apple-inner bg-blue-50 hover:bg-blue-100 disabled:opacity-40 text-blue-700 text-xs font-semibold transition truncate">
+            选择题 (${cChoiceQs.length})
           </button>
-          ${hasProg ? `<button type="button" data-course-restart="${c.id}" title="从第1题重新开始" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 text-xs font-medium transition shrink-0">从头</button>` : ''}
-          <button type="button" data-course-study="${c.id}" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition shrink-0">背题</button>
-          ${isCourseOwner(c.id)
-            ? `<button type="button" data-course-share="${c.id}" title="共享给同学 / 班级码" class="p-2 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition"><i data-lucide="share-2" class="w-3.5 h-3.5"></i></button>
-               <button type="button" data-course-edit="${c.id}" title="编辑课程" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>`
-            : `<button type="button" data-course-fork="${c.id}" title="克隆为我的可编辑私有副本" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="copy-plus" class="w-3.5 h-3.5"></i></button>
-               <button type="button" data-course-unsub="${c.id}" title="取消订阅共享课" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"><i data-lucide="unlink" class="w-3.5 h-3.5"></i></button>`}
-          <button type="button" data-course-archive="${c.id}" title="${isArch ? '取消归档' : '隐藏/归档课程'}" class="p-2 rounded-xl text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"><i data-lucide="${isArch ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i></button>
+          <button type="button" data-course-module-course="${c.id}" data-course-module="other" ${cOtherQs.length ? '' : 'disabled'} class="py-2 px-2 apple-inner bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-700 text-xs font-semibold transition truncate">
+            其他题 (${cOtherQs.length})
+          </button>
+          <button type="button" data-course-practice="${c.id}" class="py-2 px-2 apple-inner bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition truncate">
+            ${btnLabel}
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-1 pt-1 border-t border-slate-100 text-[11px]">
+          <div class="flex items-center gap-1">
+            <button type="button" data-course-study="${c.id}" class="px-2.5 py-1 apple-pill bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">背题</button>
+            ${hasProg ? `<button type="button" data-course-restart="${c.id}" class="px-2.5 py-1 apple-pill bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 font-medium">从头</button>` : ''}
+          </div>
+          <div class="flex items-center gap-0.5">
+            ${isCourseOwner(c.id)
+              ? `<button type="button" data-course-share="${c.id}" title="共享给同学 / 班级码" class="p-1.5 apple-pill text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition"><i data-lucide="share-2" class="w-3.5 h-3.5"></i></button>
+                 <button type="button" data-course-edit="${c.id}" title="编辑课程" class="p-1.5 apple-pill text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>`
+              : `<button type="button" data-course-fork="${c.id}" title="克隆为私有副本" class="p-1.5 apple-pill text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="copy-plus" class="w-3.5 h-3.5"></i></button>
+                 <button type="button" data-course-unsub="${c.id}" title="取消订阅共享课" class="p-1.5 apple-pill text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"><i data-lucide="unlink" class="w-3.5 h-3.5"></i></button>`}
+            <button type="button" data-course-archive="${c.id}" title="${isArch ? '取消归档' : '隐藏/归档课程'}" class="p-1.5 apple-pill text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition"><i data-lucide="${isArch ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i></button>
+          </div>
         </div>
       </div>
     `;
   }).join('');
 
+  if (!state.courses.some(c => c.id === state.diagCourseId) && state.courses[0]) {
+    state.diagCourseId = state.courses[0].id;
+  }
   const diagQs = state.questions.filter(q => q.courseId === state.diagCourseId);
   const chapMap = new Map();
   diagQs.forEach(q => {
@@ -318,167 +339,182 @@ function renderDashboard() {
   const shownChaps = state.diagExpanded ? allChaps : allChaps.slice(0, 4);
 
   return `
-    <div class="space-y-5 fade-in">
+    <div class="space-y-3.5 fade-in">
       ${resumeBannerHtml}
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div class="text-xs text-slate-500 font-medium">今日目标 · 连续打卡 <strong class="text-emerald-600">${streak}</strong> 天</div>
-              <div class="text-lg font-bold text-slate-900 mt-0.5">${todayStat.count} / ${goal} 题 <span class="text-xs font-normal text-slate-400">(${goalPct}%)</span></div>
-            </div>
-            <div class="flex items-center gap-2">
-              <button type="button" id="btn-set-goal" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-600">改目标</button>
-              <button type="button" id="btn-start-srs" ${dueIds.length ? '' : 'disabled'} title="仅抽取已到艾宾浩斯复习时间点的题目" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold transition">
-                今日到期复习 (${dueIds.length})
-              </button>
-            </div>
+      <!-- 合并紧凑战绩条（点击热力图才展开） -->
+      <section class="bg-white apple-card border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+            <span class="font-bold text-slate-900">今日 ${todayStat.count}/${goal} 题</span>
+            <span class="font-bold text-emerald-600">${totalAttempts > 0 ? accuracy + '% 正确' : '待开刷'}</span>
+            <span class="font-semibold text-rose-500">${wrongCount} 错</span>
+            <span class="text-slate-400">· 已刷 ${attemptedQ}/${totalQ} · 打卡 ${streak} 天</span>
           </div>
-          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all" style="width: ${goalPct}%"></div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btn-set-goal" class="px-2.5 py-1 apple-pill bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-600">目标</button>
+            <button type="button" id="btn-start-srs" ${dueIds.length ? '' : 'disabled'} class="px-3 py-1 apple-pill bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-[11px] font-semibold transition">
+              今日必刷 (${dueIds.length})
+            </button>
           </div>
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <span class="text-[11px] text-slate-400 shrink-0">近 30 天刷题热力图</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="flex-1 h-1.5 bg-slate-100 apple-pill overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 apple-pill transition-all" style="width: ${goalPct}%"></div>
+          </div>
+          <button type="button" id="btn-toggle-heatmap" class="px-2.5 py-0.5 apple-pill bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-600 shrink-0">
+            ${state.heatmapOpen ? '收起热力图 ▴' : '热力图 ▾'}
+          </button>
+        </div>
+        ${state.heatmapOpen ? `
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400 shrink-0">近 30 天</span>
             <div class="flex flex-wrap gap-1 justify-end">${heatmapCells.join('')}</div>
           </div>
-        </div>
+        ` : ''}
+      </section>
 
-        <div class="lg:col-span-5 grid grid-cols-2 gap-3">
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
-            <div class="text-xs text-slate-500">总题量 / 已刷</div>
-            <div class="text-xl font-bold text-slate-900 mt-1">${attemptedQ}<span class="text-sm font-normal text-slate-400"> / ${totalQ}</span></div>
-            <div class="text-[11px] text-slate-400 mt-0.5">覆盖 ${state.courses.length} 门课</div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
-            <div class="text-xs text-slate-500">正确率 / 错题</div>
-            <div class="text-xl font-bold text-emerald-600 mt-1">${totalAttempts > 0 ? accuracy + '%' : '—'} <span class="text-sm font-semibold text-rose-500">· ${wrongCount}错</span></div>
-            <div class="text-[11px] text-slate-400 mt-0.5">累计作答 ${totalAttempts} 次</div>
-          </div>
-        </div>
+      <!-- 一排苹果胶囊快捷工具栏（自由组卷 / 限时模考 / 章节诊断：默认收起，随点随开） -->
+      <div class="bg-white apple-card border border-slate-200 p-1.5 shadow-sm grid grid-cols-3 gap-1.5">
+        <button type="button" data-dash-tool="quick" class="py-2 px-2 apple-inner text-xs font-semibold transition flex items-center justify-center gap-1 ${state.dashTool === 'quick' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+          <i data-lucide="zap" class="w-3.5 h-3.5"></i> <span>自由组卷</span>
+        </button>
+        <button type="button" data-dash-tool="exam" class="py-2 px-2 apple-inner text-xs font-semibold transition flex items-center justify-center gap-1 ${state.dashTool === 'exam' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+          <i data-lucide="timer" class="w-3.5 h-3.5"></i> <span>限时模考</span>
+        </button>
+        <button type="button" data-dash-tool="diag" class="py-2 px-2 apple-inner text-xs font-semibold transition flex items-center justify-center gap-1 ${state.dashTool === 'diag' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+          <i data-lucide="target" class="w-3.5 h-3.5"></i> <span>章节诊断</span>
+        </button>
       </div>
 
-      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-            <button type="button" data-dash-tab="quick" class="px-3 py-1.5 rounded-lg transition ${state.dashTab === 'quick' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">自由组卷刷题</button>
-            <button type="button" data-dash-tab="exam" class="px-3 py-1.5 rounded-lg transition ${state.dashTab === 'exam' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">限时仿真模考</button>
-          </div>
-          ${state.dashTab === 'quick' ? `
+      ${state.dashTool === 'quick' ? `
+        <section class="bg-white apple-card border border-slate-200 p-4 shadow-sm space-y-3 fade-in">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-sm text-slate-900">自由组卷刷题</span>
             <div class="flex items-center gap-2">
-              <button type="button" id="btn-quick-study" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">背题 (${filteredQs.length})</button>
-              <button type="button" id="btn-quick-start" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center gap-1"><i data-lucide="zap" class="w-3.5 h-3.5"></i> 刷题 (${filteredQs.length})</button>
+              <button type="button" id="btn-quick-study" class="px-3.5 py-1.5 apple-pill bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">背题 (${filteredQs.length})</button>
+              <button type="button" id="btn-quick-start" class="px-4 py-1.5 apple-pill bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center gap-1"><i data-lucide="zap" class="w-3.5 h-3.5"></i> 刷题 (${filteredQs.length})</button>
             </div>
-          ` : `
-            <button type="button" id="btn-start-exam" class="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">开始计时模考</button>
-          `}
-        </div>
-
-        ${state.dashTab === 'quick' ? `
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-semibold text-slate-500 mr-1">题型模块：</span>
-            <button type="button" data-dash-module="all" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.dashFilter.module === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">全部 (${baseDashQs.length})</button>
-            <button type="button" data-dash-module="choice" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.dashFilter.module === 'choice' ? 'bg-blue-600 text-white border-blue-600' : 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'}">选择题模块 (${dashChoiceCount})</button>
-            <button type="button" data-dash-module="other" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${state.dashFilter.module === 'other' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50/70 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">其他题模块 (${dashOtherCount})</button>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <select id="dash-course-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-dash-module="all" class="px-3 py-1 apple-pill text-xs font-semibold border transition ${state.dashFilter.module === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200'}">全部 (${baseDashQs.length})</button>
+            <button type="button" data-dash-module="choice" class="px-3 py-1 apple-pill text-xs font-semibold border transition ${state.dashFilter.module === 'choice' ? 'bg-blue-600 text-white border-blue-600' : 'bg-blue-50/70 text-blue-700 border-blue-200'}">选择题模块 (${dashChoiceCount})</button>
+            <button type="button" data-dash-module="other" class="px-3 py-1 apple-pill text-xs font-semibold border transition ${state.dashFilter.module === 'other' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50/70 text-emerald-700 border-emerald-200'}">其他题模块 (${dashOtherCount})</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <select id="dash-course-filter" class="px-3 py-2 apple-inner border border-slate-200 text-xs bg-slate-50">
               <option value="all" ${state.dashFilter.courseId === 'all' ? 'selected' : ''}>全部课程</option>
               ${state.courses.map(c => `<option value="${c.id}" ${state.dashFilter.courseId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
             </select>
-            <select id="dash-chapter-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+            <select id="dash-chapter-filter" class="px-3 py-2 apple-inner border border-slate-200 text-xs bg-slate-50">
               <option value="all" ${state.dashFilter.chapter === 'all' ? 'selected' : ''}>全部章节 / 套卷</option>
               ${availableChapters.map(ch => `<option value="${escapeHtml(ch)}" ${state.dashFilter.chapter === ch ? 'selected' : ''}>${escapeHtml(ch)}</option>`).join('')}
             </select>
-            <select id="dash-type-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+            <select id="dash-type-filter" class="px-3 py-2 apple-inner border border-slate-200 text-xs bg-slate-50">
               <option value="all" ${state.dashFilter.type === 'all' ? 'selected' : ''}>全部题型</option>
               ${Object.entries(TYPE_META).map(([k, v]) => `<option value="${k}" ${state.dashFilter.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}
             </select>
-            <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 cursor-pointer select-none">
+            <label class="flex items-center gap-2 px-3 py-2 apple-inner border border-slate-200 bg-slate-50 text-xs text-slate-700 cursor-pointer select-none">
               <input type="checkbox" id="dash-unattempted" class="rounded text-indigo-600" ${state.dashFilter.onlyUnattempted ? 'checked' : ''} />
               <span>仅筛选未做过的题</span>
             </label>
           </div>
-        ` : `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <select id="exam-course-select" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+        </section>
+      ` : state.dashTool === 'exam' ? `
+        <section class="bg-white apple-card border border-slate-200 p-4 shadow-sm space-y-3 fade-in">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-sm text-slate-900">限时仿真模考</span>
+            <button type="button" id="btn-start-exam" class="px-4 py-1.5 apple-pill bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">开始计时模考</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="exam-course-select" class="px-3 py-2 apple-inner border border-slate-200 text-xs bg-slate-50">
               ${state.courses.map(c => `<option value="${c.id}" ${c.id === state.diagCourseId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
               <option value="all">全科混合</option>
             </select>
-            <select id="exam-count-select" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
+            <select id="exam-count-select" class="px-3 py-2 apple-inner border border-slate-200 text-xs bg-slate-50">
               <option value="15">15题 / 20分钟（分层均衡抽卷）</option>
               <option value="30" selected>30题 / 40分钟（分层均衡抽卷）</option>
               <option value="50">50题 / 60分钟（分层均衡抽卷）</option>
             </select>
-            <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 cursor-pointer select-none" title="开启后仅抽取单选、多选、判断、填空题，100% 精确自动判分；关闭则包含简答题并在交卷后自评">
+            <label class="flex items-center gap-2 px-3 py-2 apple-inner border border-slate-200 bg-slate-50 text-xs text-slate-700 cursor-pointer select-none">
               <input type="checkbox" id="exam-obj-only" class="rounded text-indigo-600" ${state.prefs.examObjectiveOnly !== false ? 'checked' : ''} />
-              <span>仅抽客观题（推荐自动判卷）</span>
+              <span>仅抽客观题（自动判卷）</span>
             </label>
           </div>
-        `}
-      </section>
+        </section>
+      ` : state.dashTool === 'diag' ? `
+        <section class="bg-white apple-card border border-slate-200 p-4 shadow-sm space-y-3 fade-in">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-slate-900 text-sm">章节正确率诊断（薄弱优先）</h2>
+            <select id="diag-course-select" class="px-3 py-1.5 apple-inner border border-slate-200 text-xs bg-slate-50">
+              ${state.courses.map(c => `<option value="${c.id}" ${c.id === state.diagCourseId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          ${allChaps.length ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${shownChaps.map(ch => {
+                const acc = ch.attemptsSum ? Math.round((ch.correctSum / ch.attemptsSum) * 100) : null;
+                const barCol = acc === null ? 'bg-slate-300' : acc < 65 ? 'bg-rose-500' : acc < 85 ? 'bg-amber-500' : 'bg-emerald-500';
+                return `
+                  <div class="p-2.5 apple-inner border border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-2.5">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex justify-between gap-2 text-xs mb-1">
+                        <span class="font-semibold text-slate-800 truncate">${escapeHtml(ch.name)}</span>
+                        <span class="text-[11px] text-slate-500 shrink-0">${acc === null ? '未刷' : acc + '%'} (${ch.attempted}/${ch.total})</span>
+                      </div>
+                      <div class="w-full h-1.5 bg-slate-200 apple-pill overflow-hidden">
+                        <div class="h-full ${barCol} apple-pill" style="width: ${acc === null ? 0 : acc}%"></div>
+                      </div>
+                    </div>
+                    <button type="button" data-diag-chapter="${escapeHtml(ch.name)}" class="px-3 py-1 apple-pill bg-indigo-600 text-white text-xs font-semibold shrink-0">专攻</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            ${allChaps.length > 4 ? `
+              <div class="text-center">
+                <button type="button" id="btn-toggle-diag-expand" class="text-xs font-medium text-indigo-600 hover:underline">
+                  ${state.diagExpanded ? '收起章节列表' : `展开全部 ${allChaps.length} 个章节`}
+                </button>
+              </div>
+            ` : ''}
+          ` : `<div class="text-xs text-slate-500 py-3 text-center">该课程暂无章节数据</div>`}
+        </section>
+      ` : ''}
 
-      <section>
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 class="font-bold text-slate-900 text-base">我的大学课程</h2>
-          <div class="flex flex-wrap items-center gap-2">
-            ${archivedCount > 0 ? `<button type="button" id="btn-toggle-archived" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-600">${state.showArchivedCourses ? '隐藏已归档' : `已归档 (${archivedCount})`}</button>` : ''}
-            <button type="button" id="btn-join-shared" class="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition flex items-center gap-1 shadow-sm">
-              <i data-lucide="users" class="w-3.5 h-3.5"></i> 凭码加入共享课
+      <!-- 我的大学课程（置顶优先 + 手柄拖拽排序 + 默认显示前3门） -->
+      <section class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2">
+            <h2 class="font-bold text-slate-900 text-base">我的课程</h2>
+            <span class="text-[11px] text-slate-400">可按住 ⋮⋮ 拖动或点 📌 置顶</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${archivedCount > 0 ? `<button type="button" id="btn-toggle-archived" class="px-2.5 py-1.5 apple-pill bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-600">${state.showArchivedCourses ? '隐藏归档' : `归档 (${archivedCount})`}</button>` : ''}
+            <button type="button" id="btn-join-shared" class="px-3 py-1.5 apple-pill bg-blue-50 border border-blue-200 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition flex items-center gap-1">
+              <i data-lucide="users" class="w-3.5 h-3.5"></i> 凭码加入
             </button>
-            <button type="button" id="btn-add-course" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 transition flex items-center gap-1 shadow-sm">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新建课程
+            <button type="button" id="btn-add-course" class="px-3 py-1.5 apple-pill bg-white border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 transition flex items-center gap-1 shadow-sm">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新建
             </button>
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          ${courseCards || `<div class="col-span-full text-center py-10 px-4 bg-white rounded-2xl border border-dashed border-slate-300 space-y-3">
+        <div id="course-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${courseCards || `<div class="col-span-full text-center py-10 px-4 bg-white apple-card border border-dashed border-slate-300 space-y-3">
             <div class="text-sm font-semibold text-slate-700">你的桌面还是空的</div>
-            <div class="text-xs text-slate-500">可以点右上角「凭码加入共享课」，前往「题库」用 JSON / AI 导题，或一键载入预置公共课示范库：</div>
+            <div class="text-xs text-slate-500">可以点右上角「凭码加入」，前往「题库」用 JSON / AI 导题，或一键载入预置公共课示范库：</div>
             <div class="flex flex-wrap justify-center gap-2 pt-1">
-              <button type="button" id="btn-load-preset-banks" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">一键载入 5 门预置大学题库</button>
-              <button type="button" id="btn-empty-go-ai" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">AI 智能粘贴导题</button>
+              <button type="button" id="btn-load-preset-banks" class="px-4 py-2 apple-pill bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">一键载入 5 门预置大学题库</button>
+              <button type="button" id="btn-empty-go-ai" class="px-4 py-2 apple-pill bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">AI 智能粘贴导题</button>
             </div>
           </div>`}
         </div>
-      </section>
-
-      ${state.courses.length ? `
-      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-bold text-slate-900 text-sm">章节正确率诊断（薄弱优先）</h2>
-          <select id="diag-course-select" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
-            ${state.courses.map(c => `<option value="${c.id}" ${c.id === state.diagCourseId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          ${shownChaps.map(ch => {
-            const acc = ch.attemptsSum ? Math.round((ch.correctSum / ch.attemptsSum) * 100) : null;
-            const barCol = acc === null ? 'bg-slate-300' : acc < 65 ? 'bg-rose-500' : acc < 85 ? 'bg-amber-500' : 'bg-emerald-500';
-            return `
-              <div class="p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-2.5">
-                <div class="min-w-0 flex-1">
-                  <div class="flex justify-between gap-2 text-xs mb-1">
-                    <span class="font-semibold text-slate-800 truncate">${escapeHtml(ch.name)}</span>
-                    <span class="text-[11px] text-slate-500 shrink-0">${acc === null ? '未刷' : acc + '%'} (${ch.attempted}/${ch.total})</span>
-                  </div>
-                  <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div class="h-full ${barCol} rounded-full" style="width: ${acc === null ? 0 : acc}%"></div>
-                  </div>
-                </div>
-                <button type="button" data-diag-chapter="${escapeHtml(ch.name)}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 shrink-0">专攻</button>
-              </div>
-            `;
-          }).join('')}
-        </div>
-        ${allChaps.length > 4 ? `
-          <div class="text-center">
-            <button type="button" id="btn-toggle-diag-expand" class="text-xs font-medium text-indigo-600 hover:underline">
-              ${state.diagExpanded ? '收起章节列表' : `展开全部 ${allChaps.length} 个章节`}
-            </button>
-          </div>
+        ${hasMoreCourses ? `
+          <button type="button" id="btn-toggle-courses-expand" class="w-full py-2.5 apple-pill bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 transition shadow-sm">
+            ${state.coursesExpanded ? '收起其余课程 ▴' : `展开其余 ${visibleCourses.length - COLLAPSE_LIMIT} 门课程 ▾`}
+          </button>
         ` : ''}
-      </section>` : ''}
+      </section>
     </div>
   `;
 }
@@ -517,14 +553,24 @@ function bindDashboardEvents() {
     render();
   });
 
+  document.getElementById('btn-toggle-heatmap')?.addEventListener('click', () => {
+    state.heatmapOpen = !state.heatmapOpen;
+    render();
+  });
+
+  document.getElementById('btn-toggle-courses-expand')?.addEventListener('click', () => {
+    state.coursesExpanded = !state.coursesExpanded;
+    render();
+  });
+
   document.getElementById('btn-set-goal')?.addEventListener('click', () => {
     openModal(`
       <div class="p-6 space-y-4">
         <h3 class="font-bold text-slate-900 text-base">设置每日刷题目标</h3>
-        <input type="number" id="goal-num-input" min="5" max="300" value="${state.prefs.dailyGoal || 30}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        <input type="number" id="goal-num-input" min="5" max="300" value="${state.prefs.dailyGoal || 30}" class="w-full px-3 py-2 apple-inner border border-slate-200 text-sm" />
         <div class="flex justify-end gap-2">
-          <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-medium">取消</button>
-          <button type="button" id="modal-save-goal" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">保存</button>
+          <button type="button" id="modal-cancel" class="px-4 py-2 apple-pill bg-slate-100 text-slate-700 text-xs font-medium">取消</button>
+          <button type="button" id="modal-save-goal" class="px-4 py-2 apple-pill bg-indigo-600 text-white text-xs font-semibold">保存</button>
         </div>
       </div>
     `);
@@ -545,11 +591,15 @@ function bindDashboardEvents() {
     startSession(dueIds, '今日艾宾浩斯到期复习', false, 'srs_daily', true);
   });
 
-  document.querySelectorAll('[data-dash-tab]').forEach(b => {
-    b.addEventListener('click', () => { state.dashTab = b.dataset.dashTab; render(); });
+  document.querySelectorAll('[data-dash-tool]').forEach(b => {
+    b.addEventListener('click', () => {
+      const t = b.dataset.dashTool;
+      state.dashTool = state.dashTool === t ? null : t;
+      render();
+    });
   });
 
-  if (state.dashTab === 'quick') {
+  if (state.dashTool === 'quick') {
     document.querySelectorAll('[data-dash-module]').forEach(btn => {
       btn.addEventListener('click', () => {
         state.dashFilter.module = btn.dataset.dashModule;
@@ -586,7 +636,7 @@ function bindDashboardEvents() {
       const cName = state.dashFilter.courseId === 'all' ? '综合背题' : getCourseById(state.dashFilter.courseId).name + ' · 背题';
       startSession(getFiltered(), cName + modLabel, true, `quick:${state.dashFilter.courseId}:${state.dashFilter.chapter}:${state.dashFilter.module}:${state.dashFilter.type}:${state.dashFilter.onlyUnattempted}`);
     });
-  } else {
+  } else if (state.dashTool === 'exam') {
     const objOnlyChk = document.getElementById('exam-obj-only');
     if (objOnlyChk) {
       objOnlyChk.addEventListener('change', e => {
@@ -600,6 +650,80 @@ function bindDashboardEvents() {
       const cnt = Number(document.getElementById('exam-count-select').value) || 30;
       const objOnly = document.getElementById('exam-obj-only')?.checked ?? true;
       startMockExam(cid, cnt, cnt === 15 ? 20 : cnt === 30 ? 40 : 60, objOnly);
+    });
+  } else if (state.dashTool === 'diag') {
+    document.getElementById('diag-course-select')?.addEventListener('change', e => { state.diagCourseId = e.target.value; state.diagExpanded = false; render(); });
+    document.querySelectorAll('[data-diag-chapter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ch = btn.dataset.diagChapter;
+        const ids = state.questions.filter(q => q.courseId === state.diagCourseId && (q.chapter || '未分章节') === ch).map(q => q.id);
+        startSession(ids, `${getCourseById(state.diagCourseId).name} · ${ch}`, false, `chap:${state.diagCourseId}:${ch}`);
+      });
+    });
+    document.getElementById('btn-toggle-diag-expand')?.addEventListener('click', () => { state.diagExpanded = !state.diagExpanded; render(); });
+  }
+
+  // Course Pin to top
+  document.querySelectorAll('[data-course-pin]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cid = btn.dataset.coursePin;
+      const curOrder = getSortedCourses(state.courses).map(c => c.id);
+      const nextOrder = [cid, ...curOrder.filter(id => id !== cid)];
+      state.prefs.courseOrder = nextOrder;
+      if (typeof touchPrefs === 'function') touchPrefs();
+      saveState();
+      showToast('已置顶到最前', 'success');
+      render();
+    });
+  });
+
+  // Course Pointer Drag-to-Reorder on ⋮⋮ handle (iOS / iPadOS / Desktop safe)
+  const grid = document.getElementById('course-cards-grid');
+  if (grid) {
+    grid.querySelectorAll('[data-course-drag]').forEach(handle => {
+      handle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const card = handle.closest('[data-course-card]');
+        if (!card) return;
+        card.classList.add('course-card-dragging');
+        handle.setPointerCapture(e.pointerId);
+
+        const onMove = (mv) => {
+          const cards = [...grid.querySelectorAll('[data-course-card]')];
+          for (const other of cards) {
+            if (other === card) continue;
+            const rect = other.getBoundingClientRect();
+            const inX = mv.clientX >= rect.left && mv.clientX <= rect.right;
+            const inY = mv.clientY >= rect.top && mv.clientY <= rect.bottom;
+            if (inX && inY) {
+              const allNodes = [...grid.children];
+              const ci = allNodes.indexOf(card);
+              const oi = allNodes.indexOf(other);
+              if (ci < oi) grid.insertBefore(card, other.nextSibling);
+              else grid.insertBefore(card, other);
+              break;
+            }
+          }
+        };
+
+        const onEnd = () => {
+          card.classList.remove('course-card-dragging');
+          handle.removeEventListener('pointermove', onMove);
+          handle.removeEventListener('pointerup', onEnd);
+          handle.removeEventListener('pointercancel', onEnd);
+          const visibleIds = [...grid.querySelectorAll('[data-course-card]')].map(el => el.dataset.courseCard);
+          const fullCur = getSortedCourses(state.courses).map(c => c.id);
+          const remaining = fullCur.filter(id => !visibleIds.includes(id));
+          state.prefs.courseOrder = [...visibleIds, ...remaining];
+          if (typeof touchPrefs === 'function') touchPrefs();
+          saveState();
+          render();
+        };
+
+        handle.addEventListener('pointermove', onMove);
+        handle.addEventListener('pointerup', onEnd);
+        handle.addEventListener('pointercancel', onEnd);
+      });
     });
   }
 
@@ -671,18 +795,8 @@ function bindDashboardEvents() {
 
   document.getElementById('btn-toggle-archived')?.addEventListener('click', () => { state.showArchivedCourses = !state.showArchivedCourses; render(); });
   document.getElementById('btn-add-course')?.addEventListener('click', () => openCourseModal(null));
-  document.getElementById('diag-course-select')?.addEventListener('change', e => { state.diagCourseId = e.target.value; state.diagExpanded = false; render(); });
-  document.querySelectorAll('[data-diag-chapter]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const ch = btn.dataset.diagChapter;
-      const ids = state.questions.filter(q => q.courseId === state.diagCourseId && (q.chapter || '未分章节') === ch).map(q => q.id);
-      startSession(ids, `${getCourseById(state.diagCourseId).name} · ${ch}`, false, `chap:${state.diagCourseId}:${ch}`);
-    });
-  });
-  document.getElementById('btn-toggle-diag-expand')?.addEventListener('click', () => { state.diagExpanded = !state.diagExpanded; render(); });
 }
 
-// ==================== 视图 2：刷题与模考引擎 ====================
 function renderPracticeSummaryCard() {
   const total = state.session.queue.length;
   let correctCnt = 0, answeredCnt = 0, totalSec = 0;
