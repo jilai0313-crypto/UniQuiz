@@ -92,6 +92,9 @@ let state = {
   importSkippedDup: 0,
   importFileName: '',
   importJsonText: '',
+  importTargetMode: '__auto__',
+  importNewCourseName: '',
+  importTargetSummary: '',
   importAiRawText: '',
   importAiLoading: false,
   importError: ''
@@ -105,7 +108,7 @@ function applyTheme() {
   const isDark = mode === 'dark' || (mode === 'system' && darkMediaQuery && darkMediaQuery.matches);
   document.documentElement.classList.toggle('dark', Boolean(isDark));
   const meta = document.getElementById('meta-theme-color');
-  if (meta) meta.setAttribute('content', isDark ? '#090d16' : '#ffffff');
+  if (meta) meta.setAttribute('content', isDark ? '#0b0f19' : '#f8fafc');
 
   const btn = document.getElementById('btn-theme-toggle');
   if (btn) {

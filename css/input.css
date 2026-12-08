@@ -227,6 +227,10 @@ html.dark .text-slate-400 { color: #94a3b8 !important; }
 /* ==================== iOS 26/27 Liquid Glass 液态玻璃 + 圆润微调 + 深色高对比度 ==================== */
 html {
   -webkit-tap-highlight-color: transparent;
+  background-color: #f8fafc;
+}
+html.dark {
+  background-color: #090d16;
 }
 body {
   font-variant-numeric: tabular-nums;

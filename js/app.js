@@ -496,13 +496,26 @@ function renderBank() {
             <button type="button" id="btn-view-json-template" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">查看示例模板</button>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="text-xs font-medium text-slate-600">默认导入到科目：</label>
-          ${ownedCourses.length ? `
-            <select id="import-target-course" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">
-              ${ownedCourses.map(c => `<option value="${c.id}" ${c.id === state.bankSelectedCourse ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-xs font-medium text-slate-600">导入目标：</label>
+            <select id="import-target-course" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 max-w-full">
+              <option value="__auto__" ${state.importTargetMode === '__auto__' ? 'selected' : ''}>✨ 自动识别 / 按文件名新建课程（防串课推荐）</option>
+              <option value="__new__" ${state.importTargetMode === '__new__' ? 'selected' : ''}>➕ 手动新建一门新课程</option>
+              ${ownedCourses.length ? `<optgroup label="追加到已有课程">${ownedCourses.map(c => `<option value="${c.id}" ${state.importTargetMode === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</optgroup>` : ''}
             </select>
-          ` : `<span class="text-xs text-slate-500">尚未建课（若 JSON 内含 course 字段将自动建课，也可先新建课程）</span>`}
+          </div>
+          ${state.importTargetMode === '__new__' ? `
+            <div class="flex items-center gap-2">
+              <input type="text" id="import-new-course-name" value="${escapeHtml(state.importNewCourseName || '')}" placeholder="输入新课程名称（例如：计算机网络）" class="flex-1 px-3 py-1.5 rounded-xl border border-indigo-200 text-xs bg-slate-50 outline-none focus:border-indigo-500" />
+            </div>
+          ` : ''}
+          ${state.importTargetSummary && state.importPreview.length ? `
+            <div class="px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="folder-check" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>${escapeHtml(state.importTargetSummary)}</span>
+            </div>
+          ` : ''}
         </div>
         <div id="json-drop-zone" class="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/30 cursor-pointer">
           <input type="file" id="import-json-file" accept=".json,application/json" class="hidden" />
@@ -1083,7 +1096,36 @@ function bindBankEvents() {
           throw new Error('JSON 必须是非空数组或题库对象');
         }
         if (!arr.length) throw new Error('JSON 中没有可导入的题目');
+
+        // 防串课目标课程解析：未明确指定已有课程时，绝不静默塞进其他科目
+        if (selectedCid === '__new__') {
+          const nm = (state.importNewCourseName || '').trim();
+          if (!nm) throw new Error('请先在上方输入框填写要新建的课程名称');
+          fallbackCid = registerCourse({ id: uid('c'), name: nm, category: '专业必修课', color: 'indigo', examDate: '' });
+        } else if (!selectedCid || selectedCid === '__auto__') {
+          const hasExplicitCourse = pendingCourses.length > 0 || (fallbackCid && fallbackCid !== '__auto__' && existingCourseIds.has(fallbackCid));
+          if (!hasExplicitCourse) {
+            if (state.importFileName) {
+              const derived = state.importFileName.replace(/\.json$/i, '').replace(/题库$/i, '').trim() || state.importFileName.replace(/\.json$/i, '');
+              const existedOwned = state.courses.find(c => c.name === derived && isCourseOwner(c.id));
+              if (existedOwned) {
+                fallbackCid = existedOwned.id;
+              } else {
+                fallbackCid = registerCourse({ id: uid('c'), name: derived, category: '专业必修课', color: 'indigo', examDate: '' });
+              }
+            } else {
+              throw new Error('该 JSON 未包含课程信息：请切到「手动新建一门新课程」填写课名，或在下拉框中选择要追加的已有课程（已拦截，防止误导入到其他科目）');
+            }
+          }
+        }
+
         stageParsedQuestionArray(arr, fallbackCid, pendingCourses, 'JSON 导入');
+        const primaryCid = state.importPreview[0]?.courseId || fallbackCid;
+        const pendingObj = pendingCourses.find(c => c.id === primaryCid);
+        const existingObj = state.courses.find(c => c.id === primaryCid);
+        if (pendingObj) state.importTargetSummary = `将自动新建课程：《${pendingObj.name}》（共 ${state.importPreview.length} 道新题）`;
+        else if (existingObj) state.importTargetSummary = `将追加到已有课程：《${existingObj.name}》（共 ${state.importPreview.length} 道新题）`;
+        else state.importTargetSummary = '';
       } catch (e) {
         state.importPreview = [];
         state.importPendingCourses = [];
@@ -1093,6 +1135,17 @@ function bindBankEvents() {
       render();
     };
 
+    document.getElementById('import-target-course')?.addEventListener('change', e => {
+      state.importTargetMode = e.target.value;
+      state.importPreview = [];
+      state.importPendingCourses = [];
+      state.importTargetSummary = '';
+      state.importError = '';
+      render();
+    });
+    document.getElementById('import-new-course-name')?.addEventListener('input', e => {
+      state.importNewCourseName = e.target.value;
+    });
     document.getElementById('btn-view-json-template')?.addEventListener('click', () => openTemplateModal());
     const fileInput = document.getElementById('import-json-file');
     const dropZone = document.getElementById('json-drop-zone');
@@ -1161,6 +1214,9 @@ function bindBankEvents() {
     state.importPendingCourses = [];
     state.importSkippedDup = 0;
     state.importFileName = '';
+    state.importTargetSummary = '';
+    state.importNewCourseName = '';
+    state.importTargetMode = '__auto__';
     state.importJsonText = '';
     state.importAiRawText = '';
     state.bankTab = 'list';

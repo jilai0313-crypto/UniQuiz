@@ -1,0 +1,39 @@
+[
+  {
+    "id": "q12",
+    "courseId": "c_phys",
+    "chapter": "第一章 质点力学",
+    "type": "single_choice",
+    "source": "期中模拟卷",
+    "stem": "一质点做半径为 $R$ 的匀速率圆周运动，当质点转过半周时，其位移大小和路程分别为（ ）。",
+    "options": [
+      "$2R$ 和 $\\pi R$",
+      "$\\pi R$ 和 $2R$",
+      "$2R$ 和 $2\\pi R$",
+      "$0$ 和 $\\pi R$"
+    ],
+    "answer": [
+      0
+    ],
+    "keyPoints": [],
+    "analysis": "转过半周时，初末位置在同一直径两端，位移大小等于直径 $2R$；路程等于半圆弧长 $\\pi R$。",
+    "note": ""
+  },
+  {
+    "id": "q13",
+    "courseId": "c_phys",
+    "chapter": "第五章 静电场",
+    "type": "fill_blank",
+    "source": "2025期末真题",
+    "stem": "真空中静电场的高斯定理积分形式为 $\\oint_S \\vec{E} \\cdot d\\vec{S} = \\frac{1}{\\varepsilon_0} \\sum q_i$，这表明静电场是 {{blank_1}} 场（填“有源”或“无源”）。",
+    "options": [],
+    "answer": [
+      [
+        "有源"
+      ]
+    ],
+    "keyPoints": [],
+    "analysis": "通过闭合曲面的电通量正比于面内代数和电荷量，说明电荷是静电场的源头，故静电场是有源场（同时环路积分为 0，为无旋/保守场）。",
+    "note": ""
+  }
+]

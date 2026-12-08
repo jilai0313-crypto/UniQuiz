@@ -1,0 +1,407 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body {
+  overscroll-behavior-y: none;
+  scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
+}
+#global-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+#mobile-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.ios-top-shield {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background-color: #ffffff;
+  z-index: 35;
+  pointer-events: none;
+}
+html.dark .ios-top-shield {
+  background-color: #111827;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  background-color: #f8fafc;
+  color: #0f172a;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.dark body {
+  background-color: #090d16;
+  color: #e2e8f0;
+}
+
+/* 全局深色模式表面颜色覆盖，保持高对比度与柔和层次 */
+html.dark .bg-white { background-color: #111827 !important; }
+html.dark .bg-white\/90 { background-color: rgba(17, 24, 39, 0.92) !important; }
+html.dark .bg-white\/95 { background-color: rgba(17, 24, 39, 0.96) !important; }
+html.dark .bg-slate-50 { background-color: #1e293b !important; }
+html.dark .bg-slate-50\/70 { background-color: rgba(30, 41, 59, 0.7) !important; }
+html.dark .bg-slate-100 { background-color: #1f2937 !important; }
+html.dark .bg-slate-100\/80 { background-color: rgba(31, 41, 55, 0.85) !important; }
+html.dark .bg-slate-200\/70 { background-color: rgba(30, 41, 59, 0.9) !important; }
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100,
+html.dark .border-slate-300 { border-color: #293548 !important; }
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #293548 !important; }
+html.dark .text-slate-900 { color: #f1f5f9 !important; }
+html.dark .text-slate-800 { color: #e2e8f0 !important; }
+html.dark .text-slate-700 { color: #cbd5e1 !important; }
+html.dark .text-slate-600 { color: #94a3b8 !important; }
+html.dark .text-slate-500 { color: #94a3b8 !important; }
+html.dark .text-slate-400 { color: #64748b !important; }
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-200:hover { background-color: #334155 !important; }
+html.dark input, html.dark textarea, html.dark select {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+html.dark .katex { color: #f1f5f9; }
+html.dark .rich-content code:not(pre code) {
+  background: #1e293b;
+  color: #a5b4fc;
+}
+html.dark .bg-indigo-50, html.dark .bg-indigo-50\/70 { background-color: rgba(79, 70, 229, 0.2) !important; }
+html.dark .text-indigo-700, html.dark .text-indigo-800, html.dark .text-indigo-900, html.dark .text-indigo-950 { color: #c7d2fe !important; }
+html.dark .border-indigo-200, html.dark .border-indigo-100 { border-color: rgba(99, 102, 241, 0.4) !important; }
+html.dark .bg-emerald-50, html.dark .bg-emerald-50\/70 { background-color: rgba(16, 185, 129, 0.16) !important; }
+html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-emerald-950 { color: #6ee7b7 !important; }
+html.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.16) !important; }
+html.dark .text-rose-700, html.dark .text-rose-800, html.dark .text-rose-950 { color: #fda4af !important; }
+html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.16) !important; }
+html.dark .text-amber-700, html.dark .text-amber-800 { color: #fcd34d !important; }
+html.dark .bg-blue-50 { background-color: rgba(59, 130, 246, 0.18) !important; }
+html.dark .text-blue-700 { color: #93c5fd !important; }
+html.dark .bg-violet-50 { background-color: rgba(139, 92, 246, 0.18) !important; }
+html.dark .text-violet-700 { color: #c4b5fd !important; }
+
+.blank-input {
+  display: inline-block;
+  min-width: 100px;
+  max-width: 240px;
+  padding: 2px 10px;
+  margin: 0 4px;
+  font-size: 16px;
+  line-height: 1.5;
+  border-bottom: 2px solid #6366f1;
+  background-color: #eef2ff;
+  border-radius: 6px 6px 2px 2px;
+  font-weight: 500;
+  color: #1e1b4b;
+  outline: none;
+  transition: all 0.15s ease;
+}
+html.dark .blank-input {
+  background-color: #1e293b !important;
+  color: #e0e7ff !important;
+  border-bottom-color: #818cf8 !important;
+}
+.blank-input:focus {
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+}
+.blank-input.correct {
+  border-bottom-color: #10b981 !important;
+  background-color: #ecfdf5 !important;
+  color: #065f46 !important;
+}
+html.dark .blank-input.correct { background-color: rgba(16, 185, 129, 0.2) !important; color: #6ee7b7 !important; }
+.blank-input.wrong {
+  border-bottom-color: #f43f5e !important;
+  background-color: #fff1f2 !important;
+  color: #9f1239 !important;
+}
+html.dark .blank-input.wrong { background-color: rgba(244, 63, 94, 0.2) !important; color: #fda4af !important; }
+
+.rich-content pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  overflow-x: auto;
+  margin: 10px 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.rich-content code:not(pre code) {
+  background: #f1f5f9;
+  color: #4f46e5;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.875em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.neg-kw {
+  background: rgba(244, 63, 94, 0.14);
+  color: #e11d48;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+html.dark .neg-kw {
+  background: rgba(244, 63, 94, 0.28);
+  color: #fda4af;
+}
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.fade-in { animation: fadeIn 0.16s ease-out; }
+.slide-next { animation: slideNext 0.15s ease-out; }
+.slide-prev { animation: slidePrev 0.15s ease-out; }
+.anim-shake { animation: shake 0.32s ease-in-out; }
+.anim-pop { animation: pop 0.22s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slideNext { from { opacity: 0.5; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes slidePrev { from { opacity: 0.5; transform: translateX(-14px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+@keyframes pop {
+  0% { transform: scale(0.98); }
+  60% { transform: scale(1.015); }
+  100% { transform: scale(1); }
+}
+.font-sz-sm .q-stem-text { font-size: 0.9375rem; line-height: 1.6; }
+.font-sz-base .q-stem-text { font-size: 1.03rem; line-height: 1.7; }
+.font-sz-lg .q-stem-text { font-size: 1.18rem; line-height: 1.75; }
+
+.no-select-pad, .no-select-pad * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  touch-action: none;
+}
+.scratch-grid {
+  background-color: #ffffff;
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+html.dark .scratch-grid {
+  background-color: #0f172a;
+  background-image: radial-gradient(#334155 1px, transparent 1px);
+}
+
+/* 打印样式表：隐藏顶栏、底栏、悬浮框，仅输出排版试卷 */
+@media print {
+  header, #mobile-bottom-nav, #toast-container, #modal-root, #scratchpad-root, .no-print { display: none !important; }
+  body { background: #ffffff !important; color: #000000 !important; padding: 0 !important; }
+  #print-sheet-root { display: block !important; }
+  #app-root { display: none !important; }
+}
+
+/* 防止 iOS Safari / PWA 点击输入框时自动放大且不回弹 */
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* 修复深色模式半透明浅底按钮（如 bg-blue-50/70 选择题模块、bg-rose-50/70 批量栏等）与弱对比度辅助文字 */
+html.dark .bg-blue-50\/70 { background-color: rgba(59, 130, 246, 0.2) !important; }
+html.dark .bg-rose-50\/70 { background-color: rgba(244, 63, 94, 0.18) !important; }
+html.dark .bg-amber-50\/70 { background-color: rgba(245, 158, 11, 0.18) !important; }
+html.dark .bg-violet-50\/70 { background-color: rgba(139, 92, 246, 0.2) !important; }
+html.dark .border-blue-200 { border-color: rgba(59, 130, 246, 0.45) !important; }
+html.dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.45) !important; }
+html.dark .border-rose-200, html.dark .border-rose-300 { border-color: rgba(244, 63, 94, 0.45) !important; }
+html.dark .border-amber-200 { border-color: rgba(245, 158, 11, 0.45) !important; }
+html.dark .border-violet-200 { border-color: rgba(139, 92, 246, 0.45) !important; }
+html.dark .hover\:bg-blue-100:hover { background-color: rgba(59, 130, 246, 0.3) !important; }
+html.dark .hover\:bg-emerald-100:hover { background-color: rgba(16, 185, 129, 0.28) !important; }
+html.dark .hover\:bg-rose-100:hover { background-color: rgba(244, 63, 94, 0.28) !important; }
+html.dark .hover\:bg-indigo-100:hover, html.dark .hover\:bg-indigo-50\/50:hover { background-color: rgba(99, 102, 241, 0.28) !important; }
+html.dark .text-slate-400 { color: #94a3b8 !important; }
+
+/* ==================== iOS 26/27 Liquid Glass 液态玻璃 + 圆润微调 + 深色高对比度 ==================== */
+html {
+  -webkit-tap-highlight-color: transparent;
+  background-color: #f8fafc;
+}
+html.dark {
+  background-color: #090d16;
+}
+body {
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, .font-bold {
+  letter-spacing: -0.015em;
+}
+
+/* 顶栏与状态栏遮罩：液态高通透毛玻璃 */
+.ios-top-shield {
+  background-color: rgba(255, 255, 255, 0.76) !important;
+  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  backdrop-filter: saturate(190%) blur(26px);
+}
+html.dark .ios-top-shield {
+  background-color: rgba(11, 15, 25, 0.76) !important;
+}
+#global-header {
+  background-color: rgba(255, 255, 255, 0.76) !important;
+  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  backdrop-filter: saturate(190%) blur(26px);
+  border-bottom-color: rgba(15, 23, 42, 0.07) !important;
+}
+html.dark #global-header {
+  background-color: rgba(11, 15, 25, 0.76) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* iPad / 电脑端顶栏控件：统一圆润胶囊风格 */
+#main-nav .nav-btn,
+#btn-theme-toggle,
+#btn-account-entry {
+  border-radius: 9999px !important;
+}
+#btn-account-entry {
+  padding-left: 0.75rem !important;
+  padding-right: 0.85rem !important;
+}
+
+/* 移动端底部导航：贴底锁死防 iOS 滚动漂移 + 顶部圆角液态毛玻璃 */
+@media (max-width: 639px) {
+  #app-root {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #toast-container {
+    bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #mobile-bottom-nav {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    padding: 6px 10px max(8px, env(safe-area-inset-bottom, 0px)) 10px !important;
+    border-radius: 22px 22px 0 0 !important;
+    background-color: rgba(255, 255, 255, 0.92) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 -6px 24px -6px rgba(15, 23, 42, 0.08) !important;
+    -webkit-transform: translate3d(0, 0, 0) !important;
+    transform: translate3d(0, 0, 0) !important;
+    will-change: transform;
+  }
+  html.dark #mobile-bottom-nav {
+    background-color: rgba(15, 20, 34, 0.92) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 -8px 28px -6px rgba(0, 0, 0, 0.55) !important;
+  }
+  #mobile-bottom-nav .mob-nav-btn {
+    border-radius: 16px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  #mobile-bottom-nav .mob-nav-btn:active {
+    transform: none !important;
+    opacity: 0.75;
+  }
+  #mobile-bottom-nav .mob-nav-btn.text-indigo-600 {
+    background-color: rgba(79, 70, 229, 0.1);
+  }
+  html.dark #mobile-bottom-nav .mob-nav-btn.text-indigo-600 {
+    color: #a5b4fc !important;
+    background-color: rgba(129, 140, 248, 0.18);
+  }
+}
+
+/* 全站圆润度升级、卡片呼吸间距与液态高光投影 */
+.rounded-2xl { border-radius: 1.375rem !important; }
+.rounded-xl { border-radius: 0.95rem !important; }
+.rounded-lg { border-radius: 0.72rem !important; }
+.bg-white.rounded-2xl.shadow-sm {
+  box-shadow: 0 2px 14px -3px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.03) !important;
+}
+html.dark .bg-white.rounded-2xl.shadow-sm {
+  box-shadow: 0 6px 24px -6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+}
+#modal-panel {
+  border-radius: 1.75rem !important;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+html.dark #modal-panel {
+  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+
+/* 按钮触控微弹反馈 */
+button:not(:disabled), [role="button"] {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.975);
+}
+
+/* 深色模式：柔和炭黑分层 + 微光细边 + 局部高对比度与复选框修复 */
+html.dark body {
+  background-color: #080b12 !important;
+  color: #f1f5f9 !important;
+}
+html.dark .bg-white {
+  background-color: #131826 !important;
+}
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70 {
+  background-color: #1a2234 !important;
+}
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/80 {
+  background-color: #20293d !important;
+}
+html.dark .bg-slate-200\/70 {
+  background-color: #1b2335 !important;
+}
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100,
+html.dark .border-slate-300 {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark textarea,
+html.dark select {
+  background-color: #182032 !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.13) !important;
+}
+html.dark input[type="checkbox"],
+html.dark input[type="radio"] {
+  accent-color: #818cf8;
+  background-color: #1e293b !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color-scheme: dark;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #7e8da4 !important;
+}
+html.dark .text-slate-600 { color: #cbd5e1 !important; }
+html.dark .text-slate-500 { color: #a5b4c8 !important; }
+html.dark .text-slate-400 { color: #8b9bb2 !important; }
+html.dark .bg-slate-900 {
+  background-color: #2b3650 !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.32) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+html.dark .bg-indigo-50\/50,
+html.dark .bg-indigo-50\/70 {
+  background-color: rgba(99, 102, 241, 0.22) !important;
+}
+html.dark .text-indigo-600 {
+  color: #a5b4fc !important;
+}
