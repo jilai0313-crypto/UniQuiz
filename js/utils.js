@@ -484,3 +484,62 @@ const PySandbox = {
     this._loadedOnce = false;
   }
 };
+
+function isCodingQuestion(q, course) {
+  if (!q) return false;
+  const cid = (q.courseId || '').toLowerCase();
+  const cname = ((course && course.name) || '').toLowerCase();
+  const stem = q.stem || '';
+  if (cid.includes('python') || cid.includes('c_') || cid.includes('cpp')) return true;
+  if (/python|c语言|c\+\+|cpp|程序设计|数据结构|算法/.test(cname)) return true;
+  if (stem.includes('```')) return true;
+  return /\b(def |print\(|import |#include|int\s+main|printf\(|scanf\()\b/.test(stem);
+}
+
+function detectQuestionCodeLang(q, course) {
+  const cname = ((course && course.name) || '').toLowerCase();
+  const stem = q && q.stem ? q.stem : '';
+  if (/#include|printf\s*\(|scanf\s*\(|int\s+main\s*\(/i.test(stem)) return 'c';
+  if (/c语言|c\+\+|cpp/.test(cname) && !/python/.test(cname)) return 'c';
+  return 'python';
+}
+
+function extractCodeFromQuestion(q, lang) {
+  if (!q) return '';
+  const stem = q.stem || '';
+  const fenced = stem.match(/```(?:python|py|c|cpp)?\n([\s\S]*?)```/i);
+  if (fenced && fenced[1]) return fenced[1].trim();
+  const lines = stem.split('\n').filter(l => {
+    const t = l.trim();
+    if (!t) return false;
+    if (lang === 'c') {
+      return /^#include|^int |^void |^char |^float |^double |^for\s*\(|^while\s*\(|^if\s*\(|^return |^printf|^scanf|[;{}]$/.test(t);
+    }
+    return /^(def |class |import |from |for |while |if |elif |else:|return |print\(|[a-zA-Z_][a-zA-Z0-9_]*\s*=)/.test(t);
+  });
+  if (lines.length) return lines.join('\n');
+  return lang === 'c'
+    ? '#include <stdio.h>\nint main() {\n    printf("Hello UniQuiz!\\n");\n    return 0;\n}'
+    : extractPythonCodeFromQuestion(q);
+}
+
+async function runCCodeOnline(code, onUpdate) {
+  onUpdate({ running: true, output: '正在连接 GCC 编译沙箱运行 C 代码...' });
+  try {
+    const resp = await fetch('https://wandbox.org/api/compile.json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ compiler: 'gcc-head-c', code: String(code || '') })
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    const parts = [];
+    if (data.compiler_error) parts.push('[编译错误]\n' + data.compiler_error.trim());
+    if (data.compiler_message && !data.compiler_error) parts.push('[编译提示]\n' + data.compiler_message.trim());
+    if (data.program_output) parts.push(data.program_output.trim());
+    if (data.program_error) parts.push('[运行错误]\n' + data.program_error.trim());
+    onUpdate({ running: false, output: parts.join('\n\n') || '(编译运行成功，无输出)' });
+  } catch (err) {
+    onUpdate({ running: false, output: 'C 语言在线编译失败（请检查网络）：' + (err && err.message ? err.message : String(err)) });
+  }
+}

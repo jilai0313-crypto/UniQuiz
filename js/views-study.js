@@ -378,15 +378,16 @@ function renderDashboard() {
         ` : ''}
       </section>
 
-      <!-- 一排苹果胶囊快捷工具栏（自由组卷 / 限时模考 / 章节诊断：默认收起，随点随开） -->
-      <div class="bg-white apple-card border border-slate-200 p-1.5 shadow-sm grid grid-cols-3 gap-1.5">
-        <button type="button" data-dash-tool="quick" class="py-2 px-2 apple-inner text-xs font-semibold transition flex items-center justify-center gap-1 ${state.dashTool === 'quick' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+      <!-- 一排苹果滑动分段胶囊栏（自由组卷 / 限时模考 / 章节诊断：支持点击与左右滑动切换） -->
+      <div id="dash-tool-dock" class="bg-white apple-card border border-slate-200 p-1.5 shadow-sm grid grid-cols-3">
+        <div id="dash-tool-slider" style="opacity: ${state.dashTool ? 1 : 0}; transform: translate3d(${(state.dashTool === 'exam' ? 1 : state.dashTool === 'diag' ? 2 : 0) * 100}%, 0, 0);"></div>
+        <button type="button" data-dash-tool="quick" class="py-2 px-2 apple-inner text-xs font-semibold transition-colors flex items-center justify-center gap-1 ${state.dashTool === 'quick' ? 'text-white' : 'text-slate-600 hover:text-slate-900'}">
           <i data-lucide="zap" class="w-3.5 h-3.5"></i> <span>自由组卷</span>
         </button>
-        <button type="button" data-dash-tool="exam" class="py-2 px-2 apple-inner text-xs font-semibold transition flex items-center justify-center gap-1 ${state.dashTool === 'exam' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+        <button type="button" data-dash-tool="exam" class="py-2 px-2 apple-inner text-xs font-semibold transition-colors flex items-center justify-center gap-1 ${state.dashTool === 'exam' ? 'text-white' : 'text-slate-600 hover:text-slate-900'}">
           <i data-lucide="timer" class="w-3.5 h-3.5"></i> <span>限时模考</span>
         </button>
-        <button type="button" data-dash-tool="diag" class="py-2 px-2 apple-inner text-xs font-semibold transition flex items-center justify-center gap-1 ${state.dashTool === 'diag' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+        <button type="button" data-dash-tool="diag" class="py-2 px-2 apple-inner text-xs font-semibold transition-colors flex items-center justify-center gap-1 ${state.dashTool === 'diag' ? 'text-white' : 'text-slate-600 hover:text-slate-900'}">
           <i data-lucide="target" class="w-3.5 h-3.5"></i> <span>章节诊断</span>
         </button>
       </div>
@@ -594,6 +595,60 @@ function bindDashboardEvents() {
     const dueIds = state.questions.filter(q => isDueForReview(q.id)).map(q => q.id);
     startSession(dueIds, '今日艾宾浩斯到期复习', false, 'srs_daily', true);
   });
+
+  const dockEl = document.getElementById('dash-tool-dock');
+  const sliderEl = document.getElementById('dash-tool-slider');
+  const toolKeys = ['quick', 'exam', 'diag'];
+  const getToolIdx = (t) => toolKeys.indexOf(t);
+
+  if (dockEl && sliderEl) {
+    const prevIdx = typeof window._prevDashToolIdx === 'number' ? window._prevDashToolIdx : -1;
+    const curIdx = getToolIdx(state.dashTool);
+    if (curIdx >= 0 && prevIdx >= 0 && prevIdx !== curIdx) {
+      sliderEl.style.transition = 'none';
+      sliderEl.style.transform = `translate3d(${prevIdx * 100}%, 0, 0)`;
+      sliderEl.getBoundingClientRect();
+      sliderEl.style.transition = '';
+      sliderEl.style.transform = `translate3d(${curIdx * 100}%, 0, 0)`;
+    }
+    window._prevDashToolIdx = curIdx;
+
+    let dragStartX = 0;
+    let isDraggingDock = false;
+    dockEl.addEventListener('pointerdown', (e) => {
+      dragStartX = e.clientX;
+      isDraggingDock = false;
+    });
+    dockEl.addEventListener('pointermove', (e) => {
+      const dx = e.clientX - dragStartX;
+      if (Math.abs(dx) > 10) isDraggingDock = true;
+      if (!isDraggingDock) return;
+      const rect = dockEl.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(rect.width - 12, e.clientX - rect.left - 6));
+      const segW = (rect.width - 12) / 3;
+      const pct = Math.max(0, Math.min(200, ((rel - segW / 2) / segW) * 100));
+      sliderEl.style.transition = 'none';
+      sliderEl.style.opacity = '1';
+      sliderEl.style.transform = `translate3d(${pct}%, 0, 0)`;
+    });
+    const finishDockDrag = (e) => {
+      if (!isDraggingDock) return;
+      isDraggingDock = false;
+      const rect = dockEl.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
+      const idx = Math.max(0, Math.min(2, Math.floor((rel / rect.width) * 3)));
+      const target = toolKeys[idx];
+      sliderEl.style.transition = '';
+      if (state.dashTool !== target) {
+        state.dashTool = target;
+        render();
+      } else {
+        sliderEl.style.transform = `translate3d(${idx * 100}%, 0, 0)`;
+      }
+    };
+    dockEl.addEventListener('pointerup', finishDockDrag);
+    dockEl.addEventListener('pointercancel', finishDockDrag);
+  }
 
   document.querySelectorAll('[data-dash-tool]').forEach(b => {
     b.addEventListener('click', () => {
@@ -1239,16 +1294,16 @@ function renderPractice() {
           <button type="button" id="btn-copy-ai-tutor-prompt" title="无需 API Key，一键复制本题与你的错选去任意大模型提问" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition inline-flex items-center gap-1">
             <i data-lucide="copy" class="w-3.5 h-3.5"></i> 复制答疑提问词
           </button>
-          ${(q.courseId.includes('python') || (q.stem || '').includes('```')) ? `
+          ${isCodingQuestion(q, course) ? `
             <button type="button" id="btn-toggle-pyrunner" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition inline-flex items-center gap-1.5">
               <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
-              <span>${state.pyRunner.openQid === q.id ? '收起 Python 沙箱' : '▶ 运行 Python 代码'}</span>
+              <span>${state.pyRunner.openQid === q.id ? '收起代码编译器' : '▶ 运行代码 / 编译器'}</span>
             </button>
           ` : ''}
         </div>
 
         ${isAiOpen ? `
-          <div class="mt-2.5 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-2 fade-in">
+          <div class="ai-tutor-box mt-2.5 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-2 fade-in">
             <div class="flex items-center justify-between text-xs">
               <span class="font-bold text-indigo-900 flex items-center gap-1.5"><i data-lucide="bot" class="w-4 h-4 text-indigo-600"></i> AI 助教针对性剖析</span>
               <div class="flex items-center gap-2">
@@ -1264,14 +1319,17 @@ function renderPractice() {
 
         ${state.pyRunner.openQid === q.id ? `
           <div class="mt-2.5 rounded-xl border border-slate-700 bg-slate-900 text-slate-100 p-3 space-y-2 fade-in">
-            <div class="flex items-center justify-between text-[11px] text-slate-400">
-              <span>独立线程 Python 3 沙箱（防死循环卡顿）</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <div class="flex items-center gap-1">
+                <button type="button" data-runner-lang="python" class="px-2 py-0.5 rounded-md font-semibold transition ${state.pyRunner.lang !== 'c' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'}">Python 3</button>
+                <button type="button" data-runner-lang="c" class="px-2 py-0.5 rounded-md font-semibold transition ${state.pyRunner.lang === 'c' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'}">C (GCC)</button>
+              </div>
               <div class="flex items-center gap-1.5">
-                ${state.pyRunner.running ? `<button type="button" id="btn-stop-pycode" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold">■ 终止运行</button>` : ''}
-                <button type="button" id="btn-run-pycode" ${state.pyRunner.running ? 'disabled' : ''} class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold">${state.pyRunner.running ? '运行中...' : '运行代码'}</button>
+                ${state.pyRunner.running && state.pyRunner.lang !== 'c' ? `<button type="button" id="btn-stop-pycode" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold">■ 终止运行</button>` : ''}
+                <button type="button" id="btn-run-pycode" ${state.pyRunner.running ? 'disabled' : ''} class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold">${state.pyRunner.running ? '运行中...' : '▶ 运行代码'}</button>
               </div>
             </div>
-            <textarea id="pyrunner-code" rows="5" spellcheck="false" class="w-full p-2.5 rounded-lg bg-slate-950 text-emerald-300 font-mono text-xs border border-slate-700 outline-none">${escapeHtml(state.pyRunner.code)}</textarea>
+            <textarea id="pyrunner-code" rows="6" spellcheck="false" class="w-full p-2.5 rounded-lg bg-slate-950 text-emerald-300 font-mono text-xs border border-slate-700 outline-none">${escapeHtml(state.pyRunner.code)}</textarea>
             ${state.pyRunner.output ? `<pre class="p-2.5 rounded-lg bg-black/60 text-slate-200 font-mono text-xs whitespace-pre-wrap overflow-x-auto m-0">${escapeHtml(state.pyRunner.output)}</pre>` : ''}
           </div>
         ` : ''}
@@ -1807,20 +1865,38 @@ function bindPracticeEvents() {
   document.getElementById('btn-ai-tutor-cfg')?.addEventListener('click', () => openAiConfigModal());
   document.getElementById('btn-ai-tutor-regen')?.addEventListener('click', () => triggerAiTutorExplain(q, ans, true));
 
-  // Python 独立 Worker 沙箱绑定（含终止死循环按钮）
+  // Python 3 / C (GCC) 代码编译器绑定
   document.getElementById('btn-toggle-pyrunner')?.addEventListener('click', () => {
     cancelAutoNext();
-    if (state.pyRunner.openQid === q.id) state.pyRunner.openQid = null;
-    else { state.pyRunner.openQid = q.id; state.pyRunner.code = extractPythonCodeFromQuestion(q); state.pyRunner.output = ''; }
+    if (state.pyRunner.openQid === q.id) {
+      state.pyRunner.openQid = null;
+    } else {
+      const lang = detectQuestionCodeLang(q, getCourseById(q.courseId));
+      state.pyRunner.openQid = q.id;
+      state.pyRunner.lang = lang;
+      state.pyRunner.code = extractCodeFromQuestion(q, lang);
+      state.pyRunner.output = '';
+    }
     render();
+  });
+  document.querySelectorAll('[data-runner-lang]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const lang = btn.dataset.runnerLang;
+      state.pyRunner.lang = lang;
+      state.pyRunner.code = extractCodeFromQuestion(q, lang);
+      state.pyRunner.output = '';
+      render();
+    });
   });
   document.getElementById('pyrunner-code')?.addEventListener('input', e => { state.pyRunner.code = e.target.value; });
   document.getElementById('btn-run-pycode')?.addEventListener('click', () => {
-    PySandbox.run(state.pyRunner.code, (patch) => {
+    const onPatch = (patch) => {
       state.pyRunner.running = patch.running;
       state.pyRunner.output = patch.output;
       render();
-    });
+    };
+    if (state.pyRunner.lang === 'c') runCCodeOnline(state.pyRunner.code, onPatch);
+    else PySandbox.run(state.pyRunner.code, onPatch);
   });
   document.getElementById('btn-stop-pycode')?.addEventListener('click', () => {
     PySandbox.terminate();
@@ -1866,17 +1942,74 @@ function bindPracticeEvents() {
 
   const swipeCard = document.getElementById('question-swipe-card');
   if (swipeCard) {
+    let swipeLock = null; // null | 'h' | 'v'
+    let swipeStartTime = 0;
+    let curDx = 0;
+    let swipeIgnored = false;
+
     swipeCard.addEventListener('touchstart', e => {
-      if (e.touches && e.touches.length === 1) { touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY; }
-    }, { passive: true });
-    swipeCard.addEventListener('touchend', e => {
-      if (!e.changedTouches || !e.changedTouches.length) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-        if (dx < 0) goQuestion(1);
-        else goQuestion(-1);
+      if (!e.touches || e.touches.length !== 1) return;
+      const tgt = e.target;
+      if (tgt && tgt.closest && tgt.closest('input, textarea, select, pre, code, .katex-display, #scratchpad-root')) {
+        swipeIgnored = true;
+        return;
       }
+      swipeIgnored = false;
+      swipeLock = null;
+      curDx = 0;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      swipeStartTime = Date.now();
+      swipeCard.style.transition = 'none';
     }, { passive: true });
+
+    swipeCard.addEventListener('touchmove', e => {
+      if (swipeIgnored || !e.touches || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - touchStartX;
+      const dy = e.touches[0].clientY - touchStartY;
+      if (swipeLock === null) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        swipeLock = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'h' : 'v';
+      }
+      if (swipeLock !== 'h') return;
+      e.preventDefault();
+
+      const atFirst = state.session.index === 0 && dx > 0;
+      const atLast = state.session.index >= state.session.queue.length - 1 && dx < 0;
+      curDx = (atFirst || atLast) ? dx * 0.24 : dx;
+      const op = Math.max(0.62, 1 - Math.abs(curDx) / 520);
+      swipeCard.style.transform = `translate3d(${curDx}px, 0, 0)`;
+      swipeCard.style.opacity = String(op);
+    }, { passive: false });
+
+    const endSwipe = () => {
+      if (swipeIgnored || swipeLock !== 'h') {
+        swipeLock = null;
+        return;
+      }
+      swipeLock = null;
+      const dt = Date.now() - swipeStartTime;
+      const canNext = curDx < 0 && state.session.index < state.session.queue.length - 1;
+      const canPrev = curDx > 0 && state.session.index > 0;
+      const trigger = (Math.abs(curDx) > 72 || (Math.abs(curDx) > 36 && dt < 220)) && (canNext || canPrev);
+
+      if (trigger) {
+        const dir = curDx < 0 ? 1 : -1;
+        const exitX = dir > 0 ? '-42%' : '42%';
+        swipeCard.style.transition = 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease';
+        swipeCard.style.transform = `translate3d(${exitX}, 0, 0)`;
+        swipeCard.style.opacity = '0';
+        setTimeout(() => {
+          goQuestion(dir);
+        }, 155);
+      } else {
+        swipeCard.style.transition = 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease';
+        swipeCard.style.transform = 'translate3d(0px, 0, 0)';
+        swipeCard.style.opacity = '1';
+      }
+    };
+
+    swipeCard.addEventListener('touchend', endSwipe, { passive: true });
+    swipeCard.addEventListener('touchcancel', endSwipe, { passive: true });
   }
 }

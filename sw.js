@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v5.37-smooth-drag';
+const CACHE_NAME = 'uniquiz-pwa-v5.39-liquid-glass';
 const CORE_ASSETS = [
   './',
   './index.html',

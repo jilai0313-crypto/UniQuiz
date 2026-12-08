@@ -78,7 +78,7 @@ let state = {
     examStartedAt: null,
     answers: {}
   },
-  pyRunner: { openQid: null, code: '', output: '', running: false },
+  pyRunner: { openQid: null, lang: 'python', code: '', output: '', running: false },
   aiTutor: { openQid: null, loading: false, contentByQid: {}, error: '' },
   wbTab: 'wrong', // 'wrong' | 'favorite' | 'flagged'
   wbCourse: 'all',

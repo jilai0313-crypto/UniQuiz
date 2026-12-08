@@ -607,3 +607,182 @@ html.dark .course-drop-placeholder {
   border-color: rgba(129, 140, 248, 0.4) !important;
   background: rgba(99, 102, 241, 0.09) !important;
 }
+
+/* ==================== v5.38 苹果无框拖拽占位 + 丝滑切题动画 + 三段滑动胶囊 + AI 深色高对比 ==================== */
+.course-drop-placeholder {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+}
+
+@keyframes cardSlideInNext {
+  from { opacity: 0.45; transform: translate3d(38%, 0, 0); }
+  to   { opacity: 1;    transform: translate3d(0, 0, 0); }
+}
+@keyframes cardSlideInPrev {
+  from { opacity: 0.45; transform: translate3d(-38%, 0, 0); }
+  to   { opacity: 1;    transform: translate3d(0, 0, 0); }
+}
+.slide-next {
+  animation: cardSlideInNext 0.24s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+.slide-prev {
+  animation: cardSlideInPrev 0.24s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+#question-swipe-card {
+  will-change: transform, opacity;
+  touch-action: pan-y;
+}
+
+/* 三段式苹果滑动胶囊指示器 */
+#dash-tool-dock {
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#dash-tool-slider {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: calc((100% - 12px) / 3);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.18s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+#dash-tool-dock [data-dash-tool] {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 深色模式下 AI 模块与隐私框高对比度增强 */
+html.dark .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.22) !important;
+}
+html.dark .border-indigo-100,
+html.dark .border-indigo-200 {
+  border-color: rgba(129, 140, 248, 0.38) !important;
+}
+html.dark .ai-tutor-box {
+  background-color: #141c30 !important;
+  border-color: rgba(129, 140, 248, 0.42) !important;
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(165, 180, 252, 0.1) !important;
+}
+html.dark .ai-tutor-box #ai-tutor-stream-body {
+  color: #f1f5f9 !important;
+}
+html.dark .ai-tutor-box #ai-tutor-stream-body code {
+  background-color: rgba(99, 102, 241, 0.25) !important;
+  color: #e0e7ff !important;
+}
+html.dark .ai-privacy-box {
+  background-color: rgba(49, 46, 129, 0.42) !important;
+  border-color: rgba(129, 140, 248, 0.42) !important;
+  color: #e0e7ff !important;
+}
+html.dark #btn-ask-ai-tutor {
+  background-color: rgba(99, 102, 241, 0.26) !important;
+  border-color: rgba(129, 140, 248, 0.5) !important;
+  color: #e0e7ff !important;
+}
+html.dark #btn-ask-ai-tutor:hover {
+  background-color: rgba(99, 102, 241, 0.38) !important;
+}
+
+/* ==================== v5.39 顶部三大模块统一 Apple Liquid Glass 液态玻璃质感 ==================== */
+/* 1. 左上角紫色液态玻璃胶囊 */
+.brand-capsule {
+  position: relative !important;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.74) 0%, rgba(124, 58, 237, 0.68) 100%) !important;
+  -webkit-backdrop-filter: saturate(210%) blur(20px) !important;
+  backdrop-filter: saturate(210%) blur(20px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.44) !important;
+  box-shadow:
+    0 6px 20px -4px rgba(99, 102, 241, 0.34),
+    0 2px 6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.58),
+    inset 0 -1px 2px rgba(76, 29, 149, 0.24) !important;
+}
+.brand-capsule::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+html.dark .brand-capsule {
+  background: linear-gradient(135deg, rgba(109, 106, 255, 0.44) 0%, rgba(139, 92, 246, 0.38) 100%) !important;
+  border: 1px solid rgba(221, 214, 254, 0.34) !important;
+  box-shadow:
+    0 8px 24px -6px rgba(99, 102, 241, 0.46),
+    inset 0 1px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 2px rgba(15, 23, 42, 0.35) !important;
+}
+html.dark .brand-capsule::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.03) 48%, rgba(255, 255, 255, 0) 100%);
+}
+.brand-capsule-icon {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.22) !important;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42);
+}
+.brand-capsule-text {
+  position: relative;
+  z-index: 1;
+}
+
+/* 2 & 3. 右上角主题切换按钮 + 账户圆形按钮：统一透明液态玻璃球 */
+#btn-theme-toggle.header-icon-btn,
+#btn-account-entry.header-glass-circle {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.46) 100%) !important;
+  -webkit-backdrop-filter: saturate(200%) blur(18px) !important;
+  backdrop-filter: saturate(200%) blur(18px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  box-shadow:
+    0 4px 14px -2px rgba(15, 23, 42, 0.08),
+    0 0 0 0.5px rgba(15, 23, 42, 0.06),
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.04) !important;
+  color: #334155 !important;
+}
+#btn-theme-toggle.header-icon-btn:hover,
+#btn-account-entry.header-glass-circle:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.64) 100%) !important;
+  color: #0f172a !important;
+}
+html.dark #btn-theme-toggle.header-icon-btn,
+html.dark #btn-account-entry.header-glass-circle {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow:
+    0 6px 18px -4px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.24),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.25) !important;
+  color: #e2e8f0 !important;
+}
+html.dark #btn-theme-toggle.header-icon-btn:hover,
+html.dark #btn-account-entry.header-glass-circle:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.1) 100%) !important;
+  color: #ffffff !important;
+}

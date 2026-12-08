@@ -556,7 +556,7 @@ function openAiConfigModal(onSaved) {
         </div>
         <button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <div class="p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-900 leading-relaxed">
+      <div class="ai-privacy-box p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-900 leading-relaxed">
         <strong>隐私说明：</strong>API Key 仅保存在你本机浏览器中，前端直接请求官方模型接口，绝不上传到任何第三方或云端同步表。
       </div>
       <div class="space-y-3 text-xs">
