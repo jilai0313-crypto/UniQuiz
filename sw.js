@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v5.39-liquid-glass';
+const CACHE_NAME = 'uniquiz-pwa-v5.40-optical-glass';
 const CORE_ASSETS = [
   './',
   './index.html',

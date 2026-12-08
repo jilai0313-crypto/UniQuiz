@@ -120,7 +120,7 @@ function applyTheme() {
     const icon = mode === 'dark' ? 'moon' : mode === 'light' ? 'sun' : 'monitor';
     const label = mode === 'dark' ? '深色模式（点击切换）' : mode === 'light' ? '浅色模式（点击切换）' : '跟随系统主题（点击切换）';
     btn.title = label;
-    btn.innerHTML = `<i data-lucide="${icon}" stroke-width="1.75" class="w-[18px] h-[18px]"></i>`;
+    btn.innerHTML = `<i data-lucide="${icon}" stroke-width="1.6" class="w-[16px] h-[16px]"></i>`;
     if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
   }
 }

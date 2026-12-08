@@ -696,93 +696,173 @@ html.dark #btn-ask-ai-tutor:hover {
   background-color: rgba(99, 102, 241, 0.38) !important;
 }
 
-/* ==================== v5.39 顶部三大模块统一 Apple Liquid Glass 液态玻璃质感 ==================== */
-/* 1. 左上角紫色液态玻璃胶囊 */
+/* ==================== v5.40 光学级定向折射 Apple Liquid Glass 顶栏精修 ==================== */
+/* 核心原理：去掉廉价泛白雾面与死板纯色边框，改用 135° 定向高光折射环（mask-composite）+ 极净通透玻璃体 + 统一 38px 光学基准线 */
+
 .brand-capsule {
   position: relative !important;
-  overflow: hidden;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.74) 0%, rgba(124, 58, 237, 0.68) 100%) !important;
-  -webkit-backdrop-filter: saturate(210%) blur(20px) !important;
-  backdrop-filter: saturate(210%) blur(20px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.44) !important;
+  height: 38px !important;
+  padding: 0 14px 0 8px !important;
+  gap: 8px !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  overflow: visible !important;
+  background: radial-gradient(120% 140% at 18% 0%, rgba(129, 140, 248, 0.78) 0%, rgba(99, 102, 241, 0.72) 48%, rgba(109, 40, 217, 0.78) 100%) !important;
+  -webkit-backdrop-filter: saturate(190%) blur(26px) !important;
+  backdrop-filter: saturate(190%) blur(26px) !important;
   box-shadow:
-    0 6px 20px -4px rgba(99, 102, 241, 0.34),
-    0 2px 6px rgba(15, 23, 42, 0.08),
-    inset 0 1px 1px rgba(255, 255, 255, 0.58),
-    inset 0 -1px 2px rgba(76, 29, 149, 0.24) !important;
+    0 8px 22px -8px rgba(99, 102, 241, 0.48),
+    0 1px 2px rgba(15, 23, 42, 0.12),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.45) !important;
 }
+/* 光学级 135° 玻璃边缘折射环（左上锐利受光 + 侧面隐匿 + 右下柔和回光） */
 .brand-capsule::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0) 100%);
-  pointer-events: none;
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  padding: 1px !important;
+  border-radius: 9999px !important;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.14) 36%,
+    rgba(255, 255, 255, 0.03) 64%,
+    rgba(233, 213, 255, 0.34) 100%
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none !important;
 }
 html.dark .brand-capsule {
-  background: linear-gradient(135deg, rgba(109, 106, 255, 0.44) 0%, rgba(139, 92, 246, 0.38) 100%) !important;
-  border: 1px solid rgba(221, 214, 254, 0.34) !important;
+  background: radial-gradient(120% 150% at 16% 0%, rgba(129, 140, 248, 0.36) 0%, rgba(99, 102, 241, 0.24) 52%, rgba(88, 28, 135, 0.3) 100%) !important;
   box-shadow:
-    0 8px 24px -6px rgba(99, 102, 241, 0.46),
-    inset 0 1px 1px rgba(255, 255, 255, 0.34),
-    inset 0 -1px 2px rgba(15, 23, 42, 0.35) !important;
+    0 10px 26px -10px rgba(99, 102, 241, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.38),
+    inset 0 1px 12px rgba(167, 139, 250, 0.14) !important;
 }
 html.dark .brand-capsule::before {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.03) 48%, rgba(255, 255, 255, 0) 100%);
-}
-.brand-capsule-icon {
-  position: relative;
-  z-index: 1;
-  background: rgba(255, 255, 255, 0.22) !important;
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42);
-}
-.brand-capsule-text {
-  position: relative;
-  z-index: 1;
+  background: linear-gradient(
+    135deg,
+    rgba(237, 233, 254, 0.58) 0%,
+    rgba(196, 181, 253, 0.12) 34%,
+    rgba(255, 255, 255, 0.03) 66%,
+    rgba(196, 181, 253, 0.28) 100%
+  ) !important;
 }
 
-/* 2 & 3. 右上角主题切换按钮 + 账户圆形按钮：统一透明液态玻璃球 */
+/* 去掉内圈廉价厚边框，改用纯净柔光核心 */
+.brand-capsule-icon {
+  width: 24px !important;
+  height: 24px !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: none !important;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.32) !important;
+}
+.brand-capsule-icon svg {
+  width: 14px !important;
+  height: 14px !important;
+  stroke-width: 1.85 !important;
+}
+.brand-capsule-title {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+  color: #ffffff !important;
+}
+.brand-capsule-sub {
+  font-size: 8.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.18em !important;
+  color: rgba(237, 233, 254, 0.82) !important;
+  margin-top: 1px !important;
+}
+
+/* 右上角双圆形光学液态玻璃球（统一 38×38px，与左侧胶囊等高对齐） */
 #btn-theme-toggle.header-icon-btn,
 #btn-account-entry.header-glass-circle {
   position: relative !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 36px !important;
-  height: 36px !important;
-  min-width: 36px !important;
-  max-width: 36px !important;
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  max-width: 38px !important;
   padding: 0 !important;
   border-radius: 9999px !important;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.46) 100%) !important;
-  -webkit-backdrop-filter: saturate(200%) blur(18px) !important;
-  backdrop-filter: saturate(200%) blur(18px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.58) !important;
+  -webkit-backdrop-filter: saturate(190%) blur(24px) !important;
+  backdrop-filter: saturate(190%) blur(24px) !important;
   box-shadow:
-    0 4px 14px -2px rgba(15, 23, 42, 0.08),
-    0 0 0 0.5px rgba(15, 23, 42, 0.06),
-    inset 0 1px 1px rgba(255, 255, 255, 0.92),
-    inset 0 -1px 1px rgba(15, 23, 42, 0.04) !important;
+    0 4px 14px -4px rgba(15, 23, 42, 0.1),
+    0 1px 2px rgba(15, 23, 42, 0.05) !important;
   color: #334155 !important;
+}
+#btn-theme-toggle.header-icon-btn::before,
+#btn-account-entry.header-glass-circle::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  padding: 1px !important;
+  border-radius: 9999px !important;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(15, 23, 42, 0.08) 45%,
+    rgba(15, 23, 42, 0.04) 65%,
+    rgba(255, 255, 255, 0.72) 100%
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none !important;
 }
 #btn-theme-toggle.header-icon-btn:hover,
 #btn-account-entry.header-glass-circle:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.64) 100%) !important;
+  background: rgba(255, 255, 255, 0.76) !important;
   color: #0f172a !important;
 }
+
 html.dark #btn-theme-toggle.header-icon-btn,
 html.dark #btn-account-entry.header-glass-circle {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  background: rgba(255, 255, 255, 0.055) !important;
   box-shadow:
-    0 6px 18px -4px rgba(0, 0, 0, 0.45),
-    inset 0 1px 1px rgba(255, 255, 255, 0.24),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.25) !important;
-  color: #e2e8f0 !important;
+    0 8px 20px -6px rgba(0, 0, 0, 0.52),
+    inset 0 0 10px rgba(255, 255, 255, 0.03) !important;
+  color: rgba(241, 245, 249, 0.92) !important;
+}
+html.dark #btn-theme-toggle.header-icon-btn::before,
+html.dark #btn-account-entry.header-glass-circle::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.08) 36%,
+    rgba(255, 255, 255, 0.02) 66%,
+    rgba(255, 255, 255, 0.22) 100%
+  ) !important;
 }
 html.dark #btn-theme-toggle.header-icon-btn:hover,
 html.dark #btn-account-entry.header-glass-circle:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.1) 100%) !important;
+  background: rgba(255, 255, 255, 0.11) !important;
   color: #ffffff !important;
+}
+
+/* 精致云端状态微光亮点：贴合外缘右上角，绝不遮挡人像线条 */
+#nav-sync-dot.nav-sync-dot-live {
+  position: absolute !important;
+  top: 2px !important;
+  right: 2px !important;
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 9999px !important;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: 0 0 0 1.5px #f8fafc, 0 0 6px currentColor !important;
+}
+html.dark #nav-sync-dot.nav-sync-dot-live {
+  box-shadow: 0 0 0 1.5px #090d16, 0 0 7px currentColor !important;
 }
