@@ -331,7 +331,7 @@ function openSharedReadonlyModal(q) {
           <i data-lucide="copy-plus" class="w-4 h-4"></i> 一键克隆整门课为「我的私有副本」并自由编辑
         </button>
         <button type="button" id="btn-copy-err-report" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-2">
-          <i data-lucide="clipboard-Signature" class="w-4 h-4"></i> 复制本题纠错信息发给班长/创建者
+          <i data-lucide="clipboard-pen" class="w-4 h-4"></i> 复制本题纠错信息发给班长/创建者
         </button>
       </div>
     </div>
@@ -473,6 +473,13 @@ function openQuestionModal(existing) {
   if (clrImg) clrImg.addEventListener('click', () => {
     draftImg = '';
     document.getElementById('qm-img-status').textContent = '已移除配图';
+    const prevEl = document.getElementById('qm-img-preview');
+    if (prevEl) {
+      prevEl.removeAttribute('src');
+      prevEl.classList.add('hidden');
+    }
+    clrImg.classList.add('hidden');
+    if (imgFile) imgFile.value = '';
   });
 
   document.getElementById('modal-save-q').addEventListener('click', () => {
@@ -952,6 +959,7 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
     document.getElementById('btn-save-display-name')?.addEventListener('click', () => {
       const val = (document.getElementById('profile-display-name')?.value || '').trim().slice(0, 12);
       state.prefs.displayName = val;
+      if (typeof touchPrefs === 'function') touchPrefs();
       saveState();
       if (typeof updateAccountBadge === 'function') updateAccountBadge();
       showToast(val ? `右上角已更新为「${val}」` : '已恢复默认显示', 'success');
@@ -988,7 +996,8 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
           }
         } else {
           const accs = getLocalAccounts();
-          accs[state.auth.email] = { hash: simpleHash(state.auth.email + '::' + newPw), createdAt: Date.now() };
+          const secureHash = await hashPasswordSecure(state.auth.email, newPw);
+          accs[state.auth.email] = { hash: secureHash, createdAt: Date.now() };
           saveLocalAccounts(accs);
           document.getElementById('new-pw-input').value = '';
           showToast('本机账号密码已更新 ✓', 'success');
@@ -999,6 +1008,7 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
     const logoutBtn = document.getElementById('btn-logout');
     if (logoutBtn) logoutBtn.addEventListener('click', async () => {
       stopTimers();
+      if (typeof flushPendingSave === 'function') flushPendingSave();
       saveState();
       const clearAiOnLogout = Boolean(document.getElementById('chk-clear-ai-on-logout')?.checked);
       if (state.auth.mode === 'cloud' && hasCloudConfig()) await pushToCloud(true);
@@ -1008,10 +1018,12 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
       hasPulledOnceInSession = false;
       dirtyBankIds.clear();
       deletedBankIds.clear();
+      if (typeof scratchMap !== 'undefined' && scratchMap.clear) scratchMap.clear();
       saveAuthSession();
       state.courses = [];
       state.questions = [];
       state.records = {};
+      state.noteMeta = {};
       state.bankMetaMap = {};
       state.session = createDefaultSession();
       state.activeView = 'dashboard';
@@ -1169,14 +1181,15 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
           }
         } else {
           const accs = getLocalAccounts();
-          const hashed = simpleHash(email + '::' + password);
+          const secureHashed = await hashPasswordSecure(email, password);
+          const legacyHashed = simpleHash(email + '::' + password);
           if (tab === 'register') {
             if (accs[email]) {
               authSubmit.disabled = false;
               authSubmit.textContent = '注册并登录';
               return showErr('该邮箱已注册，请直接登录');
             }
-            accs[email] = { hash: hashed, createdAt: Date.now() };
+            accs[email] = { hash: secureHashed, createdAt: Date.now() };
             saveLocalAccounts(accs);
           } else {
             if (!accs[email]) {
@@ -1184,10 +1197,15 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
               authSubmit.textContent = '登录账号';
               return showErr('尚未注册，请先注册');
             }
-            if (accs[email].hash !== hashed) {
+            if (accs[email].hash !== secureHashed && accs[email].hash !== legacyHashed) {
               authSubmit.disabled = false;
               authSubmit.textContent = '登录账号';
               return showErr('密码错误');
+            }
+            // 旧版 FNV-1a 账号登录成功后自动无感升级为 SHA-256
+            if (accs[email].hash === legacyHashed && secureHashed !== legacyHashed) {
+              accs[email].hash = secureHashed;
+              saveLocalAccounts(accs);
             }
           }
           const guestPayload = (tab === 'register' && !state.auth.email && !state.demoMode) ? buildSyncPayload() : null;

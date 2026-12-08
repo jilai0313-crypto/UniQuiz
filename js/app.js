@@ -109,6 +109,7 @@ function bindWrongBookEvents() {
     const val = Number(e.target.value);
     state.prefs.wrongClearStreak = Number.isFinite(val) ? val : 2;
     state.prefs.removeWrongOnCorrect = val === 1;
+    if (typeof touchPrefs === 'function') touchPrefs();
     saveState();
     showToast(val === 0 ? '已切换为手动移出错题' : `已设为连续答对 ${val} 次自动移出错题本`, 'info');
   });
@@ -1253,6 +1254,7 @@ function initScratchpadEvents() {
 
   document.getElementById('modal-pencil-only')?.addEventListener('change', e => {
     state.prefs.pencilOnly = e.target.checked;
+    if (typeof touchPrefs === 'function') touchPrefs();
     saveState();
   });
   document.querySelectorAll('#scratchpad-root [data-pen-color]').forEach(btn => {
@@ -1303,6 +1305,7 @@ function render() {
     bindDashboardEvents();
     bindDemoBannerEvents();
   } else if (state.activeView === 'practice') {
+    if (typeof ensurePracticeQueueReady === 'function') ensurePracticeQueueReady();
     root.innerHTML = renderPractice();
     bindPracticeEvents();
   } else if (state.activeView === 'wrongbook') {
@@ -1397,7 +1400,7 @@ document.addEventListener('keydown', e => {
   const lk = e.key.toLowerCase();
   if (!e.metaKey && !e.ctrlKey && !e.altKey) {
     if (lk === 'd') {
-      if (window.innerWidth >= 1024) { state.prefs.splitScratchpad = !state.prefs.splitScratchpad; saveState(); render(); }
+      if (window.innerWidth >= 1024) { state.prefs.splitScratchpad = !state.prefs.splitScratchpad; if (typeof touchPrefs === 'function') touchPrefs(); saveState(); render(); }
       else openScratchpad();
       return;
     }
@@ -1447,6 +1450,7 @@ document.addEventListener('keydown', e => {
 document.querySelectorAll('[data-nav]').forEach(btn => {
   btn.addEventListener('click', () => {
     cancelAutoNext();
+    if (typeof flushPendingSave === 'function') flushPendingSave();
     state.activeView = btn.dataset.nav;
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1457,6 +1461,7 @@ document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
   const order = ['system', 'light', 'dark'];
   const cur = state.prefs.theme || 'system';
   state.prefs.theme = order[(order.indexOf(cur) + 1) % order.length];
+  if (typeof touchPrefs === 'function') touchPrefs();
   applyTheme();
   saveState();
   const names = { system: '跟随系统主题', light: '浅色模式', dark: '深色模式' };
@@ -1467,6 +1472,9 @@ document.getElementById('btn-account-entry')?.addEventListener('click', () => op
 document.getElementById('modal-root')?.addEventListener('click', e => { if (e.target.id === 'modal-root') closeModal(); });
 
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    if (typeof flushPendingSave === 'function') flushPendingSave();
+  }
   if (state.auth.mode !== 'cloud' || !hasCloudConfig()) return;
   if (document.visibilityState === 'hidden') {
     clearTimeout(cloudSyncTimer);
@@ -1477,6 +1485,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('online', async () => {
+  if (typeof flushPendingSave === 'function') flushPendingSave();
   if (typeof updateAccountBadge === 'function') updateAccountBadge();
   if (state.auth.mode === 'cloud' && hasCloudConfig()) {
     showToast('网络已恢复，正在自动同步云端进度…', 'info');
@@ -1491,6 +1500,7 @@ window.addEventListener('offline', () => {
 });
 
 window.addEventListener('pagehide', () => {
+  if (typeof flushPendingSave === 'function') flushPendingSave();
   if (state.auth.mode === 'cloud' && hasCloudConfig()) {
     clearTimeout(cloudSyncTimer);
     pushToCloud(true, false, true);

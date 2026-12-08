@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v5.17-import-statusbar-fix';
+const CACHE_NAME = 'uniquiz-pwa-v5.30-p0-perf-srs-fix';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -37,12 +37,22 @@ const KATEX_FONT_ASSETS = [
   './vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2'
 ];
 
+// 预置 5 门大学示范题库离线缓存（确保真断网教室也能一键载入预置题库）
+const PRESET_DATA_ASSETS = [
+  './data/courses.json',
+  './data/c_python.json',
+  './data/c_math.json',
+  './data/c_ds.json',
+  './data/c_marx.json',
+  './data/c_phys.json'
+];
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache =>
         Promise.allSettled(
-          [...CORE_ASSETS, ...KATEX_FONT_ASSETS].map(url =>
+          [...CORE_ASSETS, ...KATEX_FONT_ASSETS, ...PRESET_DATA_ASSETS].map(url =>
             cache.add(url).catch(err => {
               console.warn('[SW] Precache skipped:', url, err);
             })

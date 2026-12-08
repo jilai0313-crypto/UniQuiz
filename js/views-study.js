@@ -532,6 +532,7 @@ function bindDashboardEvents() {
     document.getElementById('modal-save-goal').addEventListener('click', () => {
       const v = Math.max(5, Math.min(300, Number(document.getElementById('goal-num-input').value) || 30));
       state.prefs.dailyGoal = v;
+      if (typeof touchPrefs === 'function') touchPrefs();
       saveState();
       closeModal();
       showToast(`每日目标已设为 ${v} 题`, 'success');
@@ -590,6 +591,7 @@ function bindDashboardEvents() {
     if (objOnlyChk) {
       objOnlyChk.addEventListener('change', e => {
         state.prefs.examObjectiveOnly = e.target.checked;
+        if (typeof touchPrefs === 'function') touchPrefs();
         saveState();
       });
     }
@@ -661,6 +663,7 @@ function bindDashboardEvents() {
       const cid = btn.dataset.courseArchive;
       if (state.archivedCourses.includes(cid)) state.archivedCourses = state.archivedCourses.filter(x => x !== cid);
       else state.archivedCourses.push(cid);
+      if (typeof touchArchivedCourses === 'function') touchArchivedCourses();
       saveState();
       render();
     });
@@ -768,20 +771,14 @@ function renderPractice() {
   if (state.session.sessionCompleted) return renderPracticeSummaryCard();
 
   if (!state.session.queue.length) {
-    const allIds = state.questions.map(q => q.id);
-    if (!allIds.length) {
-      return `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3"><p class="text-slate-600 font-medium">题库为空，请先导入或新增题目</p><button type="button" id="btn-go-bank" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">前往题库</button></div>`;
-    }
-    state.session.key = 'all_questions';
-    state.session.queue = allIds;
-    state.session.index = 0;
-    state.session.title = '全部题库顺序练习';
-    saveState();
+    return `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3"><p class="text-slate-600 font-medium">题库为空，请先导入或新增题目</p><button type="button" id="btn-go-bank" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">前往题库</button></div>`;
   }
 
   const qid = state.session.queue[state.session.index];
   const q = state.questions.find(item => item.id === qid);
-  if (!q) { state.session.queue = []; return renderPractice(); }
+  if (!q) {
+    return `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3"><p class="text-slate-600 font-medium">当前队列题目已变更，请重新选择课程刷题</p><button type="button" id="btn-go-bank" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">前往题库</button></div>`;
+  }
 
   // 切换题目时自动绑定本题独立演草板草稿记忆
   setActiveScratchQuestion(q.id);
@@ -981,7 +978,10 @@ function renderPractice() {
 
         ${!state.session.studyMode && ans.isCorrect === true ? `
           <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100/80 text-xs">
-            <span class="text-slate-500">下次艾宾浩斯复习：${rec.intervalDays || 1} 天后</span>
+            <span class="text-slate-500 flex flex-wrap items-center gap-1.5">
+              <span>下次艾宾浩斯复习：<strong>${formatSrsInterval(rec.intervalDays || 1)}</strong></span>
+              ${rec.examCompressed ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold" title="临近考期已自动缩短复习间隔，避免排到考试之后">⚡考前冲刺排期</span>` : ''}
+            </span>
             <div class="flex items-center gap-1.5">
               <button type="button" data-srs-rate="5" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700 font-medium">秒杀</button>
               <button type="button" data-srs-rate="4" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-indigo-700 font-medium">掌握</button>
@@ -1229,6 +1229,7 @@ function scrollToSolutionPanel() {
 
 function goQuestion(delta) {
   cancelAutoNext();
+  if (typeof flushPendingSave === 'function') flushPendingSave();
   const nextIdx = state.session.index + delta;
   if (nextIdx >= 0 && nextIdx < state.session.queue.length) {
     state.session.index = nextIdx;
@@ -1241,6 +1242,7 @@ function goQuestion(delta) {
 }
 
 function submitCurrentQuestion() {
+  if (typeof flushPendingSave === 'function') flushPendingSave();
   const qid = state.session.queue[state.session.index];
   const q = state.questions.find(item => item.id === qid);
   if (!q) return;
@@ -1389,10 +1391,11 @@ function bindPracticeEvents() {
   if (!q) return;
   const ans = ensureSessionAnswer(qid);
 
-  document.getElementById('btn-exit-focus')?.addEventListener('click', () => { state.prefs.focusMode = false; saveState(); render(); });
+  document.getElementById('btn-exit-focus')?.addEventListener('click', () => { state.prefs.focusMode = false; if (typeof touchPrefs === 'function') touchPrefs(); saveState(); render(); });
   document.getElementById('btn-open-scratchpad')?.addEventListener('click', openScratchpad);
   document.getElementById('btn-toggle-split-scratch')?.addEventListener('click', () => {
     state.prefs.splitScratchpad = !state.prefs.splitScratchpad;
+    if (typeof touchPrefs === 'function') touchPrefs();
     saveState();
     render();
   });
@@ -1401,7 +1404,7 @@ function bindPracticeEvents() {
   if (splitCanvas) {
     bindPointerCanvas(splitCanvas, () => state.prefs.pencilOnly);
     redrawScratchCanvas(splitCanvas);
-    document.getElementById('split-pencil-only')?.addEventListener('change', e => { state.prefs.pencilOnly = e.target.checked; saveState(); });
+    document.getElementById('split-pencil-only')?.addEventListener('change', e => { state.prefs.pencilOnly = e.target.checked; if (typeof touchPrefs === 'function') touchPrefs(); saveState(); });
     const syncSplitToolUI = () => {
       document.querySelectorAll('[data-split-pen]').forEach(b => {
         const active = !scratchEraser && scratchColor === b.dataset.splitPen;
@@ -1439,10 +1442,10 @@ function bindPracticeEvents() {
   });
   document.getElementById('btn-close-nav')?.addEventListener('click', () => { state.session.showNav = false; render(); });
 
-  const bindChk = (id, fn) => { document.getElementById(id)?.addEventListener('change', e => { fn(e.target.checked); saveState(); render(); }); };
+  const bindChk = (id, fn, isPref = true) => { document.getElementById(id)?.addEventListener('change', e => { fn(e.target.checked); if (isPref && typeof touchPrefs === 'function') touchPrefs(); saveState(); render(); }); };
   bindChk('toggle-instant', v => { state.prefs.instantGrade = v; });
   bindChk('toggle-autonext', v => { state.prefs.autoNextOnCorrect = v; });
-  bindChk('toggle-study-mode', v => { state.session.studyMode = v; });
+  bindChk('toggle-study-mode', v => { state.session.studyMode = v; }, false);
   bindChk('toggle-flashcard', v => { state.prefs.flashcardHideAnswer = v; });
   bindChk('toggle-focus', v => { state.prefs.focusMode = v; });
   bindChk('toggle-sound', v => { state.prefs.soundEnabled = v; });
@@ -1452,10 +1455,13 @@ function bindPracticeEvents() {
     render();
   });
   document.querySelectorAll('[data-font-sz]').forEach(b => {
-    b.addEventListener('click', () => { state.prefs.fontSize = b.dataset.fontSz; saveState(); render(); });
+    b.addEventListener('click', () => { state.prefs.fontSize = b.dataset.fontSz; if (typeof touchPrefs === 'function') touchPrefs(); saveState(); render(); });
   });
 
-  document.getElementById('btn-finish-exam')?.addEventListener('click', () => openConfirmModal('确认交卷？', '交卷后立即计算客观题得分并生成章节诊断报告。', finishMockExam));
+  document.getElementById('btn-finish-exam')?.addEventListener('click', () => {
+    if (typeof flushPendingSave === 'function') flushPendingSave();
+    openConfirmModal('确认交卷？', '交卷后立即计算客观题得分并生成章节诊断报告。', finishMockExam);
+  });
   document.getElementById('btn-reset-session')?.addEventListener('click', () => openConfirmModal('重新开始本套练习？', '将清空当前这组题的已选答案并回到第 1 题（错题本与笔记不受影响）。', () => {
     cancelAutoNext();
     state.session.index = 0; state.session.answers = {}; state.session.showSettings = false;
@@ -1491,7 +1497,7 @@ function bindPracticeEvents() {
 
   const blankInputs = Array.from(document.querySelectorAll('[data-blank-idx]'));
   blankInputs.forEach((inp, bi) => {
-    inp.addEventListener('input', e => { ans.userBlanks[Number(inp.dataset.blankIdx)] = e.target.value; saveState(); });
+    inp.addEventListener('input', e => { ans.userBlanks[Number(inp.dataset.blankIdx)] = e.target.value; debouncedSaveProgress(); });
     inp.addEventListener('keydown', e => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Enter') {
@@ -1502,9 +1508,9 @@ function bindPracticeEvents() {
     });
   });
 
-  document.getElementById('short-answer-input')?.addEventListener('input', e => { ans.userText = e.target.value; saveState(); });
+  document.getElementById('short-answer-input')?.addEventListener('input', e => { ans.userText = e.target.value; debouncedSaveProgress(); });
   document.getElementById('btn-submit-answer')?.addEventListener('click', submitCurrentQuestion);
-  document.getElementById('btn-reveal-short')?.addEventListener('click', () => { ans.submitted = true; saveState(); render(); scrollToSolutionPanel(); });
+  document.getElementById('btn-reveal-short')?.addEventListener('click', () => { if (typeof flushPendingSave === 'function') flushPendingSave(); ans.submitted = true; saveState(); render(); scrollToSolutionPanel(); });
 
   document.querySelectorAll('[data-kp-idx]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1529,7 +1535,7 @@ function bindPracticeEvents() {
     ans.isCorrect = true;
     const r = getRecord(qid);
     r.correctCount += 1; r.wrongCount = Math.max(0, r.wrongCount - 1); r.inWrongBook = false; r.lastResult = 'correct';
-    applySrsUpdate(r, 4);
+    applySrsUpdate(r, 4, q.courseId);
     state.records[qid] = r;
     saveState(); showToast('已更正为正确', 'success'); render();
   });
@@ -1538,9 +1544,9 @@ function bindPracticeEvents() {
     btn.addEventListener('click', () => {
       cancelAutoNext();
       const r = getRecord(qid);
-      applySrsUpdate(r, Number(btn.dataset.srsRate));
+      applySrsUpdate(r, Number(btn.dataset.srsRate), q.courseId);
       state.records[qid] = r;
-      saveState(); showToast(`已调整复习计划：${r.intervalDays} 天后`, 'success'); render();
+      saveState(); showToast(`已调整复习计划：${formatSrsInterval(r.intervalDays)}`, 'success'); render();
     });
   });
 
@@ -1583,7 +1589,11 @@ function bindPracticeEvents() {
     render();
   });
 
-  document.getElementById('personal-note-input')?.addEventListener('input', e => { cancelAutoNext(); q.note = e.target.value; saveState(); });
+  document.getElementById('personal-note-input')?.addEventListener('input', e => {
+    cancelAutoNext();
+    setQuestionNote(q, e.target.value);
+    debouncedSaveProgress();
+  });
 
   document.getElementById('btn-toggle-flag')?.addEventListener('click', () => {
     const r = getRecord(qid); r.flagged = !r.flagged; r.updatedAt = Date.now();
@@ -1601,11 +1611,12 @@ function bindPracticeEvents() {
 
   document.getElementById('btn-prev-q')?.addEventListener('click', () => goQuestion(-1));
   document.getElementById('btn-next-q')?.addEventListener('click', () => goQuestion(1));
-  document.getElementById('btn-complete-session')?.addEventListener('click', () => { cancelAutoNext(); state.session.sessionCompleted = true; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  document.getElementById('btn-complete-session')?.addEventListener('click', () => { cancelAutoNext(); if (typeof flushPendingSave === 'function') flushPendingSave(); state.session.sessionCompleted = true; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
   document.querySelectorAll('[data-jump-idx]').forEach(btn => {
     btn.addEventListener('click', () => {
       cancelAutoNext();
+      if (typeof flushPendingSave === 'function') flushPendingSave();
       state.session.index = Number(btn.dataset.jumpIdx);
       state.session.showNav = false;
       questionShownAt = Date.now();

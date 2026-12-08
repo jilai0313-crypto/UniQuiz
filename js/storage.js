@@ -175,7 +175,10 @@ function kvRemove(key) {
   });
 }
 
-// ==================== 多端数据合并算法（细粒度时间戳合并） ====================
+// ==================== 多端数据合并算法（细粒度时间戳合并 + 墓碑机制 + 会话 LRU 治理） ====================
+const MAX_SAVED_SESSIONS = 15;
+const NOTE_TOMBSTONE_TTL_MS = 60 * 24 * 60 * 60 * 1000; // 60 天后自动清理已清空的空笔记墓碑
+
 function mergeRecordsMap(localMap, remoteMap) {
   const merged = { ...(localMap || {}) };
   Object.entries(remoteMap || {}).forEach(([qid, r]) => {
@@ -193,6 +196,50 @@ function mergeRecordsMap(localMap, remoteMap) {
   return merged;
 }
 
+// 个人笔记细粒度时间戳合并（支持删除墓碑 text: ''，彻底修复清空笔记后云端旧笔记“诈尸”与覆盖新改笔记 Bug）
+function mergeNoteMetaMap(localMeta, remoteMeta, legacyLocalNotes = {}, legacyRemoteNotes = {}) {
+  const now = Date.now();
+  const norm = (metaObj, legacyObj, fallbackTs) => {
+    const out = {};
+    Object.entries(legacyObj || {}).forEach(([qid, txt]) => {
+      if (typeof txt === 'string' && txt) {
+        out[qid] = { text: txt, updatedAt: fallbackTs };
+      }
+    });
+    Object.entries(metaObj || {}).forEach(([qid, item]) => {
+      if (item && typeof item === 'object') {
+        out[qid] = { text: String(item.text ?? ''), updatedAt: Number(item.updatedAt) || fallbackTs };
+      } else if (typeof item === 'string') {
+        out[qid] = { text: item, updatedAt: fallbackTs };
+      }
+    });
+    return out;
+  };
+
+  // 若远端仅有旧版 notes 无时间戳，赋予基线时间戳 1；本地未标记时间戳的旧笔记赋予 2 以保护本地未同步变更
+  const lMap = norm(localMeta, legacyLocalNotes, 2);
+  const rMap = norm(remoteMeta, legacyRemoteNotes, 1);
+  const allIds = new Set([...Object.keys(lMap), ...Object.keys(rMap)]);
+  const mergedMeta = {};
+  const activeNotes = {};
+
+  allIds.forEach(qid => {
+    const l = lMap[qid];
+    const r = rMap[qid];
+    const winner = !l ? r : !r ? l : (r.updatedAt > l.updatedAt ? r : l);
+    if (!winner) return;
+    // 保留非空笔记，或 60 天内的删除墓碑（确保多设备同步清空状态）
+    if (winner.text || (now - (winner.updatedAt || 0) < NOTE_TOMBSTONE_TTL_MS)) {
+      mergedMeta[qid] = winner;
+    }
+    if (winner.text) {
+      activeNotes[qid] = winner.text;
+    }
+  });
+
+  return { noteMeta: mergedMeta, notes: activeNotes };
+}
+
 function mergeDailyStats(localD, remoteD) {
   const merged = { ...(localD || {}) };
   Object.entries(remoteD || {}).forEach(([day, rv]) => {
@@ -202,7 +249,38 @@ function mergeDailyStats(localD, remoteD) {
   return merged;
 }
 
-function mergeSessionsMap(localMap, remoteMap) {
+// 限制缓存会话总数（LRU 淘汰一次性单题重做与久远会话），确保进度包体积远小于 55KB keepalive 阈值
+function pruneSavedSessions(sessionsMap, protectedKeys = [], maxKeep = MAX_SAVED_SESSIONS) {
+  if (!sessionsMap || typeof sessionsMap !== 'object') return {};
+  const entries = Object.entries(sessionsMap).filter(([, s]) => s && Array.isArray(s.queue) && s.queue.length > 0);
+  if (entries.length <= maxKeep) return Object.fromEntries(entries);
+
+  const protectedSet = new Set((protectedKeys || []).filter(Boolean));
+  const mustKeep = [];
+  const candidates = [];
+
+  entries.forEach(([k, s]) => {
+    const isOngoingExam = Boolean(s.isExam && !s.examFinished);
+    if (protectedSet.has(k) || isOngoingExam) {
+      mustKeep.push([k, s]);
+    } else {
+      candidates.push([k, s]);
+    }
+  });
+
+  // 一次性单题重做（single:*）优先级最低，其余按 updatedAt 降序保留最近活跃会话
+  candidates.sort((a, b) => {
+    const aSingle = a[0].startsWith('single:') ? 1 : 0;
+    const bSingle = b[0].startsWith('single:') ? 1 : 0;
+    if (aSingle !== bSingle) return aSingle - bSingle;
+    return (b[1].updatedAt || 0) - (a[1].updatedAt || 0);
+  });
+
+  const quota = Math.max(0, maxKeep - mustKeep.length);
+  return Object.fromEntries([...mustKeep, ...candidates.slice(0, quota)]);
+}
+
+function mergeSessionsMap(localMap, remoteMap, protectedKeys = []) {
   const merged = { ...(localMap || {}) };
   Object.entries(remoteMap || {}).forEach(([k, rs]) => {
     const ls = merged[k];
@@ -229,5 +307,5 @@ function mergeSessionsMap(localMap, remoteMap) {
       }
     }
   });
-  return merged;
+  return pruneSavedSessions(merged, protectedKeys);
 }

@@ -1,6 +1,9 @@
 // ==================== 通用常量、安全转义、公式保护富文本引擎与沙箱控制器 ====================
 
-const STORAGE_KEY = 'uniquiz_v1_state_2026';
+const STORAGE_KEY = 'uniquiz_v1_state_2026'; // 兼容旧版单包存储键（启动时自动迁移至读写分离双键）
+const BANKS_STORAGE_KEY = 'uniquiz_v5_banks_2026';
+const PROGRESS_STORAGE_KEY = 'uniquiz_v5_prog_2026';
+const SCRATCHPAD_STORAGE_KEY = 'uniquiz_v5_scratch_2026';
 const AUTH_KEY = 'uniquiz_v1_auth_2026';
 const LOCAL_ACCOUNTS_KEY = 'uniquiz_v1_local_accounts_2026';
 const CLOUD_CFG_KEY = 'uniquiz_v1_cloud_cfg_2026';
@@ -228,6 +231,50 @@ function formatSec(sec) {
   return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
 }
 
+function formatSrsInterval(intervalDays) {
+  const d = Number(intervalDays);
+  if (!Number.isFinite(d) || d <= 0) return '今日内';
+  if (d < 1) {
+    const hours = Math.max(1, Math.round(d * 24));
+    return `${hours} 小时后`;
+  }
+  return Number.isInteger(d) ? `${d} 天后` : `${Number(d.toFixed(1))} 天后`;
+}
+
+// 支持 flush() 立即落盘与 cancel() 取消的防抖包装器（切题、交卷、页面隐藏前零丢字）
+function createDebounced(fn, waitMs = 300) {
+  let timer = null;
+  let lastArgs = null;
+  const debounced = function (...args) {
+    lastArgs = args;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      const a = lastArgs;
+      lastArgs = null;
+      fn(...(a || []));
+    }, waitMs);
+  };
+  debounced.flush = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+      const a = lastArgs;
+      lastArgs = null;
+      fn(...(a || []));
+    }
+  };
+  debounced.cancel = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+      lastArgs = null;
+    }
+  };
+  return debounced;
+}
+
+// 旧版兼容哈希（仅用于校验并平滑迁移老版本机账号）
 function simpleHash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -235,6 +282,19 @@ function simpleHash(str) {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0).toString(16);
+}
+
+// 基于 Web Crypto SHA-256 的本机账号密码安全哈希（非 HTTPS 环境自动回退）
+async function hashPasswordSecure(email, password) {
+  const normalized = `uniquiz_v5_local_auth::${String(email || '').trim().toLowerCase()}::${String(password || '')}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
+      const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      return 'sha256:' + hex;
+    } catch (e) {}
+  }
+  return simpleHash(`${String(email || '').trim().toLowerCase()}::${String(password || '')}`);
 }
 
 function showToast(msg, type = 'info') {

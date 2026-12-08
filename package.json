@@ -1,6 +1,6 @@
 {
   "name": "uniquiz-v5",
-  "version": "5.2.0",
+  "version": "5.3.0",
   "private": true,
   "description": "UniQuiz · 大学全课程智能刷题库 V5（模块化离线优先版）",
   "scripts": {
