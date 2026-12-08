@@ -249,15 +249,16 @@ h1, h2, h3, .font-bold {
 html.dark .ios-top-shield {
   background-color: rgba(11, 15, 25, 0.76) !important;
 }
+/* Gemini 同款无模糊锐利渐隐顶栏：去掉整栏 backdrop-filter(blur+saturate) 导致的图标发虚与紫色光晕 */
 #global-header {
-  background-color: rgba(255, 255, 255, 0.76) !important;
-  -webkit-backdrop-filter: saturate(190%) blur(26px);
-  backdrop-filter: saturate(190%) blur(26px);
-  border-bottom-color: rgba(15, 23, 42, 0.07) !important;
+  background: linear-gradient(to bottom, #f8fafc 0%, rgba(248, 250, 252, 0.94) 74%, rgba(248, 250, 252, 0) 100%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom-color: transparent !important;
 }
 html.dark #global-header {
-  background-color: rgba(11, 15, 25, 0.76) !important;
-  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+  background: linear-gradient(to bottom, #090d16 0%, rgba(9, 13, 22, 0.94) 74%, rgba(9, 13, 22, 0) 100%) !important;
+  border-bottom-color: transparent !important;
 }
 
 /* iPad / 电脑端顶栏控件：统一圆润胶囊风格 */

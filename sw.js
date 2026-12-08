@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v5.30-p0-perf-srs-fix';
+const CACHE_NAME = 'uniquiz-pwa-v5.31-crisp-header';
 const CORE_ASSETS = [
   './',
   './index.html',
