@@ -4,29 +4,33 @@ function updateAccountBadge() {
   const lbl = document.getElementById('nav-account-label');
   const btn = document.getElementById('btn-account-entry');
   const dot = document.getElementById('nav-sync-dot');
-  if (!lbl || !btn) return;
+  if (!btn) return;
+  btn.className = 'header-glass-circle transition';
   if (state.auth && state.auth.email) {
     const customName = (state.prefs && state.prefs.displayName) ? String(state.prefs.displayName).trim() : '';
-    lbl.textContent = customName || '我的';
-    btn.title = state.auth.email;
-    btn.className = 'ml-0.5 px-2.5 py-1 rounded-full border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-xs font-semibold text-indigo-800 transition flex items-center gap-1.5 max-w-[96px] sm:max-w-[128px]';
+    if (lbl) lbl.textContent = customName || '我的';
+    const syncText = state.auth.mode === 'cloud'
+      ? ((typeof navigator !== 'undefined' && navigator.onLine === false) || state.syncStatus === 'error'
+          ? '云端离线/异常'
+          : state.syncStatus === 'syncing' ? '云端同步中' : '云端已连接')
+      : '本地模式';
+    btn.title = `${customName ? customName + ' · ' : ''}${state.auth.email}（${syncText}）`;
     if (dot) {
       if (state.auth.mode === 'cloud') {
         const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        const dotColor = isOffline || state.syncStatus === 'error'
-          ? 'bg-rose-500'
+        const dotState = isOffline || state.syncStatus === 'error'
+          ? 'dot-error'
           : state.syncStatus === 'syncing'
-            ? 'bg-amber-400 animate-pulse'
-            : 'bg-emerald-500';
-        dot.className = `w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`;
+            ? 'dot-syncing animate-pulse'
+            : 'dot-online';
+        dot.className = `nav-sync-dot-live ${dotState}`;
       } else {
         dot.className = 'hidden';
       }
     }
   } else {
-    lbl.textContent = '登录';
+    if (lbl) lbl.textContent = '登录';
     btn.title = '登录或注册账号';
-    btn.className = 'ml-0.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5 max-w-[96px] sm:max-w-[128px]';
     if (dot) dot.className = 'hidden';
   }
 }
@@ -677,52 +681,174 @@ function bindDashboardEvents() {
     });
   });
 
-  // Course Pointer Drag-to-Reorder on ⋮⋮ handle (iOS / iPadOS / Desktop safe)
+  // Silky Finger-Following Multi-Position Course Drag-to-Reorder with FLIP Animation
   const grid = document.getElementById('course-cards-grid');
   if (grid) {
     grid.querySelectorAll('[data-course-drag]').forEach(handle => {
       handle.addEventListener('pointerdown', (e) => {
+        if (e.button && e.button !== 0) return;
         e.preventDefault();
         const card = handle.closest('[data-course-card]');
         if (!card) return;
-        card.classList.add('course-card-dragging');
-        handle.setPointerCapture(e.pointerId);
 
-        const onMove = (mv) => {
-          const cards = [...grid.querySelectorAll('[data-course-card]')];
-          for (const other of cards) {
-            if (other === card) continue;
-            const rect = other.getBoundingClientRect();
-            const inX = mv.clientX >= rect.left && mv.clientX <= rect.right;
-            const inY = mv.clientY >= rect.top && mv.clientY <= rect.bottom;
-            if (inX && inY) {
-              const allNodes = [...grid.children];
-              const ci = allNodes.indexOf(card);
-              const oi = allNodes.indexOf(other);
-              if (ci < oi) grid.insertBefore(card, other.nextSibling);
-              else grid.insertBefore(card, other);
-              break;
+        const cardRect = card.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        let lastClientX = startX;
+        let lastClientY = startY;
+        let scrollRaf = null;
+        let ended = false;
+
+        // Create matching placeholder slot in grid
+        const placeholder = document.createElement('div');
+        placeholder.className = 'course-drop-placeholder apple-card';
+        placeholder.style.height = `${cardRect.height}px`;
+        grid.insertBefore(placeholder, card);
+
+        // Detach card to fixed floating layer so it follows finger 1:1
+        card.style.position = 'fixed';
+        card.style.left = `${cardRect.left}px`;
+        card.style.top = `${cardRect.top}px`;
+        card.style.width = `${cardRect.width}px`;
+        card.style.height = `${cardRect.height}px`;
+        card.style.margin = '0';
+        card.style.zIndex = '60';
+        card.style.pointerEvents = 'none';
+        card.style.transition = 'none';
+        card.style.transform = 'translate3d(0px, 0px, 0) scale(1.02)';
+        card.classList.add('course-card-floating');
+
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+
+        const flipMovePlaceholder = (moveFn) => {
+          const siblings = [...grid.querySelectorAll('[data-course-card]')].filter(el => el !== card);
+          const before = new Map(siblings.map(el => [el, el.getBoundingClientRect()]));
+          moveFn();
+          siblings.forEach(el => {
+            const b = before.get(el);
+            const a = el.getBoundingClientRect();
+            const ddx = b.left - a.left;
+            const ddy = b.top - a.top;
+            if (Math.abs(ddx) > 0.5 || Math.abs(ddy) > 0.5) {
+              el.style.transition = 'none';
+              el.style.transform = `translate3d(${ddx}px, ${ddy}px, 0)`;
+              el.getBoundingClientRect(); // force reflow
+              el.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+              el.style.transform = 'translate3d(0px, 0px, 0)';
+            }
+          });
+        };
+
+        const updatePlaceholderPosition = () => {
+          const dx = lastClientX - startX;
+          const dy = lastClientY - startY;
+          const cx = cardRect.left + cardRect.width / 2 + dx;
+          const cy = cardRect.top + cardRect.height / 2 + dy;
+
+          const siblings = [...grid.querySelectorAll('[data-course-card]')].filter(el => el !== card);
+          if (!siblings.length) return;
+
+          // Detect single-column vs multi-column grid
+          const isSingleCol = siblings.length < 2 || Math.abs(siblings[0].getBoundingClientRect().left - siblings[1].getBoundingClientRect().left) < 10;
+
+          if (isSingleCol) {
+            let insertBeforeEl = null;
+            for (const sib of siblings) {
+              const r = sib.getBoundingClientRect();
+              if (cy < r.top + r.height / 2) {
+                insertBeforeEl = sib;
+                break;
+              }
+            }
+            if (insertBeforeEl) {
+              if (placeholder.nextElementSibling !== insertBeforeEl) {
+                flipMovePlaceholder(() => grid.insertBefore(placeholder, insertBeforeEl));
+              }
+            } else {
+              if (grid.lastElementChild !== placeholder && !(grid.lastElementChild === card && placeholder.nextElementSibling === card)) {
+                flipMovePlaceholder(() => grid.appendChild(placeholder));
+              }
+            }
+          } else {
+            for (const sib of siblings) {
+              const r = sib.getBoundingClientRect();
+              if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
+                const nodes = [...grid.children].filter(el => el !== card);
+                const pi = nodes.indexOf(placeholder);
+                const si = nodes.indexOf(sib);
+                if (pi < si) {
+                  flipMovePlaceholder(() => grid.insertBefore(placeholder, sib.nextSibling));
+                } else if (pi > si) {
+                  flipMovePlaceholder(() => grid.insertBefore(placeholder, sib));
+                }
+                break;
+              }
             }
           }
         };
 
-        const onEnd = () => {
-          card.classList.remove('course-card-dragging');
-          handle.removeEventListener('pointermove', onMove);
-          handle.removeEventListener('pointerup', onEnd);
-          handle.removeEventListener('pointercancel', onEnd);
-          const visibleIds = [...grid.querySelectorAll('[data-course-card]')].map(el => el.dataset.courseCard);
-          const fullCur = getSortedCourses(state.courses).map(c => c.id);
-          const remaining = fullCur.filter(id => !visibleIds.includes(id));
-          state.prefs.courseOrder = [...visibleIds, ...remaining];
-          if (typeof touchPrefs === 'function') touchPrefs();
-          saveState();
-          render();
+        const autoScrollLoop = () => {
+          if (ended) return;
+          const edge = 96;
+          let delta = 0;
+          if (lastClientY < edge) delta = -Math.max(4, Math.round((edge - lastClientY) / 7));
+          else if (lastClientY > window.innerHeight - edge) delta = Math.max(4, Math.round((lastClientY - (window.innerHeight - edge)) / 7));
+          if (delta !== 0) {
+            window.scrollBy(0, delta);
+            updatePlaceholderPosition();
+          }
+          scrollRaf = requestAnimationFrame(autoScrollLoop);
+        };
+        scrollRaf = requestAnimationFrame(autoScrollLoop);
+
+        const preventTouchScroll = (te) => { te.preventDefault(); };
+        window.addEventListener('touchmove', preventTouchScroll, { passive: false });
+
+        const onMove = (mv) => {
+          if (ended) return;
+          lastClientX = mv.clientX;
+          lastClientY = mv.clientY;
+          const dx = lastClientX - startX;
+          const dy = lastClientY - startY;
+          card.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.02)`;
+          updatePlaceholderPosition();
         };
 
-        handle.addEventListener('pointermove', onMove);
-        handle.addEventListener('pointerup', onEnd);
-        handle.addEventListener('pointercancel', onEnd);
+        const onEnd = () => {
+          if (ended) return;
+          ended = true;
+          if (scrollRaf) cancelAnimationFrame(scrollRaf);
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onEnd);
+          window.removeEventListener('pointercancel', onEnd);
+          window.removeEventListener('touchmove', preventTouchScroll);
+
+          const targetRect = placeholder.getBoundingClientRect();
+          const finalDx = targetRect.left - cardRect.left;
+          const finalDy = targetRect.top - cardRect.top;
+          card.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease';
+          card.style.transform = `translate3d(${finalDx}px, ${finalDy}px, 0) scale(1)`;
+
+          setTimeout(() => {
+            card.classList.remove('course-card-floating');
+            card.removeAttribute('style');
+            if (placeholder.parentNode === grid) {
+              grid.insertBefore(card, placeholder);
+              placeholder.remove();
+            }
+            const visibleIds = [...grid.querySelectorAll('[data-course-card]')].map(el => el.dataset.courseCard);
+            const fullCur = getSortedCourses(state.courses).map(c => c.id);
+            const remaining = fullCur.filter(id => !visibleIds.includes(id));
+            state.prefs.courseOrder = [...visibleIds, ...remaining];
+            if (typeof touchPrefs === 'function') touchPrefs();
+            saveState();
+            render();
+          }, 185);
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onEnd);
+        window.addEventListener('pointercancel', onEnd);
       });
     });
   }

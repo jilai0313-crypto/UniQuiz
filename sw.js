@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v5.36-apple-home';
+const CACHE_NAME = 'uniquiz-pwa-v5.37-smooth-drag';
 const CORE_ASSETS = [
   './',
   './index.html',
