@@ -764,15 +764,18 @@ $$;
 
 grant execute on function public.subscribe_by_code(text) to authenticated;`;
 
+    const adminMode = isLoggedIn && isAdminUser();
+    if (tab === 'cloud' && !isLoggedIn) {
+      tab = 'login';
+    }
     const tabsHtml = isLoggedIn
       ? `<div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
            <button type="button" data-auth-tab="profile" class="px-3 py-1.5 rounded-lg ${tab === 'profile' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">当前账号</button>
-           <button type="button" data-auth-tab="cloud" class="px-3 py-1.5 rounded-lg ${tab === 'cloud' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">云端配置</button>
+           <button type="button" data-auth-tab="cloud" class="px-3 py-1.5 rounded-lg ${tab === 'cloud' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">${adminMode ? '管理与监控' : '云端配置'}</button>
          </div>`
       : `<div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
            <button type="button" data-auth-tab="login" class="px-3 py-1.5 rounded-lg ${tab === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">邮箱登录</button>
            <button type="button" data-auth-tab="register" class="px-3 py-1.5 rounded-lg ${tab === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">注册账号</button>
-           <button type="button" data-auth-tab="cloud" class="px-3 py-1.5 rounded-lg ${tab === 'cloud' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">云端配置</button>
          </div>`;
 
     let body = '';
@@ -794,7 +797,7 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
           <div class="flex flex-wrap gap-2">
             ${state.auth.mode === 'cloud'
               ? `<button type="button" id="btn-sync-now" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">立即同步云端</button>`
-              : `<button type="button" id="btn-goto-cloud" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">配置 Supabase 云同步</button>`}
+              : (adminMode ? `<button type="button" id="btn-goto-cloud" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">管理与云端配置</button>` : '')}
             <button type="button" id="btn-open-ai-cfg" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i> AI 助教配置</button>
           </div>
           <button type="button" id="btn-logout" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">退出 / 切换账号</button>
@@ -804,6 +807,20 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
             <input type="checkbox" id="chk-clear-ai-on-logout" class="rounded text-rose-600" />
             <span>退出时同时清除本机保存的 AI API Key（公用电脑推荐）</span>
           </label>
+        ` : ''}
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <div class="text-xs font-semibold text-slate-600">显示姓名 / 昵称（将显示在右上角胶囊中）</div>
+          <div class="flex gap-2">
+            <input type="text" id="profile-display-name" maxlength="12" value="${escapeHtml((state.prefs && state.prefs.displayName) || '')}" placeholder="输入姓名或昵称，如：小明" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none" />
+            <button type="button" id="btn-save-display-name" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0">保存姓名</button>
+          </div>
+        </div>
+        ${adminMode ? `
+          <div class="pt-1">
+            <button type="button" id="btn-enter-admin-panel" class="w-full py-2 px-3.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold flex items-center justify-center gap-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> 打开管理员监控与云端配置
+            </button>
+          </div>
         ` : ''}
         <div class="pt-3 border-t border-slate-100 space-y-2">
           <div class="text-xs font-semibold text-slate-600">修改当前账号密码</div>
@@ -835,25 +852,93 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
           <button type="button" id="btn-auth-submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">${isReg ? '注册并登录' : '登录账号'}</button>
         </div>
       `;
-    } else {
-      body = `
-        <div class="space-y-3 text-xs text-slate-600">
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">Supabase Project URL</label>
-            <input type="url" id="cloud-url" value="${escapeHtml(state.cloudConfig.url)}" placeholder="https://xxxxxxxx.supabase.co" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
-          </div>
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">Supabase Anon Public Key</label>
-            <input type="text" id="cloud-key" value="${escapeHtml(state.cloudConfig.anonKey)}" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div class="flex gap-1.5">
-              <button type="button" id="btn-copy-sql" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-semibold">复制 V5 建表 SQL</button>
-              <button type="button" id="btn-copy-cfg-link" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">复制新设备一键配置链接</button>
+    } else if (isLoggedIn) {
+      const ownCourses = state.courses.filter(c => isCourseOwner(c.id));
+      const sharedOwn = ownCourses.filter(c => {
+        const meta = state.bankMetaMap && state.bankMetaMap[c.id];
+        return meta && meta.visibility === 'code';
+      });
+      const pendingCnt = dirtyBankIds.size + deletedBankIds.size;
+      const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+      const isUsingBuiltInDefault = state.cloudConfig.url === DEFAULT_SUPABASE_URL && state.cloudConfig.anonKey === DEFAULT_SUPABASE_ANON_KEY;
+      // 非管理员如果当前使用的是内置默认云端，不向输入框回显默认密钥，彻底防止默认密钥泄露
+      const displayUrl = (adminMode || !isUsingBuiltInDefault) ? (state.cloudConfig.url || '') : '';
+      const displayKey = (adminMode || !isUsingBuiltInDefault) ? (state.cloudConfig.anonKey || '') : '';
+
+      const adminMonitorHtml = adminMode ? `
+          <!-- 管理员系统监控概览 -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-900 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4 text-indigo-600"></i> 管理员监控面板</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">${isOnline ? '在线 · ' + (state.cloudSchema || 'v5').toUpperCase() : '离线模式'}</span>
             </div>
-            <div class="flex gap-1.5">
-              <button type="button" id="btn-clear-cloud" class="px-2.5 py-1.5 rounded-lg text-slate-500">清除</button>
-              <button type="button" id="btn-save-cloud" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold">保存</button>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-2 rounded-lg bg-white border border-slate-200">
+                <div class="text-base font-bold text-slate-900">${ownCourses.length}</div>
+                <div class="text-[10px] text-slate-500">自有课程</div>
+              </div>
+              <div class="p-2 rounded-lg bg-white border border-slate-200">
+                <div class="text-base font-bold text-indigo-600">${sharedOwn.length}</div>
+                <div class="text-[10px] text-slate-500">共享中课程</div>
+              </div>
+              <div class="p-2 rounded-lg bg-white border border-slate-200">
+                <div class="text-base font-bold ${pendingCnt ? 'text-amber-600' : 'text-emerald-600'}">${pendingCnt}</div>
+                <div class="text-[10px] text-slate-500">待同步队列</div>
+              </div>
+            </div>
+            ${sharedOwn.length ? `
+              <div class="space-y-1 pt-1">
+                <div class="text-[11px] font-semibold text-slate-500">已开启共享的题库（点击复制分享码）：</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${sharedOwn.map(c => {
+                    const meta = state.bankMetaMap[c.id] || {};
+                    const code = meta.shareCode || meta.classCode || '';
+                    return `<button type="button" data-admin-copy-code="${escapeHtml(code)}" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-medium">${escapeHtml(c.name)} · <span class="font-mono font-bold">${escapeHtml(code)}</span></button>`;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button type="button" id="btn-admin-force-push" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">强制全量推送</button>
+              <button type="button" id="btn-admin-pull-now" class="px-3 py-1.5 rounded-lg bg-slate-200/70 hover:bg-slate-200 text-slate-700 font-semibold">立即拉取云端</button>
+              <button type="button" id="btn-copy-sql" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-semibold">复制 V5 建表 SQL</button>
+            </div>
+          </div>
+      ` : '';
+
+      body = `
+        <div class="space-y-4 text-xs text-slate-600">
+          ${adminMonitorHtml}
+
+          <!-- 受保护的个人云端配置（默认锁定+密码掩码，可解锁编辑并用小眼睛核对） -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-900">${adminMode ? '云端接口配置（默认锁定隐藏）' : '个人云端配置'}</span>
+              <button type="button" id="btn-toggle-cloud-unlock" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">解锁修改</button>
+            </div>
+            ${(!adminMode && isUsingBuiltInDefault) ? `<div class="text-[11px] text-slate-500 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">当前已接入默认云端服务（密钥已受保护隐藏）。如需改连你自己的 Supabase，点右上角「解锁修改」填写即可。</div>` : ''}
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Supabase Project URL</label>
+              <div class="relative flex items-center">
+                <input type="password" id="cloud-url" value="${escapeHtml(displayUrl)}" readonly placeholder="${(!adminMode && isUsingBuiltInDefault) ? '已使用受保护的默认云端（可解锁替换为自定义地址）' : 'https://xxxxxxxx.supabase.co'}" class="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 text-xs font-mono opacity-80" />
+                <button type="button" id="btn-eye-cloud-url" title="显示 / 隐藏" class="hidden absolute right-2 p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="eye" class="w-4 h-4"></i></button>
+              </div>
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Supabase Anon Public Key</label>
+              <div class="relative flex items-center">
+                <input type="password" id="cloud-key" value="${escapeHtml(displayKey)}" readonly placeholder="${(!adminMode && isUsingBuiltInDefault) ? '已隐藏保护（可解锁填写你自己的 Anon Key）' : 'sb_publishable_...'}" class="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 text-xs font-mono opacity-80" />
+                <button type="button" id="btn-eye-cloud-key" title="显示 / 隐藏" class="hidden absolute right-2 p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="eye" class="w-4 h-4"></i></button>
+              </div>
+            </div>
+            <div id="admin-cloud-actions" class="hidden flex-wrap items-center justify-between gap-2 pt-1">
+              ${adminMode
+                ? `<button type="button" id="btn-copy-cfg-link" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">复制新设备配置链接</button>`
+                : `<button type="button" id="btn-copy-sql" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-semibold">复制建表 SQL</button>`}
+              <div class="flex gap-1.5">
+                <button type="button" id="btn-clear-cloud" class="px-2.5 py-1.5 rounded-lg text-slate-500">恢复默认</button>
+                <button type="button" id="btn-save-cloud" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold">保存配置</button>
+              </div>
             </div>
           </div>
         </div>
@@ -863,6 +948,18 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
     openModal(`<div class="p-6 space-y-4 overflow-y-auto"><div class="flex items-center justify-between gap-2">${tabsHtml}<button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button></div>${body}</div>`);
     document.getElementById('modal-close-x').addEventListener('click', closeModal);
     document.querySelectorAll('[data-auth-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.authTab; renderAuthContent(); }));
+
+    document.getElementById('btn-save-display-name')?.addEventListener('click', () => {
+      const val = (document.getElementById('profile-display-name')?.value || '').trim().slice(0, 12);
+      state.prefs.displayName = val;
+      saveState();
+      if (typeof updateAccountBadge === 'function') updateAccountBadge();
+      showToast(val ? `右上角已更新为「${val}」` : '已恢复默认显示', 'success');
+    });
+    document.getElementById('btn-enter-admin-panel')?.addEventListener('click', () => {
+      tab = 'cloud';
+      renderAuthContent();
+    });
 
     const aiCfgBtn = document.getElementById('btn-open-ai-cfg');
     if (aiCfgBtn) aiCfgBtn.addEventListener('click', () => openAiConfigModal());
@@ -938,6 +1035,65 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
     if (gotoCloudBtn) gotoCloudBtn.addEventListener('click', () => { tab = 'cloud'; renderAuthContent(); });
     const copySqlBtn = document.getElementById('btn-copy-sql');
     if (copySqlBtn) copySqlBtn.addEventListener('click', () => copyText(sqlSnippet));
+
+    document.querySelectorAll('[data-admin-copy-code]').forEach(btn => {
+      btn.addEventListener('click', () => copyText(btn.dataset.adminCopyCode));
+    });
+    document.getElementById('btn-admin-force-push')?.addEventListener('click', async () => {
+      await pushToCloud(false, false, false, true);
+      renderAuthContent();
+    });
+    document.getElementById('btn-admin-pull-now')?.addEventListener('click', async () => {
+      await pullFromCloud();
+      showToast('已从云端拉取最新状态', 'success');
+      renderAuthContent();
+    });
+    const bindEyeToggle = (btnId, inpId, openType) => {
+      const btn = document.getElementById(btnId);
+      const inp = document.getElementById(inpId);
+      if (!btn || !inp) return;
+      btn.addEventListener('click', () => {
+        const show = inp.type === 'password';
+        inp.type = show ? openType : 'password';
+        btn.innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
+        if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
+      });
+    };
+    bindEyeToggle('btn-eye-cloud-url', 'cloud-url', 'url');
+    bindEyeToggle('btn-eye-cloud-key', 'cloud-key', 'text');
+
+    const unlockBtn = document.getElementById('btn-toggle-cloud-unlock');
+    if (unlockBtn) {
+      let unlocked = false;
+      unlockBtn.addEventListener('click', () => {
+        unlocked = !unlocked;
+        const urlInp = document.getElementById('cloud-url');
+        const keyInp = document.getElementById('cloud-key');
+        const eyeUrl = document.getElementById('btn-eye-cloud-url');
+        const eyeKey = document.getElementById('btn-eye-cloud-key');
+        const actBar = document.getElementById('admin-cloud-actions');
+        if (urlInp) {
+          urlInp.readOnly = !unlocked;
+          urlInp.classList.toggle('opacity-80', !unlocked);
+          if (!unlocked) urlInp.type = 'password';
+        }
+        if (keyInp) {
+          keyInp.readOnly = !unlocked;
+          keyInp.classList.toggle('opacity-80', !unlocked);
+          if (!unlocked) keyInp.type = 'password';
+        }
+        if (eyeUrl) {
+          eyeUrl.classList.toggle('hidden', !unlocked);
+          if (!unlocked) { eyeUrl.innerHTML = '<i data-lucide="eye" class="w-4 h-4"></i>'; if (window.lucide) window.lucide.createIcons({ nodes: [eyeUrl] }); }
+        }
+        if (eyeKey) {
+          eyeKey.classList.toggle('hidden', !unlocked);
+          if (!unlocked) { eyeKey.innerHTML = '<i data-lucide="eye" class="w-4 h-4"></i>'; if (window.lucide) window.lucide.createIcons({ nodes: [eyeKey] }); }
+        }
+        if (actBar) { actBar.classList.toggle('hidden', !unlocked); actBar.classList.toggle('flex', unlocked); }
+        unlockBtn.textContent = unlocked ? '重新锁定' : '解锁修改';
+      });
+    }
     const copyCfgBtn = document.getElementById('btn-copy-cfg-link');
     if (copyCfgBtn) copyCfgBtn.addEventListener('click', () => {
       const u = document.getElementById('cloud-url').value.trim();

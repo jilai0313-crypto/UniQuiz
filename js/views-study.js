@@ -3,17 +3,31 @@
 function updateAccountBadge() {
   const lbl = document.getElementById('nav-account-label');
   const btn = document.getElementById('btn-account-entry');
+  const dot = document.getElementById('nav-sync-dot');
   if (!lbl || !btn) return;
   if (state.auth && state.auth.email) {
-    const shortName = state.auth.email.split('@')[0];
-    const dot = state.auth.mode === 'cloud'
-      ? (state.syncStatus === 'syncing' ? '·同步' : state.syncStatus === 'error' ? '·离线' : '·云')
-      : '';
-    lbl.textContent = shortName + dot;
-    btn.className = 'ml-0.5 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-xs font-semibold text-indigo-800 transition flex items-center gap-1.5 max-w-[120px] sm:max-w-[160px]';
+    const customName = (state.prefs && state.prefs.displayName) ? String(state.prefs.displayName).trim() : '';
+    lbl.textContent = customName || '我的';
+    btn.title = state.auth.email;
+    btn.className = 'ml-0.5 px-2.5 py-1 rounded-full border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-xs font-semibold text-indigo-800 transition flex items-center gap-1.5 max-w-[96px] sm:max-w-[128px]';
+    if (dot) {
+      if (state.auth.mode === 'cloud') {
+        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        const dotColor = isOffline || state.syncStatus === 'error'
+          ? 'bg-rose-500'
+          : state.syncStatus === 'syncing'
+            ? 'bg-amber-400 animate-pulse'
+            : 'bg-emerald-500';
+        dot.className = `w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`;
+      } else {
+        dot.className = 'hidden';
+      }
+    }
   } else {
-    lbl.textContent = '邮箱登录';
-    btn.className = 'ml-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5 max-w-[120px] sm:max-w-[160px]';
+    lbl.textContent = '登录';
+    btn.title = '登录或注册账号';
+    btn.className = 'ml-0.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5 max-w-[96px] sm:max-w-[128px]';
+    if (dot) dot.className = 'hidden';
   }
 }
 

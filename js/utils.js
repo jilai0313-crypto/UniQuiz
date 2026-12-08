@@ -11,6 +11,19 @@ const DIRTY_SYNC_KEY = 'uniquiz_v5_dirty_sync_2026';
 const DEFAULT_SUPABASE_URL = 'https://asqzjbrawkujzwbmoqyj.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_PkJ9CLllZOWN8ovkET1cCA_K-Xle1wN';
 
+// 管理员账号白名单（支持完整邮箱或 6 位以上邮箱前缀，仅管理员登录后可见「管理与监控」与云端配置）
+const ADMIN_EMAILS = ['2257482'];
+
+function isAdminUser() {
+  const email = String((typeof state !== 'undefined' && state.auth && state.auth.email) || '').trim().toLowerCase();
+  if (!email) return false;
+  return ADMIN_EMAILS.some(entry => {
+    const a = String(entry || '').trim().toLowerCase();
+    if (!a) return false;
+    return a.includes('@') ? email === a : (a.length >= 6 && email.startsWith(a));
+  });
+}
+
 const TYPE_META = {
   single_choice: { label: '单选题', color: 'bg-blue-50 text-blue-700 border-blue-200' },
   multi_choice:  { label: '多选题', color: 'bg-violet-50 text-violet-700 border-violet-200' },

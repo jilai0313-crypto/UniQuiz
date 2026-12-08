@@ -42,7 +42,8 @@ let state = {
     dailyGoal: 30,
     splitScratchpad: false,
     pencilOnly: false,
-    examObjectiveOnly: true
+    examObjectiveOnly: true,
+    displayName: ''
   },
   activeView: 'dashboard',
   dashTab: 'quick', // 'quick' | 'exam'
