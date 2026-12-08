@@ -214,7 +214,7 @@ html.dark .text-indigo-600 {
 .max-w-\[96px\]{max-width:96px}
 #global-header {
   top: 0 !important;
-  padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
   background-color: #ffffff !important;
   background-image: none !important;
   -webkit-backdrop-filter: none !important;
