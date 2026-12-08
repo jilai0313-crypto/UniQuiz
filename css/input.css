@@ -249,16 +249,28 @@ h1, h2, h3, .font-bold {
 html.dark .ios-top-shield {
   background-color: rgba(11, 15, 25, 0.76) !important;
 }
-/* Gemini 同款无模糊锐利渐隐顶栏：去掉整栏 backdrop-filter(blur+saturate) 导致的图标发虚与紫色光晕 */
+/* Gemini 同款无模糊锐利渐隐顶栏：彻底消除顶栏底边线、.bg-white 透底与 iOS 顶部 1px 亚像素缝隙 */
 #global-header {
-  background: linear-gradient(to bottom, #f8fafc 0%, rgba(248, 250, 252, 0.94) 74%, rgba(248, 250, 252, 0) 100%) !important;
+  top: -1px !important;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 1px) !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(to bottom, #f8fafc 0%, rgba(248, 250, 252, 0.94) 74%, rgba(248, 250, 252, 0) 100%) !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  border-bottom-color: transparent !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
 }
 html.dark #global-header {
-  background: linear-gradient(to bottom, #090d16 0%, rgba(9, 13, 22, 0.94) 74%, rgba(9, 13, 22, 0) 100%) !important;
-  border-bottom-color: transparent !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(to bottom, #090d16 0%, rgba(9, 13, 22, 0.94) 74%, rgba(9, 13, 22, 0) 100%) !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+/* iOS 26 独立 Web App 顶部系统渐进模糊带比 safe-area-inset-top 多延伸约 12-14px，下移顶栏避开系统模糊区 */
+@media (display-mode: standalone) {
+  #global-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 14px) !important;
+  }
 }
 
 /* iPad / 电脑端顶栏控件：统一圆润胶囊风格 */
@@ -405,4 +417,33 @@ html.dark .bg-indigo-50\/70 {
 }
 html.dark .text-indigo-600 {
   color: #a5b4fc !important;
+}
+
+/* 修复深色模式 AI 助教与隐私说明框发白，以及 iOS 独立应用输入框长按无法复制粘贴 */
+html.dark .bg-indigo-50\/40,
+html.dark .bg-indigo-50\/50,
+html.dark .bg-indigo-50\/80 {
+  background-color: rgba(49, 46, 129, 0.28) !important;
+}
+html.dark .bg-emerald-50\/50 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+input, textarea {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+
+/* 修复移动端下拉框与输入框被长课程名撑出卡片右边缘 */
+@media (max-width: 768px) {
+  select,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  select {
+    width: 100% !important;
+    text-overflow: ellipsis;
+  }
 }

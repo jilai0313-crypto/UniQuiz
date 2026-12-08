@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v5.31-crisp-header';
+const CACHE_NAME = 'uniquiz-pwa-v5.35-mobile-ui-fix';
 const CORE_ASSETS = [
   './',
   './index.html',
