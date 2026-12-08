@@ -212,6 +212,12 @@ html.dark .text-indigo-600 {
 .w-1\.5{width:0.375rem}
 .bg-amber-400{background-color:rgb(251 191 36)}
 .max-w-\[96px\]{max-width:96px}
+#global-header,
+html.dark #global-header {
+  border-bottom: none !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+}
 @media (display-mode: standalone) {
   #global-header {
     padding-top: calc(env(safe-area-inset-top, 0px) + 14px) !important;
