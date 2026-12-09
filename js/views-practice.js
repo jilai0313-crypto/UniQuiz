@@ -159,7 +159,7 @@ function renderPractice() {
             ${statusTag}
           </button>
           ${(!showSolution && q.type !== 'true_false') ? `
-            <button type="button" data-elim-orig="${origIdx}" title="${isEliminated ? '恢复选项' : '排除该干扰项'}" class="w-10 rounded-xl border border-transparent hover:border-slate-200 text-slate-300 hover:text-slate-500 transition flex items-center justify-center shrink-0">
+            <button type="button" data-elim-orig="${origIdx}" title="${isEliminated ? '恢复选项' : '排除该干扰项'} (Shift+${displayIdx + 1})" class="w-10 rounded-xl border border-transparent hover:border-slate-200 text-slate-300 hover:text-slate-500 transition flex items-center justify-center shrink-0">
               <i data-lucide="${isEliminated ? 'rotate-ccw' : 'x'}" class="w-3.5 h-3.5"></i>
             </button>
           ` : ''}
@@ -243,9 +243,9 @@ function renderPractice() {
             ${kps.length ? `勾选下方你想到的采分点（已命中 ${ans.checkedKeyPoints.length}/${kps.length}），确认掌握度：` : '对照参考答案评估你的掌握度：'}
           </div>
           <div class="flex flex-wrap gap-2">
-            <button type="button" data-self-grade="mastered" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold ${hitRatio !== null && hitRatio >= 0.8 ? 'ring-2 ring-offset-1 ring-emerald-400' : ''}">完全掌握</button>
-            <button type="button" data-self-grade="partial" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold ${hitRatio !== null && hitRatio > 0 && hitRatio < 0.8 ? 'ring-2 ring-offset-1 ring-amber-400' : ''}">漏了要点（入错题）</button>
-            <button type="button" data-self-grade="missed" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold ${hitRatio === 0 ? 'ring-2 ring-offset-1 ring-rose-400' : ''}">不会（入错题）</button>
+            <button type="button" data-self-grade="mastered" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1 ${hitRatio !== null && hitRatio >= 0.8 ? 'ring-2 ring-offset-1 ring-emerald-400' : ''}">完全掌握<kbd class="uq-kbd-mini">1</kbd></button>
+            <button type="button" data-self-grade="partial" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold inline-flex items-center gap-1 ${hitRatio !== null && hitRatio > 0 && hitRatio < 0.8 ? 'ring-2 ring-offset-1 ring-amber-400' : ''}">漏了要点（入错题）<kbd class="uq-kbd-mini">2</kbd></button>
+            <button type="button" data-self-grade="missed" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1 ${hitRatio === 0 ? 'ring-2 ring-offset-1 ring-rose-400' : ''}">不会（入错题）<kbd class="uq-kbd-mini">3</kbd></button>
           </div>
         </div>
       `;
@@ -253,7 +253,7 @@ function renderPractice() {
       statusBanner = `
         <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold flex flex-wrap items-center justify-between gap-2 mb-4">
           <span class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i> 回答正确！${ans.durationSec ? `<span class="text-xs font-normal opacity-75">(${ans.durationSec}秒)</span>` : ''}</span>
-          ${state.session.autoNextPending ? `<button type="button" id="btn-cancel-autonext" class="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">停住看解析</button>` : ''}
+          ${state.session.autoNextPending ? `<button type="button" id="btn-cancel-autonext" title="暂停自动跳转 (P)" class="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 inline-flex items-center gap-1">停住看解析<kbd class="uq-kbd-mini">P</kbd></button>` : ''}
         </div>
       `;
     } else if (!state.session.studyMode && ans.isCorrect === false) {
@@ -300,9 +300,9 @@ function renderPractice() {
               ${rec.examCompressed ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold" title="临近考期已自动缩短复习间隔，避免排到考试之后">⚡考前冲刺排期</span>` : ''}
             </span>
             <div class="flex items-center gap-1.5">
-              <button type="button" data-srs-rate="5" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700 font-medium">秒杀</button>
-              <button type="button" data-srs-rate="4" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-indigo-700 font-medium">掌握</button>
-              <button type="button" data-srs-rate="3" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-amber-700 font-medium">模糊</button>
+              <button type="button" data-srs-rate="5" title="标记秒杀 (快捷键 1)" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700 font-medium inline-flex items-center">秒杀<kbd class="uq-kbd-mini">1</kbd></button>
+              <button type="button" data-srs-rate="4" title="标记掌握 (快捷键 2)" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-indigo-700 font-medium inline-flex items-center">掌握<kbd class="uq-kbd-mini">2</kbd></button>
+              <button type="button" data-srs-rate="3" title="标记模糊 (快捷键 3)" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-amber-700 font-medium inline-flex items-center">模糊<kbd class="uq-kbd-mini">3</kbd></button>
             </div>
           </div>
         ` : ''}
@@ -311,15 +311,15 @@ function renderPractice() {
         <div class="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" id="btn-ask-ai-tutor" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition inline-flex items-center gap-1.5">
             <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            <span>${aiExplainText ? (isAiOpen ? '收起 AI 助教讲解' : '查看 AI 助教讲解') : '✨ AI 深度剖析错因'}</span>
+            <span>${aiExplainText ? (isAiOpen ? '收起 AI 助教讲解' : '查看 AI 助教讲解') : '✨ AI 深度剖析错因'}</span><kbd class="uq-kbd-mini">I</kbd>
           </button>
           <button type="button" id="btn-copy-ai-tutor-prompt" title="无需 API Key，一键复制本题与你的错选去任意大模型提问" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition inline-flex items-center gap-1">
-            <i data-lucide="copy" class="w-3.5 h-3.5"></i> 复制答疑提问词
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> 复制答疑提问词<kbd class="uq-kbd-mini">Y</kbd>
           </button>
           ${isCodingQuestion(q, course) ? `
             <button type="button" id="btn-toggle-pyrunner" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition inline-flex items-center gap-1.5">
               <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
-              <span>${state.pyRunner.openQid === q.id ? '收起代码编译器' : '▶ 运行代码 / 编译器'}</span>
+              <span>${state.pyRunner.openQid === q.id ? '收起代码编译器' : '▶ 运行代码 / 编译器'}</span><kbd class="uq-kbd-mini">X</kbd>
             </button>
           ` : ''}
         </div>
@@ -358,7 +358,7 @@ function renderPractice() {
 
         <div class="mt-3.5">
           <label class="text-xs font-semibold text-slate-500 flex items-center gap-1.5 mb-1">
-            <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i> 个人笔记（私有自动保存）
+            <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i> 个人笔记（私有自动保存）<span class="hidden md:inline text-[11px] font-normal text-slate-400 ml-1">按 N 聚焦 · Esc 退出</span>
           </label>
           <textarea id="personal-note-input" rows="2" placeholder="记下易错点、口诀或推导..." class="w-full p-2.5 rounded-xl border border-slate-200 text-sm bg-white outline-none resize-y">${escapeHtml(q.note || '')}</textarea>
         </div>
@@ -424,7 +424,7 @@ function renderPractice() {
             <div class="flex items-center gap-1.5 shrink-0 text-xs">
               <button type="button" id="btn-toggle-split-scratch" title="iPad/大屏分屏演草板 (快捷键 D)" class="hidden lg:inline-flex px-2.5 py-1.5 rounded-lg border text-xs font-medium items-center gap-1 transition ${isSplit ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
                 <i data-lucide="columns-2" class="w-3.5 h-3.5"></i>
-                <span>${isSplit ? '关闭分屏' : '分屏草稿'}</span>
+                <span>${isSplit ? '关闭分屏' : '分屏草稿'}</span><kbd class="uq-kbd-mini">D</kbd>
               </button>
               <button type="button" id="btn-open-scratchpad" title="悬浮草稿纸（按题自动记忆草稿）" class="p-2 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 flex items-center gap-1 ${isSplit ? 'lg:hidden' : ''}">
                 <i data-lucide="pencil-line" class="w-3.5 h-3.5"></i>
@@ -433,14 +433,18 @@ function renderPractice() {
               ${state.session.isExam ? `
                 <button type="button" id="btn-finish-exam" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold">交卷</button>
               ` : `
-                <button type="button" id="btn-toggle-settings" title="刷题设置" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 ${state.session.showSettings ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
+                <button type="button" id="btn-toggle-settings" title="刷题设置 (B)" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 ${state.session.showSettings ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
                   <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
                   <span class="hidden sm:inline">设置</span>
                 </button>
               `}
-              <button type="button" id="btn-toggle-nav" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 ${state.session.showNav ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
+              <button type="button" id="btn-toggle-nav" title="答题卡 (G)" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 ${state.session.showNav ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
                 <i data-lucide="grid-2x2" class="w-3.5 h-3.5"></i>
-                <span>${state.session.showNav ? '收起' : '答题卡'}</span>
+                <span>${state.session.showNav ? '收起' : '答题卡'}</span><kbd class="uq-kbd-mini">G</kbd>
+              </button>
+              <button type="button" id="btn-open-shortcuts" title="平板 / 外接键盘快捷键指南 (?)" class="hidden md:inline-flex px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-indigo-600 hover:border-indigo-200 text-xs font-medium items-center gap-1 transition">
+                <i data-lucide="keyboard" class="w-3.5 h-3.5"></i>
+                <kbd class="uq-kbd-mini !ml-0">?</kbd>
               </button>
             </div>
           </div>
@@ -497,7 +501,7 @@ function renderPractice() {
               <button type="button" id="btn-toggle-flag" title="标记存疑 (M)" class="w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.flagged ? 'bg-amber-50 border-amber-300 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-600'}">
                 <i data-lucide="flag" class="w-4 h-4"></i>
               </button>
-              <button type="button" id="btn-toggle-wrong" title="错题本" class="w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.inWrongBook ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-rose-600'}">
+              <button type="button" id="btn-toggle-wrong" title="加入/移出错题本 (W)" class="w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.inWrongBook ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-rose-600'}">
                 <i data-lucide="bookmark-x" class="w-4 h-4"></i>
               </button>
               <button type="button" id="btn-toggle-fav" title="收藏 (S)" class="w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.favorite ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-500'}">
@@ -515,16 +519,26 @@ function renderPractice() {
 
         <div class="pt-1 pb-6 flex items-center justify-between gap-3">
           <button type="button" id="btn-prev-q" ${state.session.index === 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-medium text-slate-700 disabled:opacity-40 transition flex items-center gap-1 shadow-sm">
-            <i data-lucide="chevron-left" class="w-4 h-4"></i> 上一题
+            <i data-lucide="chevron-left" class="w-4 h-4"></i> 上一题<kbd class="uq-kbd-mini">←</kbd>
           </button>
-          <span class="text-[11px] text-slate-400 hidden md:inline">妙控键盘：1-4 选 · Enter 交 · ←/→ 切题 · D 分屏草稿 · M 存疑 · G 答题卡</span>
+          <button type="button" id="btn-open-shortcuts-footer" class="uq-shortcut-pill" title="点击或按 ? 查看全部快捷键">
+            <span><kbd class="uq-kbd-mini !ml-0 mr-0.5">1-4</kbd>选</span>
+            <span>·</span>
+            <span><kbd class="uq-kbd-mini !ml-0 mr-0.5">⇧1-4</kbd>排除</span>
+            <span>·</span>
+            <span><kbd class="uq-kbd-mini !ml-0 mr-0.5">I</kbd>AI</span>
+            <span>·</span>
+            <span><kbd class="uq-kbd-mini !ml-0 mr-0.5">N</kbd>笔记</span>
+            <span>·</span>
+            <span class="font-semibold text-indigo-600 dark:text-indigo-400">全部快捷键 <kbd class="uq-kbd-mini !ml-0">?</kbd></span>
+          </button>
           ${isLast && !state.session.isExam ? `
             <button type="button" id="btn-complete-session" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center gap-1 shadow-sm">
               完成并结算 <i data-lucide="check" class="w-4 h-4"></i>
             </button>
           ` : `
             <button type="button" id="btn-next-q" ${isLast ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold disabled:opacity-40 transition flex items-center gap-1 shadow-sm">
-              下一题 <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              下一题<kbd class="uq-kbd-mini">→</kbd> <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
           `}
         </div>
@@ -965,6 +979,8 @@ function bindPracticeEvents() {
   });
   document.getElementById('btn-inline-edit-q')?.addEventListener('click', () => { cancelAutoNext(); openQuestionModal(q); });
 
+  document.getElementById('btn-open-shortcuts')?.addEventListener('click', () => { if (typeof openShortcutsModal === 'function') openShortcutsModal(); });
+  document.getElementById('btn-open-shortcuts-footer')?.addEventListener('click', () => { if (typeof openShortcutsModal === 'function') openShortcutsModal(); });
   document.getElementById('btn-prev-q')?.addEventListener('click', () => goQuestion(-1));
   document.getElementById('btn-next-q')?.addEventListener('click', () => goQuestion(1));
   document.getElementById('btn-complete-session')?.addEventListener('click', () => { cancelAutoNext(); if (typeof flushPendingSave === 'function') flushPendingSave(); state.session.sessionCompleted = true; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });

@@ -1384,38 +1384,184 @@ function render() {
   }
 })();
 
-// ==================== 键盘快捷键、导航绑定与启动生命周期 ====================
+// ==================== 键盘快捷键（v6.2 平板/妙控键盘全能模式）、导航绑定与启动生命周期 ====================
 document.addEventListener('keydown', e => {
   if (e.isComposing || e.keyCode === 229) return;
-  if (state.activeView !== 'practice' || state.session.sessionCompleted || state.session.examFinished) return;
   const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  const isEditing = (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable));
+  const code = e.code || '';
+  const lk = (e.key || '').toLowerCase();
 
+  // 1. 输入框内的便捷控制：Esc 瞬间退出焦点回到键盘流；⌘/Ctrl+Enter 提交/运行/保存
+  if (isEditing) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.target.blur();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      const tid = e.target.id || '';
+      if (tid === 'pyrunner-code') {
+        e.preventDefault();
+        document.getElementById('btn-run-pycode')?.click();
+      } else if (tid === 'short-answer-input') {
+        e.preventDefault();
+        document.getElementById('btn-submit-answer')?.click() || document.getElementById('btn-reveal-short')?.click();
+      } else if (tid === 'personal-note-input') {
+        e.preventDefault();
+        e.target.blur();
+        if (typeof showToast === 'function') showToast('笔记已保存', 'success');
+      }
+    }
+    return;
+  }
+
+  // 2. 全局 Esc：依次关闭底部抽屉 -> 弹窗 -> 悬浮草稿 -> 答题卡/设置 -> 暂停自动跳下题
+  if (e.key === 'Escape') {
+    const sheet = document.getElementById('uq-course-type-sheet');
+    if (sheet && sheet.classList.contains('open')) {
+      e.preventDefault();
+      if (typeof closeCourseTypeSheet === 'function') closeCourseTypeSheet();
+      else sheet.querySelector('[data-close-sheet]')?.click();
+      return;
+    }
+    const modalRoot = document.getElementById('modal-root');
+    if (modalRoot && !modalRoot.classList.contains('hidden')) {
+      e.preventDefault();
+      if (typeof closeModal === 'function') closeModal();
+      return;
+    }
+    const scratchOverlay = document.getElementById('scratchpad-overlay');
+    if (scratchOverlay && !scratchOverlay.classList.contains('hidden')) {
+      e.preventDefault();
+      if (typeof closeScratchpad === 'function') closeScratchpad();
+      return;
+    }
+    if (state.activeView === 'practice') {
+      if (state.session.showNav || state.session.showSettings) {
+        e.preventDefault();
+        state.session.showNav = false;
+        state.session.showSettings = false;
+        render();
+        return;
+      }
+      if (state.session.autoNextPending) {
+        e.preventDefault();
+        document.getElementById('btn-cancel-autonext')?.click();
+        return;
+      }
+    }
+    return;
+  }
+
+  // 3. 全局快捷键速查表：? 或 ⌘/Ctrl + /
+  if ((e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) || ((e.metaKey || e.ctrlKey) && (e.key === '/' || code === 'Slash'))) {
+    e.preventDefault();
+    if (typeof openShortcutsModal === 'function') openShortcutsModal();
+    return;
+  }
+
+  // 4. 全局页面与主题切换（Option/Alt 组合，使用 e.code 兼容 macOS/iPadOS 特殊字符）
+  if (e.altKey && !e.metaKey && !e.ctrlKey) {
+    const navMap = { Digit1: 'dashboard', Digit2: 'practice', Digit3: 'wrong', Digit4: 'bank' };
+    if (navMap[code]) {
+      e.preventDefault();
+      const targetBtn = document.querySelector(`[data-nav="${navMap[code]}"]`);
+      if (targetBtn) targetBtn.click();
+      return;
+    }
+    if (code === 'KeyT') {
+      e.preventDefault();
+      document.getElementById('btn-theme-toggle')?.click();
+      return;
+    }
+  }
+
+  // 若有弹窗或底部抽屉打开，拦截刷题区单键快捷键
+  const modalRoot = document.getElementById('modal-root');
+  if (modalRoot && !modalRoot.classList.contains('hidden')) return;
+  const sheet = document.getElementById('uq-course-type-sheet');
+  if (sheet && sheet.classList.contains('open')) return;
+
+  // 5. 刷题页专属快捷键
+  if (state.activeView !== 'practice' || state.session.sessionCompleted || state.session.examFinished) return;
   const qid = state.session.queue[state.session.index];
   const q = state.questions.find(item => item.id === qid);
   if (!q) return;
   const ans = ensureSessionAnswer(qid);
+  const showSolution = state.session.studyMode ? (!state.prefs.flashcardHideAnswer || ans.revealedFlashcard) : (!state.session.isExam && ans.submitted);
 
-  if (e.key === 'ArrowRight') { goQuestion(1); return; }
-  if (e.key === 'ArrowLeft') { goQuestion(-1); return; }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoScratchStroke(); return; }
-  const lk = e.key.toLowerCase();
-  if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+  // 撤销演草板
+  if ((e.metaKey || e.ctrlKey) && lk === 'z') { e.preventDefault(); undoScratchStroke(); return; }
+
+  // 切题：←/→ 或 J/K
+  if (e.key === 'ArrowRight' || (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && lk === 'j')) { goQuestion(1); return; }
+  if (e.key === 'ArrowLeft' || (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && lk === 'k')) { goQuestion(-1); return; }
+
+  // 题型筛选栏左右切换：[ / ]
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && (code === 'BracketLeft' || code === 'BracketRight')) {
+    const chips = Array.from(document.querySelectorAll('[data-practice-switch-type]'));
+    if (chips.length > 1) {
+      e.preventDefault();
+      const curIdx = Math.max(0, chips.findIndex(c => c.classList.contains('active')));
+      const nextIdx = code === 'BracketRight' ? (curIdx + 1) % chips.length : (curIdx - 1 + chips.length) % chips.length;
+      chips[nextIdx].click();
+    }
+    return;
+  }
+
+  // Shift + 1~6：排除 / 恢复干扰项（使用 e.code 兼容 Shift 后的符号）
+  if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && /^Digit[1-6]$/.test(code)) {
+    const num = Number(code.slice(5));
+    const order = getOptionOrder(q, ans);
+    if (!showSolution && q.type !== 'true_false' && num >= 1 && num <= order.length) {
+      e.preventDefault();
+      const origIdx = order[num - 1];
+      document.querySelector(`[data-elim-orig="${origIdx}"]`)?.click();
+    }
+    return;
+  }
+
+  // 单键功能（无修饰键）
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
     if (lk === 'd') {
       if (window.innerWidth >= 1024) { state.prefs.splitScratchpad = !state.prefs.splitScratchpad; if (typeof touchPrefs === 'function') touchPrefs(); saveState(); render(); }
       else openScratchpad();
       return;
     }
-    if (lk === 'g') { state.session.showNav = !state.session.showNav; render(); return; }
+    if (lk === 'g') { state.session.showNav = !state.session.showNav; if (state.session.showNav) state.session.showSettings = false; render(); return; }
+    if (lk === 'b') { if (!state.session.isExam) { state.session.showSettings = !state.session.showSettings; if (state.session.showSettings) state.session.showNav = false; render(); } return; }
     if (lk === 'm') { document.getElementById('btn-toggle-flag')?.click(); return; }
+    if (lk === 'w') { document.getElementById('btn-toggle-wrong')?.click(); return; }
     if (lk === 's') { document.getElementById('btn-toggle-fav')?.click(); return; }
     if (lk === 'e') { document.getElementById('btn-inline-edit-q')?.click(); return; }
+    if (lk === 'i') { const btn = document.getElementById('btn-ask-ai-tutor'); if (btn) { e.preventDefault(); btn.click(); } return; }
+    if (lk === 'y') { const btn = document.getElementById('btn-copy-ai-tutor-prompt'); if (btn) { e.preventDefault(); btn.click(); } return; }
+    if (lk === 'x') { const btn = document.getElementById('btn-toggle-pyrunner'); if (btn) { e.preventDefault(); btn.click(); } return; }
+    if (lk === 'p') { const btn = document.getElementById('btn-cancel-autonext'); if (btn) { e.preventDefault(); btn.click(); } return; }
+    if (lk === 'n') {
+      const noteEl = document.getElementById('personal-note-input');
+      if (noteEl) {
+        e.preventDefault();
+        noteEl.focus();
+        noteEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
     if (lk === 'c' && state.prefs.splitScratchpad) { clearScratchStrokes(); showToast('已清空本题演草板', 'info'); return; }
   }
 
+  // Enter / Space：闪卡揭晓 / 提交 / 下一题
   if (e.key === 'Enter' || e.key === ' ') {
     if (state.session.studyMode && state.prefs.flashcardHideAnswer && !ans.revealedFlashcard) {
       e.preventDefault(); ans.revealedFlashcard = true; render(); return;
+    }
+    if (e.key === ' ') {
+      if (showSolution) {
+        e.preventDefault();
+        goQuestion(1);
+      }
+      return;
     }
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -1427,7 +1573,18 @@ document.addEventListener('keydown', e => {
     return;
   }
 
-  if ((!ans.submitted || state.session.isExam) && !state.session.studyMode) {
+  // 数字键 1~3 在解析已展示时：直接触发主观题自评或艾宾浩斯掌握度评分（Anki 式流畅闭环）
+  if (showSolution && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && ['1', '2', '3'].includes(e.key)) {
+    const sgMap = { '1': 'mastered', '2': 'partial', '3': 'missed' };
+    const sgBtn = document.querySelector(`[data-self-grade="${sgMap[e.key]}"]`);
+    if (sgBtn) { e.preventDefault(); sgBtn.click(); return; }
+    const srsMap = { '1': '5', '2': '4', '3': '3' };
+    const srsBtn = document.querySelector(`[data-srs-rate="${srsMap[e.key]}"]`);
+    if (srsBtn) { e.preventDefault(); srsBtn.click(); return; }
+  }
+
+  // 未交卷/作答中：1~6 选答案，T/F 判断题
+  if ((!ans.submitted || state.session.isExam) && !state.session.studyMode && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
     const order = getOptionOrder(q, ans);
     if (q.type === 'true_false') {
       if (e.key === '1' || lk === 't') { ans.userChoice = [0]; if (!state.session.isExam && state.prefs.instantGrade) submitCurrentQuestion(); else render(); }

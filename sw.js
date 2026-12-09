@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v6.1.4-overflow-fix';
+const CACHE_NAME = 'uniquiz-pwa-v6.2-keyboard-pro';
 const CORE_ASSETS = [
   './',
   './index.html',

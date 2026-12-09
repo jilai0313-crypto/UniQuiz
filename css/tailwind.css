@@ -571,3 +571,100 @@ button:not(:disabled), [role="button"] {
   -webkit-overflow-scrolling: touch;
   padding: 2px 0;
 }
+
+/* ==================== UniQuiz v6.2 iPad / 妙控键盘快捷键视觉键帽 ==================== */
+.uq-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #334155;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1.5px 0 rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+}
+html.dark .uq-kbd {
+  color: #e2e8f0;
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  border-color: rgba(148, 163, 184, 0.35);
+  box-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.uq-kbd-mini {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4px;
+  margin-left: 3px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.72;
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .uq-kbd-mini { display: inline-flex; }
+}
+html.dark .uq-kbd-mini {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+.uq-shortcut-pill {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  font-size: 11px;
+  color: #64748b;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  cursor: pointer;
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 768px) {
+  .uq-shortcut-pill { display: inline-flex; }
+}
+.uq-shortcut-pill:hover {
+  background: #ffffff;
+  border-color: #a5b4fc;
+  color: #4f46e5;
+}
+.uq-shortcut-pill:active { transform: scale(0.97); }
+html.dark .uq-shortcut-pill {
+  color: #94a3b8;
+  background: rgba(30, 41, 59, 0.65);
+  border-color: rgba(71, 85, 105, 0.7);
+}
+html.dark .uq-shortcut-pill:hover {
+  background: rgba(51, 65, 85, 0.8);
+  border-color: rgba(129, 140, 248, 0.55);
+  color: #c7d2fe;
+}
+.uq-kbd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(248, 250, 252, 0.85);
+  border: 1px solid rgba(226, 232, 240, 0.7);
+}
+html.dark .uq-kbd-row {
+  background: rgba(15, 23, 42, 0.55);
+  border-color: rgba(51, 65, 85, 0.65);
+}
