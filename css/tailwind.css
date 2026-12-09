@@ -509,3 +509,65 @@ button:not(:disabled), [role="button"] {
 .practice-type-chip {
   transition: background-color 0.26s ease, color 0.24s ease, border-color 0.26s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease !important;
 }
+
+/* ==================== UniQuiz v6.1.4 防溢出与长公式自适应排版 ==================== */
+#question-swipe-card {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+.rich-content {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.rich-content code:not(pre code) {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+.rich-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.rich-content img {
+  max-width: 100%;
+  height: auto;
+}
+.rich-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.opt-btn {
+  min-width: 0;
+  max-width: 100%;
+}
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 0;
+}
+.rich-content .katex.katex-wrap,
+.rich-content .katex.katex-wrap .katex-html,
+.rich-content .katex.katex-wrap .base {
+  display: inline !important;
+  white-space: normal !important;
+}
+.rich-content .katex.katex-wrap {
+  line-height: 1.75;
+}
+.rich-content .katex.katex-scroll {
+  display: inline-block !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  vertical-align: middle;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0;
+}

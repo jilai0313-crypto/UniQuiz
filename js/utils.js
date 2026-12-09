@@ -195,7 +195,72 @@ function renderMathIn(el) {
       ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'input'],
       throwOnError: false
     });
+    fitOverflowingKatex(el);
   } catch (e) {}
+}
+
+function fitOverflowingKatex(root, isRetry) {
+  if (!root || !root.querySelectorAll) return;
+  const nodes = root.querySelectorAll('.katex');
+  if (!nodes.length) return;
+  let needRetry = false;
+
+  nodes.forEach((kEl) => {
+    if (kEl.closest('.katex-display') || kEl.dataset.uqFitted === '1') return;
+    const container = kEl.closest('.rich-content') || kEl.parentElement;
+    if (!container) return;
+    const maxW = container.clientWidth;
+    if (!maxW || maxW < 40) {
+      needRetry = true;
+      return;
+    }
+
+    const cRect = container.getBoundingClientRect();
+    const kRect = kEl.getBoundingClientRect();
+    if (kRect.width <= maxW + 1 && kRect.right <= cRect.right + 1) {
+      kEl.dataset.uqFitted = '1';
+      return;
+    }
+
+    const htmlNode = kEl.querySelector('.katex-html');
+    if (htmlNode) {
+      const injectBreaks = (ignoreParens) => {
+        const bases = htmlNode.querySelectorAll(':scope > .base');
+        bases.forEach((base) => {
+          let parenDepth = 0;
+          Array.from(base.children).forEach((ch) => {
+            const txt = (ch.textContent || '').trim();
+            if (ch.classList.contains('mopen') && (txt === '(' || txt === '[')) parenDepth++;
+            else if (ch.classList.contains('mclose') && (txt === ')' || txt === ']')) parenDepth = Math.max(0, parenDepth - 1);
+            const isBreak = ch.classList.contains('mpunct') || ch.classList.contains('mrel') || ch.classList.contains('mbin');
+            if (isBreak && (ignoreParens || parenDepth === 0)) {
+              if (!ch.nextSibling || ch.nextSibling.nodeName !== 'WBR') {
+                ch.insertAdjacentElement('afterend', document.createElement('wbr'));
+              }
+            }
+          });
+        });
+      };
+
+      kEl.classList.add('katex-wrap');
+      injectBreaks(false);
+      let r1 = kEl.getBoundingClientRect();
+      if (r1.width > maxW + 1 || r1.right > cRect.right + 1) {
+        injectBreaks(true);
+      }
+    }
+
+    const r2 = kEl.getBoundingClientRect();
+    if (r2.width > maxW + 1 || r2.right > cRect.right + 1 || kEl.scrollWidth > maxW + 1) {
+      kEl.classList.remove('katex-wrap');
+      kEl.classList.add('katex-scroll');
+    }
+    kEl.dataset.uqFitted = '1';
+  });
+
+  if (needRetry && !isRetry && typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => fitOverflowingKatex(root, true));
+  }
 }
 
 // 宽容填空判分标准化（全角转半角、统一中英文标点与引号、忽略多余空格）
