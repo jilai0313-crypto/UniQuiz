@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v6.2-keyboard-pro';
+const CACHE_NAME = 'uniquiz-pwa-v6.2.2-apple-keycaps';
 const CORE_ASSETS = [
   './',
   './index.html',

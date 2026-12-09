@@ -1307,9 +1307,9 @@ function openShortcutsModal() {
       icon: 'check-square',
       items: [
         { keys: ['1', '–', '6'], desc: '选择对应选项（判题后 1/2/3 直接自评掌握度）' },
-        { keys: ['Shift', '1–6'], desc: '排除 / 恢复对应干扰项（划掉选项）' },
+        { keys: ['⇧', '1–6'], desc: '排除 / 恢复对应干扰项（划掉选项）' },
         { keys: ['T', '/', 'F'], desc: '判断题快速选「正确 / 错误」' },
-        { keys: ['Enter'], desc: '提交答案 / 揭晓参考答案 / 跳转下一题' },
+        { keys: ['↩'], desc: '提交答案 / 揭晓参考答案 / 跳转下一题' },
         { keys: ['Space'], desc: '闪卡模式揭晓答案，或已判题时跳下一题' },
         { keys: ['←', '→'], desc: '上一题 / 下一题（也支持 K / J 单手切题）' },
         { keys: ['P'], desc: '暂停「答对自动跳下一题」，停住细看解析' }
@@ -1319,16 +1319,16 @@ function openShortcutsModal() {
       title: '刷题工具与输入',
       icon: 'sparkles',
       items: [
-        { keys: ['I'], desc: '召唤 / 收起 AI 助教深度剖析' },
+        { keys: ['I', '/', '⌘I'], desc: '召唤 / 收起 AI 助教深度剖析' },
         { keys: ['Y'], desc: '一键复制答疑提问词（发给任意大模型）' },
         { keys: ['N'], desc: '光标聚焦到「个人笔记」输入框' },
         { keys: ['X'], desc: '展开 / 收起代码编译器（编程类题目可用）' },
-        { keys: ['⌘/Ctrl', 'Enter'], desc: '输入框内直接运行代码 / 提交简答 / 保存笔记' },
+        { keys: ['⌘', '↩'], desc: '输入框内直接运行代码 / 提交简答 / 保存笔记' },
         { keys: ['D'], desc: '开启 / 关闭分屏演草板（小屏为悬浮草稿纸）' },
-        { keys: ['C'], desc: '清空当前题演草板（分屏草稿开启时）' },
-        { keys: ['⌘/Ctrl', 'Z'], desc: '撤回演草板上一笔' },
+        { keys: ['C', '/', '⌘⌫'], desc: '清空当前题演草板（分屏草稿开启时）' },
+        { keys: ['⌘', 'Z'], desc: '撤回演草板上一笔' },
         { keys: ['G'], desc: '展开 / 收起答题卡' },
-        { keys: ['B'], desc: '展开 / 收起刷题偏好设置' }
+        { keys: ['B', '/', '⌘,'], desc: '展开 / 收起刷题偏好设置' }
       ]
     },
     {
@@ -1337,8 +1337,8 @@ function openShortcutsModal() {
       items: [
         { keys: ['M'], desc: '标记 / 取消「存疑」' },
         { keys: ['W'], desc: '加入 / 移出「错题本」' },
-        { keys: ['S'], desc: '收藏 / 取消「收藏」' },
-        { keys: ['E'], desc: '就地编辑 / 纠错本题' },
+        { keys: ['S', '/', '⌘S'], desc: '收藏 / 取消「收藏」' },
+        { keys: ['E', '/', '⌘E'], desc: '就地编辑 / 纠错本题' },
         { keys: ['[', ']'], desc: '左右切换上方题型筛选栏（全部/单选/多选…）' }
       ]
     },
@@ -1346,10 +1346,10 @@ function openShortcutsModal() {
       title: '全局页面与系统（任意页面通用）',
       icon: 'compass',
       items: [
-        { keys: ['⌥/Alt', '1–4'], desc: '切换 总览(1) / 刷题(2) / 错题本(3) / 题库(4)' },
-        { keys: ['⌥/Alt', 'T'], desc: '循环切换 跟随系统 / 浅色 / 深色主题' },
-        { keys: ['Esc'], desc: '关闭弹窗/抽屉/答题卡，或退出输入框焦点' },
-        { keys: ['?'], desc: '随时呼出或关闭本快捷键速查表（或 ⌘/Ctrl + /）' }
+        { keys: ['⌥', '1–4'], desc: '切换 总览(1) / 刷题(2) / 错题本(3) / 题库(4)' },
+        { keys: ['⌥', 'T'], desc: '循环切换 跟随系统 / 浅色 / 深色主题' },
+        { keys: ['⎋'], desc: '关闭弹窗/抽屉/答题卡，或退出输入框焦点' },
+        { keys: ['?', '/', '⌘/'], desc: '随时呼出或关闭本快捷键速查表' }
       ]
     }
   ];
@@ -1377,8 +1377,8 @@ function openShortcutsModal() {
   `).join('');
 
   openModal(`
-    <div id="uq-shortcuts-modal-marker" class="p-5 sm:p-6 space-y-4">
-      <div class="flex items-start justify-between gap-3">
+    <div id="uq-shortcuts-modal-marker" class="flex flex-col flex-1 min-h-0" style="max-height:88vh;">
+      <div class="px-5 pt-5 pb-3.5 sm:px-6 sm:pt-6 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0">
         <div>
           <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
             <i data-lucide="keyboard" class="w-5 h-5 text-indigo-600"></i>
@@ -1390,13 +1390,13 @@ function openShortcutsModal() {
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <div class="space-y-4 max-h-[68vh] overflow-y-auto pr-1">${bodyHtml}</div>
-      <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 sm:px-6 space-y-4" style="-webkit-overflow-scrolling:touch; overscroll-behavior:contain;">${bodyHtml}</div>
+      <div class="px-5 py-3 sm:px-6 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-400 shrink-0">
         <span>提示：在笔记或填空输入框中按 <kbd class="uq-kbd mx-0.5">Esc</kbd> 即可瞬间退回键盘刷题流</span>
-        <button type="button" id="btn-ok-shortcuts-modal" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">知道了</button>
+        <button type="button" id="btn-ok-shortcuts-modal" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 transition">知道了</button>
       </div>
     </div>
-  `, 'max-w-3xl');
+  `);
 
   document.getElementById('btn-close-shortcuts-modal')?.addEventListener('click', closeModal);
   document.getElementById('btn-ok-shortcuts-modal')?.addEventListener('click', closeModal);

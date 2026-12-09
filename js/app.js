@@ -1463,7 +1463,7 @@ document.addEventListener('keydown', e => {
 
   // 4. 全局页面与主题切换（Option/Alt 组合，使用 e.code 兼容 macOS/iPadOS 特殊字符）
   if (e.altKey && !e.metaKey && !e.ctrlKey) {
-    const navMap = { Digit1: 'dashboard', Digit2: 'practice', Digit3: 'wrong', Digit4: 'bank' };
+    const navMap = { Digit1: 'dashboard', Digit2: 'practice', Digit3: 'wrongbook', Digit4: 'bank' };
     if (navMap[code]) {
       e.preventDefault();
       const targetBtn = document.querySelector(`[data-nav="${navMap[code]}"]`);
@@ -1491,8 +1491,15 @@ document.addEventListener('keydown', e => {
   const ans = ensureSessionAnswer(qid);
   const showSolution = state.session.studyMode ? (!state.prefs.flashcardHideAnswer || ans.revealedFlashcard) : (!state.session.isExam && ans.submitted);
 
-  // 撤销演草板
-  if ((e.metaKey || e.ctrlKey) && lk === 'z') { e.preventDefault(); undoScratchStroke(); return; }
+  // 苹果标准 Command 组合键（⌘Z 撤回、⌘⌫ 清空草稿、⌘S 收藏、⌘I AI剖析、⌘E 纠错、⌘, 设置）
+  if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+    if (lk === 'z') { e.preventDefault(); undoScratchStroke(); return; }
+    if (e.key === 'Backspace' && state.prefs.splitScratchpad) { e.preventDefault(); clearScratchStrokes(); showToast('已清空本题演草板', 'info'); return; }
+    if (lk === 's') { e.preventDefault(); document.getElementById('btn-toggle-fav')?.click(); return; }
+    if (lk === 'i') { const btn = document.getElementById('btn-ask-ai-tutor'); if (btn) { e.preventDefault(); btn.click(); } return; }
+    if (lk === 'e') { e.preventDefault(); document.getElementById('btn-inline-edit-q')?.click(); return; }
+    if (e.key === ',' && !state.session.isExam) { e.preventDefault(); state.session.showSettings = !state.session.showSettings; if (state.session.showSettings) state.session.showNav = false; render(); return; }
+  }
 
   // 切题：←/→ 或 J/K
   if (e.key === 'ArrowRight' || (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && lk === 'j')) { goQuestion(1); return; }

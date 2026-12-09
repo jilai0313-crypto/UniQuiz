@@ -157,10 +157,11 @@ function renderPractice() {
             </span>
             <span class="rich-content text-sm leading-relaxed flex-1">${renderRichText(optText)}</span>
             ${statusTag}
+            ${!showSolution ? `<kbd class="uq-kbd-mini shrink-0 mt-0.5">${q.type === 'true_false' ? (origIdx === 0 ? '1/T' : '2/F') : (displayIdx + 1)}</kbd>` : ''}
           </button>
           ${(!showSolution && q.type !== 'true_false') ? `
-            <button type="button" data-elim-orig="${origIdx}" title="${isEliminated ? '恢复选项' : '排除该干扰项'} (Shift+${displayIdx + 1})" class="w-10 rounded-xl border border-transparent hover:border-slate-200 text-slate-300 hover:text-slate-500 transition flex items-center justify-center shrink-0">
-              <i data-lucide="${isEliminated ? 'rotate-ccw' : 'x'}" class="w-3.5 h-3.5"></i>
+            <button type="button" data-elim-orig="${origIdx}" title="${isEliminated ? '恢复选项' : '排除该干扰项'} (⇧${displayIdx + 1})" class="w-10 md:w-auto md:px-2 rounded-xl border border-transparent hover:border-slate-200 text-slate-300 hover:text-slate-500 transition flex items-center justify-center gap-0.5 shrink-0">
+              <i data-lucide="${isEliminated ? 'rotate-ccw' : 'x'}" class="w-3.5 h-3.5"></i><kbd class="uq-kbd-mini !ml-0">⇧${displayIdx + 1}</kbd>
             </button>
           ` : ''}
         </div>
@@ -173,14 +174,14 @@ function renderPractice() {
       <div class="space-y-2">${optionsHtml}</div>
       ${isFlashcardHidden ? `
         <div class="mt-4">
-          <button type="button" id="btn-reveal-flashcard" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">点击揭晓答案与解析（主动回忆）</button>
+          <button type="button" id="btn-reveal-flashcard" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">点击揭晓答案与解析（主动回忆）<kbd class="uq-kbd-mini">Space</kbd></button>
         </div>
       ` : ''}
       ${(!showSolution && !isFlashcardHidden && (q.type === 'multi_choice' || state.session.isExam || !state.prefs.instantGrade)) ? `
         <div class="mt-4 flex items-center justify-between gap-3">
           <span class="text-xs text-slate-400 hidden sm:inline">快捷键：1-4 选答案，Enter 提交</span>
           <button type="button" id="btn-submit-answer" class="ml-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
-            ${state.session.isExam ? '保存本题' : (q.type === 'multi_choice' ? `提交答案（已选 ${ans.userChoice.length} 项）` : '提交答案')}
+            ${state.session.isExam ? '保存本题' : (q.type === 'multi_choice' ? `提交答案（已选 ${ans.userChoice.length} 项）` : '提交答案')}<kbd class="uq-kbd-mini">↩</kbd>
           </button>
         </div>
       ` : ''}
@@ -203,12 +204,12 @@ function renderPractice() {
       <div class="rich-content q-stem-text text-slate-900 leading-loose mb-4">${renderedStem}</div>
       ${stemImgHtml}
       ${isFlashcardHidden ? `
-        <button type="button" id="btn-reveal-flashcard" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">点击揭晓答案与解析</button>
+        <button type="button" id="btn-reveal-flashcard" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition inline-flex items-center justify-center gap-1">点击揭晓答案与解析<kbd class="uq-kbd-mini">Space</kbd></button>
       ` : (!showSolution ? `
         <div class="mt-4 flex items-center justify-between gap-3">
           <span class="text-xs text-slate-400">自动兼容中英文标点与空格 · 回车跳下一空</span>
           <button type="button" id="btn-submit-answer" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition shrink-0">
-            ${state.session.isExam ? '保存本题' : '提交核对'}
+            ${state.session.isExam ? '保存本题' : '提交核对'}<kbd class="uq-kbd-mini">↩</kbd>
           </button>
         </div>
       ` : '')}
@@ -219,11 +220,11 @@ function renderPractice() {
       ${stemImgHtml}
       ${!state.session.studyMode ? `<textarea id="short-answer-input" rows="3" ${(!state.session.isExam && ans.submitted) ? 'readonly' : ''} placeholder="写下你的思路关键词，或在草稿纸完成后点击查看参考答案..." class="w-full p-3 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none resize-y">${escapeHtml(ans.userText)}</textarea>` : ''}
       ${isFlashcardHidden ? `
-        <button type="button" id="btn-reveal-flashcard" class="mt-3 w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">点击揭晓参考答案与采分点</button>
+        <button type="button" id="btn-reveal-flashcard" class="mt-3 w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition inline-flex items-center justify-center gap-1">点击揭晓参考答案与采分点<kbd class="uq-kbd-mini">Space</kbd></button>
       ` : (!showSolution ? `
         <div class="mt-4 flex justify-end">
           <button type="button" id="${state.session.isExam ? 'btn-submit-answer' : 'btn-reveal-short'}" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
-            ${state.session.isExam ? '保存主观题作答' : '查看参考答案与采分点'}
+            ${state.session.isExam ? '保存主观题作答' : '查看参考答案与采分点'}<kbd class="uq-kbd-mini">↩</kbd>
           </button>
         </div>
       ` : '')}
@@ -348,7 +349,7 @@ function renderPractice() {
               </div>
               <div class="flex items-center gap-1.5">
                 ${state.pyRunner.running && state.pyRunner.lang !== 'c' ? `<button type="button" id="btn-stop-pycode" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold">■ 终止运行</button>` : ''}
-                <button type="button" id="btn-run-pycode" ${state.pyRunner.running ? 'disabled' : ''} class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold">${state.pyRunner.running ? '运行中...' : '▶ 运行代码'}</button>
+                <button type="button" id="btn-run-pycode" ${state.pyRunner.running ? 'disabled' : ''} class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold">${state.pyRunner.running ? '运行中...' : '▶ 运行代码'}<kbd class="uq-kbd-mini">⌘↩</kbd></button>
               </div>
             </div>
             <textarea id="pyrunner-code" rows="6" spellcheck="false" class="w-full p-2.5 rounded-lg bg-slate-950 text-emerald-300 font-mono text-xs border border-slate-700 outline-none">${escapeHtml(state.pyRunner.code)}</textarea>
@@ -358,7 +359,7 @@ function renderPractice() {
 
         <div class="mt-3.5">
           <label class="text-xs font-semibold text-slate-500 flex items-center gap-1.5 mb-1">
-            <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i> 个人笔记（私有自动保存）<span class="hidden md:inline text-[11px] font-normal text-slate-400 ml-1">按 N 聚焦 · Esc 退出</span>
+            <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i> 个人笔记（私有自动保存）<span class="hidden md:inline-flex items-center gap-1 text-[11px] font-normal text-slate-400 ml-1"><kbd class="uq-kbd-mini !ml-0">N</kbd>聚焦 · <kbd class="uq-kbd-mini !ml-0">⎋</kbd>退出</span>
           </label>
           <textarea id="personal-note-input" rows="2" placeholder="记下易错点、口诀或推导..." class="w-full p-2.5 rounded-xl border border-slate-200 text-sm bg-white outline-none resize-y">${escapeHtml(q.note || '')}</textarea>
         </div>
@@ -401,6 +402,7 @@ function renderPractice() {
           ${pSum.allSubTypes.map(it => `
             <button type="button" data-practice-switch-type="${escapeHtml(it.subType)}" data-practice-course="${q.courseId}" class="practice-type-chip ${activeSt === it.subType ? 'active' : ''}">${escapeHtml(it.subType)} (${it.count})</button>
           `).join('')}
+          <span class="hidden md:inline-flex items-center gap-0.5 text-[11px] text-slate-400 shrink-0 pl-1" title="按 [ 或 ] 切换题型"><kbd class="uq-kbd-mini !ml-0">[</kbd><kbd class="uq-kbd-mini !ml-0">]</kbd></span>
         </div>
       `;
     }
@@ -428,14 +430,14 @@ function renderPractice() {
               </button>
               <button type="button" id="btn-open-scratchpad" title="悬浮草稿纸（按题自动记忆草稿）" class="p-2 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 flex items-center gap-1 ${isSplit ? 'lg:hidden' : ''}">
                 <i data-lucide="pencil-line" class="w-3.5 h-3.5"></i>
-                <span class="hidden sm:inline">草稿纸</span>
+                <span class="hidden sm:inline">草稿纸</span><kbd class="uq-kbd-mini">D</kbd>
               </button>
               ${state.session.isExam ? `
                 <button type="button" id="btn-finish-exam" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold">交卷</button>
               ` : `
                 <button type="button" id="btn-toggle-settings" title="刷题设置 (B)" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 ${state.session.showSettings ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
                   <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-                  <span class="hidden sm:inline">设置</span>
+                  <span class="hidden sm:inline">设置</span><kbd class="uq-kbd-mini">B</kbd>
                 </button>
               `}
               <button type="button" id="btn-toggle-nav" title="答题卡 (G)" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 ${state.session.showNav ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
@@ -498,17 +500,17 @@ function renderPractice() {
               ${(q.tags || []).map(tg => `<span class="text-[11px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">#${escapeHtml(tg)}</span>`).join('')}
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" id="btn-toggle-flag" title="标记存疑 (M)" class="w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.flagged ? 'bg-amber-50 border-amber-300 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-600'}">
-                <i data-lucide="flag" class="w-4 h-4"></i>
+              <button type="button" id="btn-toggle-flag" title="标记存疑 (M)" class="w-9 md:w-auto md:px-2 h-9 rounded-xl border flex items-center justify-center gap-1 transition ${rec.flagged ? 'bg-amber-50 border-amber-300 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-600'}">
+                <i data-lucide="flag" class="w-4 h-4"></i><kbd class="uq-kbd-mini !ml-0">M</kbd>
               </button>
-              <button type="button" id="btn-toggle-wrong" title="加入/移出错题本 (W)" class="w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.inWrongBook ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-rose-600'}">
-                <i data-lucide="bookmark-x" class="w-4 h-4"></i>
+              <button type="button" id="btn-toggle-wrong" title="加入/移出错题本 (W)" class="w-9 md:w-auto md:px-2 h-9 rounded-xl border flex items-center justify-center gap-1 transition ${rec.inWrongBook ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-rose-600'}">
+                <i data-lucide="bookmark-x" class="w-4 h-4"></i><kbd class="uq-kbd-mini !ml-0">W</kbd>
               </button>
-              <button type="button" id="btn-toggle-fav" title="收藏 (S)" class="w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.favorite ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-500'}">
-                <i data-lucide="star" class="w-4 h-4"></i>
+              <button type="button" id="btn-toggle-fav" title="收藏 (S)" class="w-9 md:w-auto md:px-2 h-9 rounded-xl border flex items-center justify-center gap-1 transition ${rec.favorite ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-500'}">
+                <i data-lucide="star" class="w-4 h-4"></i><kbd class="uq-kbd-mini !ml-0">S</kbd>
               </button>
-              <button type="button" id="btn-inline-edit-q" title="${isOwner ? '就地纠错 (E)' : '共享课只读：点击克隆副本或反馈纠错'}" class="w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-indigo-600 flex items-center justify-center transition">
-                <i data-lucide="${isOwner ? 'pencil' : 'git-fork'}" class="w-4 h-4"></i>
+              <button type="button" id="btn-inline-edit-q" title="${isOwner ? '就地纠错 (E)' : '共享课只读：点击克隆副本或反馈纠错'}" class="w-9 md:w-auto md:px-2 h-9 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-indigo-600 flex items-center justify-center gap-1 transition">
+                <i data-lucide="${isOwner ? 'pencil' : 'git-fork'}" class="w-4 h-4"></i><kbd class="uq-kbd-mini !ml-0">E</kbd>
               </button>
             </div>
           </div>
@@ -559,8 +561,8 @@ function renderPractice() {
               <button type="button" data-split-pen="#4f46e5" class="w-5 h-5 rounded-full bg-indigo-600 ${!scratchEraser && scratchColor === '#4f46e5' ? 'ring-2 ring-offset-1 ring-indigo-500' : ''}" title="蓝笔"></button>
               <button type="button" data-split-pen="#e11d48" class="w-5 h-5 rounded-full bg-rose-600 ${!scratchEraser && scratchColor === '#e11d48' ? 'ring-2 ring-offset-1 ring-indigo-500' : ''}" title="红笔"></button>
               <button type="button" id="btn-split-eraser" class="px-2 py-1 rounded-lg text-[11px] font-medium ${scratchEraser ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">橡皮</button>
-              <button type="button" id="btn-split-undo" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700">撤回</button>
-              <button type="button" id="btn-split-clear" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700">清空本题</button>
+              <button type="button" id="btn-split-undo" title="撤回上一笔 (⌘Z)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 inline-flex items-center">撤回<kbd class="uq-kbd-mini">⌘Z</kbd></button>
+              <button type="button" id="btn-split-clear" title="清空本题草稿 (C 或 ⌘⌫)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 inline-flex items-center">清空本题<kbd class="uq-kbd-mini">C</kbd></button>
             </div>
           </div>
           <div class="relative scratch-grid" style="height: calc(100vh - 155px); min-height: 440px;">
