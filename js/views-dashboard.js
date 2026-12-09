@@ -978,13 +978,13 @@ function closeCourseTypeSheet() {
   const panel = root.querySelector('.uq-sheet-panel');
   if (backdrop) backdrop.classList.remove('open');
   if (panel) {
-    panel.style.transition = 'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)';
+    panel.style.transition = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)';
     panel.style.transform = 'translate3d(0, 100%, 0)';
   }
   setTimeout(() => {
     root.classList.add('hidden');
     root.innerHTML = '';
-  }, 240);
+  }, 300);
 }
 
 function openCourseTypeSheet(courseId) {
@@ -1013,7 +1013,7 @@ function openCourseTypeSheet(courseId) {
     return out;
   };
 
-  const renderSheetInner = () => {
+  const renderSheetInner = (animateIn = false) => {
     const objTypes = sum.allSubTypes.filter(x => x.family === 'objective').map(x => x.subType);
     const subjTypes = sum.allSubTypes.filter(x => x.family !== 'objective').map(x => x.subType);
     const objCount = getFilteredIds(objTypes).length;
@@ -1021,8 +1021,8 @@ function openCourseTypeSheet(courseId) {
     const multiIds = getFilteredIds([...selectedTypes]);
 
     root.innerHTML = `
-      <div class="uq-sheet-backdrop open" id="uq-sheet-backdrop"></div>
-      <div class="uq-sheet-panel open" id="uq-sheet-panel">
+      <div class="uq-sheet-backdrop ${animateIn ? '' : 'open'}" id="uq-sheet-backdrop"></div>
+      <div class="uq-sheet-panel ${animateIn ? '' : 'open'}" id="uq-sheet-panel">
         <div class="uq-sheet-handle-zone" id="uq-sheet-handle"><div class="uq-sheet-handle"></div></div>
         <div class="px-5 pb-3 flex items-center justify-between gap-2 border-b border-slate-200/70">
           <div class="min-w-0">
@@ -1169,5 +1169,11 @@ function openCourseTypeSheet(courseId) {
   };
 
   root.classList.remove('hidden');
-  renderSheetInner();
+  renderSheetInner(true);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.getElementById('uq-sheet-backdrop')?.classList.add('open');
+      document.getElementById('uq-sheet-panel')?.classList.add('open');
+    });
+  });
 }

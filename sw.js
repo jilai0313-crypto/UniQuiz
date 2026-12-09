@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v6.1.2-math-render';
+const CACHE_NAME = 'uniquiz-pwa-v6.1.3-apple-motion';
 const CORE_ASSETS = [
   './',
   './index.html',

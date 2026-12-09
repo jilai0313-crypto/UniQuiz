@@ -1,20 +1,32 @@
 // ==================== 弹窗交互、打印排版与账号/AI配置管理 ====================
 
+let _modalCloseTimer = null;
+
 function openModal(html) {
   const root = document.getElementById('modal-root');
   const panel = document.getElementById('modal-panel');
   if (!root || !panel) return;
+  if (_modalCloseTimer) { clearTimeout(_modalCloseTimer); _modalCloseTimer = null; }
   panel.innerHTML = html;
-  root.classList.remove('hidden');
+  root.classList.remove('hidden', 'uq-modal-open');
   root.classList.add('flex');
-  if (window.lucide) window.lucide.createIcons({ nodes: [panel] });
+  if (typeof renderIconsFast === 'function') renderIconsFast(panel);
+  else if (window.lucide) window.lucide.createIcons({ nodes: [panel] });
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => root.classList.add('uq-modal-open'));
+  });
 }
 
 function closeModal() {
   const root = document.getElementById('modal-root');
-  if (!root) return;
-  root.classList.add('hidden');
-  root.classList.remove('flex');
+  if (!root || root.classList.contains('hidden')) return;
+  root.classList.remove('uq-modal-open');
+  if (_modalCloseTimer) clearTimeout(_modalCloseTimer);
+  _modalCloseTimer = setTimeout(() => {
+    root.classList.add('hidden');
+    root.classList.remove('flex');
+    _modalCloseTimer = null;
+  }, 240);
 }
 
 function openConfirmModal(title, desc, onConfirm) {
