@@ -877,3 +877,27 @@ html.dark .uq-kbd-row {
   background: rgba(15, 23, 42, 0.55);
   border-color: rgba(51, 65, 85, 0.65);
 }
+
+/* ==================== UniQuiz v6.2.3 平板端操作按钮舒展胶囊排版（手机端零改动） ==================== */
+.uq-q-act-label { display: none; }
+@media (min-width: 768px) {
+  .uq-q-act-btn {
+    width: auto !important;
+    min-width: 68px;
+    height: 34px !important;
+    padding: 0 11px !important;
+    gap: 6px !important;
+    border-radius: 9999px !important;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .uq-q-act-label {
+    display: inline;
+    white-space: nowrap;
+  }
+  .uq-elim-btn {
+    width: auto !important;
+    padding: 0 10px !important;
+    gap: 5px !important;
+  }
+}

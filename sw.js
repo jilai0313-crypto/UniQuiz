@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v6.2.2-apple-keycaps';
+const CACHE_NAME = 'uniquiz-pwa-v6.2.3-ipad-pill-btns';
 const CORE_ASSETS = [
   './',
   './index.html',

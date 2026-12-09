@@ -160,7 +160,7 @@ function renderPractice() {
             ${!showSolution ? `<kbd class="uq-kbd-mini shrink-0 mt-0.5">${q.type === 'true_false' ? (origIdx === 0 ? '1/T' : '2/F') : (displayIdx + 1)}</kbd>` : ''}
           </button>
           ${(!showSolution && q.type !== 'true_false') ? `
-            <button type="button" data-elim-orig="${origIdx}" title="${isEliminated ? '恢复选项' : '排除该干扰项'} (⇧${displayIdx + 1})" class="w-10 md:w-auto md:px-2 rounded-xl border border-transparent hover:border-slate-200 text-slate-300 hover:text-slate-500 transition flex items-center justify-center gap-0.5 shrink-0">
+            <button type="button" data-elim-orig="${origIdx}" title="${isEliminated ? '恢复选项' : '排除该干扰项'} (⇧${displayIdx + 1})" class="uq-elim-btn w-10 rounded-xl border border-transparent hover:border-slate-200 text-slate-300 hover:text-slate-500 transition flex items-center justify-center shrink-0">
               <i data-lucide="${isEliminated ? 'rotate-ccw' : 'x'}" class="w-3.5 h-3.5"></i><kbd class="uq-kbd-mini !ml-0">⇧${displayIdx + 1}</kbd>
             </button>
           ` : ''}
@@ -500,17 +500,17 @@ function renderPractice() {
               ${(q.tags || []).map(tg => `<span class="text-[11px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">#${escapeHtml(tg)}</span>`).join('')}
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" id="btn-toggle-flag" title="标记存疑 (M)" class="w-9 md:w-auto md:px-2 h-9 rounded-xl border flex items-center justify-center gap-1 transition ${rec.flagged ? 'bg-amber-50 border-amber-300 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-600'}">
-                <i data-lucide="flag" class="w-4 h-4"></i><kbd class="uq-kbd-mini !ml-0">M</kbd>
+              <button type="button" id="btn-toggle-flag" title="标记存疑 (M)" class="uq-q-act-btn w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.flagged ? 'bg-amber-50 border-amber-300 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-600'}">
+                <i data-lucide="flag" class="w-4 h-4 shrink-0"></i><span class="uq-q-act-label">存疑</span><kbd class="uq-kbd-mini !ml-0">M</kbd>
               </button>
-              <button type="button" id="btn-toggle-wrong" title="加入/移出错题本 (W)" class="w-9 md:w-auto md:px-2 h-9 rounded-xl border flex items-center justify-center gap-1 transition ${rec.inWrongBook ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-rose-600'}">
-                <i data-lucide="bookmark-x" class="w-4 h-4"></i><kbd class="uq-kbd-mini !ml-0">W</kbd>
+              <button type="button" id="btn-toggle-wrong" title="加入/移出错题本 (W)" class="uq-q-act-btn w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.inWrongBook ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-rose-600'}">
+                <i data-lucide="bookmark-x" class="w-4 h-4 shrink-0"></i><span class="uq-q-act-label">错题</span><kbd class="uq-kbd-mini !ml-0">W</kbd>
               </button>
-              <button type="button" id="btn-toggle-fav" title="收藏 (S)" class="w-9 md:w-auto md:px-2 h-9 rounded-xl border flex items-center justify-center gap-1 transition ${rec.favorite ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-500'}">
-                <i data-lucide="star" class="w-4 h-4"></i><kbd class="uq-kbd-mini !ml-0">S</kbd>
+              <button type="button" id="btn-toggle-fav" title="收藏 (S)" class="uq-q-act-btn w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.favorite ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-500'}">
+                <i data-lucide="star" class="w-4 h-4 shrink-0"></i><span class="uq-q-act-label">收藏</span><kbd class="uq-kbd-mini !ml-0">S</kbd>
               </button>
-              <button type="button" id="btn-inline-edit-q" title="${isOwner ? '就地纠错 (E)' : '共享课只读：点击克隆副本或反馈纠错'}" class="w-9 md:w-auto md:px-2 h-9 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-indigo-600 flex items-center justify-center gap-1 transition">
-                <i data-lucide="${isOwner ? 'pencil' : 'git-fork'}" class="w-4 h-4"></i><kbd class="uq-kbd-mini !ml-0">E</kbd>
+              <button type="button" id="btn-inline-edit-q" title="${isOwner ? '就地纠错 (E)' : '共享课只读：点击克隆副本或反馈纠错'}" class="uq-q-act-btn w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-indigo-600 flex items-center justify-center transition">
+                <i data-lucide="${isOwner ? 'pencil' : 'git-fork'}" class="w-4 h-4 shrink-0"></i><span class="uq-q-act-label">${isOwner ? '纠错' : '克隆'}</span><kbd class="uq-kbd-mini !ml-0">E</kbd>
               </button>
             </div>
           </div>
