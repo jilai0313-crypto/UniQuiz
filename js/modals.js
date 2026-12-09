@@ -235,7 +235,12 @@ function openCourseModal(existing) {
     showToast('共享订阅课程为只读，请先克隆为个人副本再编辑', 'error');
     return;
   }
-  const c = existing || { id: null, name: '', category: '专业必修课', examDate: '' };
+  const c = existing || { id: null, name: '', category: '专业必修课', discipline: '通用综合', examDate: '' };
+  const presets = (typeof COURSE_CATEGORIES !== 'undefined') ? COURSE_CATEGORIES : ['公共基础课','专业必修课','专业选修课','通识思政课'];
+  const isCustomCat = Boolean(c.category && !presets.includes(c.category));
+  const disciplines = (typeof COURSE_DISCIPLINES !== 'undefined') ? COURSE_DISCIPLINES : ['通用综合'];
+  const initProf = typeof inferCourseProfile === 'function' ? inferCourseProfile(c.name) : { hint: '' };
+
   openModal(`
     <div class="p-6 space-y-4">
       <div class="flex items-center justify-between">
@@ -245,32 +250,72 @@ function openCourseModal(existing) {
       <div class="space-y-3">
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">课程名称 *</label>
-          <input type="text" id="cm-name" value="${escapeHtml(c.name)}" placeholder="例如：计算机网络 / 线性代数" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          <input type="text" id="cm-name" value="${escapeHtml(c.name)}" placeholder="例如：计算机网络 / 线性代数 / 马克思主义基本原理" class="w-full px-3 py-2 apple-inner border border-slate-200 text-sm" />
+          <div id="cm-smart-hint" class="mt-1.5 text-[11px] text-indigo-600 font-medium ${initProf.hint ? '' : 'hidden'}">✨ 智能识别：${escapeHtml(initProf.hint || '')}</div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">课程类别</label>
-            <select id="cm-cat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
-              ${['公共基础课','专业必修课','专业选修课','通识思政课'].map(k => `<option value="${k}" ${c.category === k ? 'selected' : ''}>${k}</option>`).join('')}
+            <label class="block text-xs font-medium text-slate-600 mb-1">课程类别（输入课名自动识别）</label>
+            <select id="cm-cat" class="w-full px-3 py-2 apple-inner border border-slate-200 text-sm bg-white">
+              ${presets.map(k => `<option value="${k}" ${!isCustomCat && c.category === k ? 'selected' : ''}>${k}</option>`).join('')}
+              <option value="__custom__" ${isCustomCat ? 'selected' : ''}>+ 自定义分类...</option>
+            </select>
+            <input type="text" id="cm-cat-custom" value="${isCustomCat ? escapeHtml(c.category) : ''}" placeholder="输入自定义分类名称" class="mt-2 w-full px-3 py-2 apple-inner border border-slate-200 text-xs ${isCustomCat ? '' : 'hidden'}" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">学科领域（联动刷题工具）</label>
+            <select id="cm-disc" class="w-full px-3 py-2 apple-inner border border-slate-200 text-sm bg-white">
+              ${disciplines.map(d => `<option value="${d}" ${(c.discipline || initProf.discipline || '通用综合') === d ? 'selected' : ''}>${d}</option>`).join('')}
             </select>
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">考试日期（可选）</label>
-            <input type="date" id="cm-date" value="${escapeHtml(c.examDate || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">考试日期（可选，首页显示倒计时）</label>
+          <input type="date" id="cm-date" value="${escapeHtml(c.examDate || '')}" class="w-full px-3 py-2 apple-inner border border-slate-200 text-sm" />
         </div>
       </div>
       <div class="flex items-center justify-between pt-2">
-        ${existing ? `<button type="button" id="modal-del-course" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold">删除课程</button>` : '<span></span>'}
+        ${existing ? `<button type="button" id="modal-del-course" class="px-3 py-2 apple-pill text-rose-600 hover:bg-rose-50 text-xs font-semibold">删除课程</button>` : '<span></span>'}
         <div class="flex gap-2">
-          <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">取消</button>
-          <button type="button" id="modal-save-course" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">${existing ? '保存修改' : '创建课程'}</button>
+          <button type="button" id="modal-cancel" class="px-4 py-2 apple-pill bg-slate-100 text-slate-700 text-sm font-medium">取消</button>
+          <button type="button" id="modal-save-course" class="px-4 py-2 apple-pill bg-indigo-600 text-white text-sm font-semibold">${existing ? '保存修改' : '创建课程'}</button>
         </div>
       </div>
     </div>
   `);
   document.getElementById('modal-close-x').addEventListener('click', closeModal);
   document.getElementById('modal-cancel').addEventListener('click', closeModal);
+
+  const nameEl = document.getElementById('cm-name');
+  const catEl = document.getElementById('cm-cat');
+  const customCatEl = document.getElementById('cm-cat-custom');
+  const discEl = document.getElementById('cm-disc');
+  const hintEl = document.getElementById('cm-smart-hint');
+  let userTouchedCat = Boolean(existing);
+
+  catEl.addEventListener('change', () => {
+    userTouchedCat = true;
+    customCatEl.classList.toggle('hidden', catEl.value !== '__custom__');
+    if (catEl.value === '__custom__') customCatEl.focus();
+  });
+  discEl.addEventListener('change', () => { userTouchedCat = true; });
+
+  nameEl.addEventListener('input', () => {
+    if (typeof inferCourseProfile !== 'function') return;
+    const prof = inferCourseProfile(nameEl.value);
+    if (!userTouchedCat && nameEl.value.trim()) {
+      catEl.value = prof.category;
+      discEl.value = prof.discipline;
+      customCatEl.classList.add('hidden');
+    }
+    if (prof.hint) {
+      hintEl.textContent = `✨ 智能识别：${prof.category} · ${prof.hint}`;
+      hintEl.classList.remove('hidden');
+    } else {
+      hintEl.classList.add('hidden');
+    }
+  });
+
   const delBtn = document.getElementById('modal-del-course');
   if (delBtn) {
     delBtn.addEventListener('click', () => {
@@ -278,6 +323,7 @@ function openCourseModal(existing) {
         const delId = existing.id;
         state.courses = state.courses.filter(x => x.id !== delId);
         state.questions = state.questions.filter(q => q.courseId !== delId);
+        if (typeof StoreIndex !== 'undefined') StoreIndex.invalidate();
         delete state.bankMetaMap[delId];
         if (state.bankSelectedCourse === delId) state.bankSelectedCourse = null;
         markBankDeleted(delId);
@@ -288,21 +334,26 @@ function openCourseModal(existing) {
     });
   }
   document.getElementById('modal-save-course').addEventListener('click', () => {
-    const name = document.getElementById('cm-name').value.trim();
+    const name = nameEl.value.trim();
     if (!name) {
       showToast('请输入课程名称', 'error');
       return;
     }
-    const cat = document.getElementById('cm-cat').value;
+    const cat = catEl.value === '__custom__' ? (customCatEl.value.trim() || '自定义课程') : catEl.value;
+    const discipline = discEl.value || '通用综合';
+    const prof = typeof inferCourseProfile === 'function' ? inferCourseProfile(name) : { toolPreset: 'general' };
+    const toolPreset = discipline === '计算机与编程' ? 'code' : discipline === '数理与工程' ? 'math' : prof.toolPreset;
     const examDate = document.getElementById('cm-date').value;
     if (existing) {
       existing.name = name;
       existing.category = cat;
+      existing.discipline = discipline;
+      existing.toolPreset = toolPreset;
       existing.examDate = examDate;
       markBankDirty(existing.id);
     } else {
       const newId = uid('c');
-      state.courses.unshift({ id: newId, name, category: cat, examDate, color: 'indigo' });
+      state.courses.unshift({ id: newId, name, category: cat, discipline, toolPreset, examDate, color: 'indigo' });
       state.bankMetaMap[newId] = { isOwner: true, ownerEmail: state.auth.email || '', visibility: 'private', shareCode: '', classCode: '', version: 0 };
       markBankDirty(newId);
     }
@@ -313,7 +364,6 @@ function openCourseModal(existing) {
   });
 }
 
-// 共享只读题目的友好提示：支持一键克隆为私有副本或复制纠错反馈
 function openSharedReadonlyModal(q) {
   const course = getCourseById(q.courseId);
   const meta = state.bankMetaMap[q.courseId] || {};
@@ -389,9 +439,11 @@ function openQuestionModal(existing) {
         <h3 class="font-bold text-slate-900 text-base">${existing ? '纠错 / 编辑题目' : '新增单题'}</h3>
         <button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <select id="qm-course" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">${ownedCourses.map(c => `<option value="${c.id}" ${q.courseId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select>
-        <select id="qm-type" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">${Object.entries(TYPE_META).map(([k, v]) => `<option value="${k}" ${q.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+        <select id="qm-type" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">${Object.entries(TYPE_META).map(([k, v]) => `<option value="${k}" ${q.type === k ? 'selected' : ''}>判题引擎：${v.label}</option>`).join('')}</select>
+        <input type="text" id="qm-subtype" list="qm-subtype-list" value="${escapeHtml(q.subType || '')}" placeholder="细分题型（可选：如 论述题 / 图形分析题 / 思考题）" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <datalist id="qm-subtype-list">${((typeof SUBTYPE_SUGGESTIONS !== 'undefined') ? SUBTYPE_SUGGESTIONS : []).map(st => `<option value="${st}"></option>`).join('')}</datalist>
         <input type="text" id="qm-chapter" value="${escapeHtml(q.chapter)}" placeholder="章节名" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
       </div>
       <div>
@@ -515,6 +567,7 @@ function openQuestionModal(existing) {
       courseId: newCourseId,
       chapter: document.getElementById('qm-chapter').value.trim() || '未分章节',
       type,
+      subType: (document.getElementById('qm-subtype')?.value || '').trim() || undefined,
       source: existing ? existing.source : '手动录入',
       stem,
       options,
@@ -536,6 +589,7 @@ function openQuestionModal(existing) {
     } else {
       state.questions.unshift(payload);
     }
+    if (typeof StoreIndex !== 'undefined') StoreIndex.invalidate();
     markBankDirty(newCourseId);
     saveState();
     closeModal();

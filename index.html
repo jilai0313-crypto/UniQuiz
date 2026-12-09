@@ -25,12 +25,14 @@
 
   <!-- 模块化核心脚本 -->
   <script defer src="./js/utils.js"></script>
+  <script defer src="./js/store-index.js"></script>
   <script defer src="./js/storage.js"></script>
   <script defer src="./js/scratchpad.js"></script>
   <script defer src="./js/ai.js"></script>
   <script defer src="./js/sync.js"></script>
   <script defer src="./js/modals.js"></script>
-  <script defer src="./js/views-study.js"></script>
+  <script defer src="./js/views-dashboard.js"></script>
+  <script defer src="./js/views-practice.js"></script>
   <script defer src="./js/app.js"></script>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
@@ -141,6 +143,9 @@
 
   <!-- 轻提示容器 -->
   <div id="toast-container" class="fixed bottom-20 sm:bottom-6 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 苹果液态玻璃底部抽屉容器（按题型收纳与多选组合） -->
+  <div id="sheet-root" class="fixed inset-0 z-40 hidden"></div>
 
   <!-- 通用弹窗容器 -->
   <div id="modal-root" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-4 overflow-y-auto">

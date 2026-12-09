@@ -139,14 +139,18 @@ function renderRichText(text, highlightNegatives = false, blankReplacer = null) 
   });
 
   const displayMaths = [];
-  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, math) => {
+  // 同时保护 $$...$$ 与 \[...\] 多行块级公式，防止后续 \n -> <br> 拆断定界符导致 KaTeX 渲染失败
+  s = s.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, (_, m1, m2) => {
+    const math = (m1 !== undefined ? m1 : m2).trim();
     const idx = displayMaths.length;
     displayMaths.push(`$$${escapeHtml(math)}$$`);
     return `@@UQ_DM_${idx}@@`;
   });
 
   const inlineMaths = [];
-  s = s.replace(/\$(?!\$)((?:\\\$|[^$\n])+?)\$/g, (_, math) => {
+  // 同时保护 $...$ 与 \(...\) 行内公式
+  s = s.replace(/\\\(([\s\S]+?)\\\)|\$(?!\$)((?:\\\$|[^$\n])+?)\$/g, (_, m1, m2) => {
+    const math = (m1 !== undefined ? m1 : m2).trim();
     const idx = inlineMaths.length;
     inlineMaths.push(`$${escapeHtml(math)}$`);
     return `@@UQ_IM_${idx}@@`;
@@ -167,6 +171,7 @@ function renderRichText(text, highlightNegatives = false, blankReplacer = null) 
   if (highlightNegatives) {
     s = s.replace(/(错误的是|不正确的是|说法不正确|描述错误|不可能|不属于|不能正确|不是有效|无法|不能够)/g, '<span class="neg-kw">$1</span>');
   }
+  s = s.replace(/(^|\r?\n)&gt;\s?([^\r\n]+)/g, '$1<span class="block my-1.5 pl-3 border-l-2 border-indigo-400/70 text-indigo-700 dark:text-indigo-200 font-medium">$2</span>');
   s = s.replace(/\r?\n/g, '<br>');
 
   s = s.replace(/@@UQ_BL_(\d+)@@/g, (_, i) => blankInputs[Number(i)]);
@@ -490,10 +495,15 @@ function isCodingQuestion(q, course) {
   const cid = (q.courseId || '').toLowerCase();
   const cname = ((course && course.name) || '').toLowerCase();
   const stem = q.stem || '';
-  if (cid.includes('python') || cid.includes('c_') || cid.includes('cpp')) return true;
-  if (/python|c语言|c\+\+|cpp|程序设计|数据结构|算法/.test(cname)) return true;
-  if (stem.includes('```')) return true;
-  return /\b(def |print\(|import |#include|int\s+main|printf\(|scanf\()\b/.test(stem);
+  // 1. 课程维度：仅编程/程序设计/数据结构/算法类课程，或用户明确归类为“编程与计算机”
+  if (course && (course.toolPreset === 'code' || course.category === '编程与计算机' || course.discipline === '计算机与编程')) {
+    if (!/数据库|计算机网络|组成原理|软件工程/.test(cname)) return true;
+  }
+  if (/^(c_python|c_clang|c_cpp|c_java|c_ds)$/.test(cid) || cid.includes('python') || cid.includes('cpp')) return true;
+  if (/python|c语言|c\+\+|cpp|程序设计|数据结构|算法|java|javascript|typescript|编程/.test(cname)) return true;
+  // 2. 题目维度：题干明确包含代码块或 Python/C 语法特征时按需出现
+  if (/```(?:python|py|c|cpp|c\+\+|java|js)?\s*[\r\n]/i.test(stem)) return true;
+  return /(^|\n)\s*(def\s+\w+|#include\s*<|int\s+main\s*\()|\b(print\(|printf\(|scanf\()/.test(stem);
 }
 
 function detectQuestionCodeLang(q, course) {

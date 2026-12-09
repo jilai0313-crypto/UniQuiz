@@ -1188,6 +1188,7 @@ function persistCurrentSession() {
 
 // 读写分离持久化：平时刷题/打字/改设置仅写几十 KB 的轻量进度表，题库发生变更时才写题库表
 function saveState(forceSaveBanks = false) {
+  if (typeof StoreIndex !== 'undefined') StoreIndex.invalidate();
   persistCurrentSession();
   if (forceSaveBanks || localBanksMutated) {
     saveBanksStorageOnly();

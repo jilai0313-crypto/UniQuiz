@@ -270,7 +270,7 @@ function renderBankResultsInner() {
   const ownedPageItems = pageItems.filter(q => isCourseOwner(q.courseId));
   const selectedSet = new Set(state.bankSelectedIds || []);
   const ownedSelectedIds = [...selectedSet].filter(id => {
-    const q = state.questions.find(x => x.id === id);
+    const q = (typeof StoreIndex !== 'undefined' ? StoreIndex.getQuestionById(id) : state.questions.find(x => x.id === id));
     return q && isCourseOwner(q.courseId);
   });
   const allPageSelected = ownedPageItems.length > 0 && ownedPageItems.every(q => selectedSet.has(q.id));
@@ -756,7 +756,7 @@ function bindBankResultsInnerEvents() {
   });
   document.getElementById('btn-bank-batch-delete')?.addEventListener('click', () => {
     const ids = (state.bankSelectedIds || []).filter(id => {
-      const q = state.questions.find(x => x.id === id);
+      const q = (typeof StoreIndex !== 'undefined' ? StoreIndex.getQuestionById(id) : state.questions.find(x => x.id === id));
       return q && isCourseOwner(q.courseId);
     });
     if (!ids.length) return;
@@ -778,7 +778,7 @@ function bindBankResultsInnerEvents() {
     if (!targetCid || !isCourseOwner(targetCid)) return;
     const targetCourse = getCourseById(targetCid);
     const ids = (state.bankSelectedIds || []).filter(id => {
-      const q = state.questions.find(x => x.id === id);
+      const q = (typeof StoreIndex !== 'undefined' ? StoreIndex.getQuestionById(id) : state.questions.find(x => x.id === id));
       return q && isCourseOwner(q.courseId) && q.courseId !== targetCid;
     });
     if (!ids.length) return;
@@ -871,12 +871,12 @@ function bindBankResultsInnerEvents() {
   });
 
   document.querySelectorAll('[data-q-edit]').forEach(btn => btn.addEventListener('click', () => {
-    const q = state.questions.find(x => x.id === btn.dataset.qEdit);
+    const q = (typeof StoreIndex !== 'undefined' ? StoreIndex.getQuestionById(btn.dataset.qEdit) : state.questions.find(x => x.id === btn.dataset.qEdit));
     if (q) openQuestionModal(q);
   }));
   document.querySelectorAll('[data-q-del]').forEach(btn => btn.addEventListener('click', () => {
     const qid = btn.dataset.qDel;
-    const targetQ = state.questions.find(x => x.id === qid);
+    const targetQ = (typeof StoreIndex !== 'undefined' ? StoreIndex.getQuestionById(qid) : state.questions.find(x => x.id === qid));
     if (!targetQ || !isCourseOwner(targetQ.courseId)) return;
     openConfirmModal('删除这道题目？', '删除后将同步更新云端题库，无法恢复。', () => {
       state.questions = state.questions.filter(x => x.id !== qid);
@@ -1315,8 +1315,10 @@ function render() {
     root.innerHTML = renderBank();
     bindBankEvents();
   }
-  if (window.lucide) window.lucide.createIcons({ nodes: [root] });
-  renderMathIn(root);
+  if (typeof renderIconsFast === 'function') renderIconsFast(root);
+  else if (window.lucide) window.lucide.createIcons({ nodes: [root] });
+  if (typeof renderMathSmart === 'function') renderMathSmart(root);
+  else renderMathIn(root);
   if (state.activeView === 'practice' && !state.session.slideDir) {
     window.scrollTo(0, prevScrollY);
   }

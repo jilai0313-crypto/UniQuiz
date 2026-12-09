@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v5.40-optical-glass';
+const CACHE_NAME = 'uniquiz-pwa-v6.1.2-math-render';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -12,13 +12,15 @@ const CORE_ASSETS = [
   './vendor/katex/katex.min.js',
   './vendor/katex/contrib/auto-render.min.js',
   './js/utils.js',
+  './js/store-index.js',
   './js/py-worker.js',
   './js/storage.js',
   './js/scratchpad.js',
   './js/ai.js',
   './js/sync.js',
   './js/modals.js',
-  './js/views-study.js',
+  './js/views-dashboard.js',
+  './js/views-practice.js',
   './js/app.js'
 ];
 
