@@ -160,6 +160,15 @@ function clearAiConfig() {
   try { localStorage.removeItem(AI_CFG_KEY); } catch (e) {}
 }
 
+function isBareOriginUrl(url) {
+  try {
+    const u = new URL(url);
+    return !u.pathname || u.pathname === '/';
+  } catch (_) {
+    return false;
+  }
+}
+
 async function fetchAiModels(cfg) {
   const baseRaw = String(cfg.baseUrl || '').trim();
   if (!baseRaw) throw new Error('请先填写接口地址 (Base URL)');
@@ -169,15 +178,20 @@ async function fetchAiModels(cfg) {
 
   if (fmt === 'gemini') {
     const keyParam = cfg.apiKey ? `?key=${encodeURIComponent(cfg.apiKey)}` : '';
-    const url = `${base}/models${keyParam}`;
-    const res = await fetch(url, { headers: { ...extraHeaders } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const list = (data.models || [])
-      .map(m => String(m.name || '').replace(/^models\//, ''))
-      .filter(Boolean);
-    if (!list.length) throw new Error('未返回可用模型列表');
-    return list;
+    const candidates = isBareOriginUrl(base) ? [`${base}/v1beta/models${keyParam}`, `${base}/models${keyParam}`] : [`${base}/models${keyParam}`];
+    let lastErr = '拉取失败';
+    for (const url of candidates) {
+      try {
+        const res = await fetch(url, { headers: { ...extraHeaders } });
+        if (!res.ok) { lastErr = `HTTP ${res.status}`; continue; }
+        const data = await res.json();
+        const list = (data.models || [])
+          .map(m => String(m.name || '').replace(/^models\//, ''))
+          .filter(Boolean);
+        if (list.length) return list;
+      } catch (e) { lastErr = e.message; }
+    }
+    throw new Error(lastErr || '未返回可用模型列表');
   }
 
   const headers = { ...extraHeaders };
@@ -186,17 +200,52 @@ async function fetchAiModels(cfg) {
       headers['x-api-key'] = cfg.apiKey;
       headers['anthropic-version'] = '2023-06-01';
       headers['anthropic-dangerous-direct-browser-access'] = 'true';
-    } else if (!headers.Authorization && !headers.authorization) {
+    }
+    if (!headers.Authorization && !headers.authorization) {
       headers['Authorization'] = `Bearer ${cfg.apiKey}`;
     }
   }
-  const res = await fetch(`${base}/models`, { headers });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  const arr = Array.isArray(data.data) ? data.data : (Array.isArray(data.models) ? data.models : []);
-  const ids = arr.map(m => (typeof m === 'string' ? m : (m.id || m.name || ''))).filter(Boolean);
-  if (!ids.length) throw new Error('该接口未返回模型列表，请手动填写模型名');
-  return ids;
+  // 兼容只填域名（如 https://runapi.site 未写 /v1）的中转站，自动尝试 /v1/models 与 /models
+  const candidates = isBareOriginUrl(base)
+    ? [`${base}/v1/models`, `${base}/models`]
+    : [`${base}/models`, ...(base.endsWith('/v1') ? [] : [`${base}/v1/models`])];
+
+  let lastErr = '拉取失败';
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, { headers });
+      if (!res.ok) { lastErr = `HTTP ${res.status}`; continue; }
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('json')) { lastErr = '接口未返回 JSON（请确认地址带 /v1）'; continue; }
+      const data = await res.json();
+      const arr = Array.isArray(data.data) ? data.data : (Array.isArray(data.models) ? data.models : []);
+      const ids = arr.map(m => (typeof m === 'string' ? m : (m.id || m.name || ''))).filter(Boolean);
+      if (ids.length) return ids;
+    } catch (e) { lastErr = e.message; }
+  }
+  throw new Error(`${lastErr}（可尝试在接口地址末尾加上 /v1，或直接去中转站后台复制准确的小写模型名）`);
+}
+
+async function parseAiJsonSafe(res) {
+  const raw = await res.text();
+  const trimmed = raw.trim();
+  if (/^(<!doctype|<html)/i.test(trimmed)) {
+    throw new Error('接口返回了网页而非 API 数据，请检查地址末尾是否缺少 /v1');
+  }
+  let data = {};
+  try {
+    data = trimmed ? JSON.parse(trimmed) : {};
+  } catch (_) {
+    throw new Error('接口返回的不是合法 JSON：' + trimmed.slice(0, 80));
+  }
+  if (data && data.error) {
+    const msg = data.error.message || (typeof data.error === 'string' ? data.error : JSON.stringify(data.error));
+    throw new Error(String(msg));
+  }
+  if (data && data.success === false && data.message) {
+    throw new Error(String(data.message));
+  }
+  return data;
 }
 
 async function callAiChat(messages, temperature = 0.2, onChunk = null) {
@@ -225,9 +274,10 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
         parts: [{ text: String(m.content || '') }]
       }));
     const action = wantStream ? 'streamGenerateContent?alt=sse' : 'generateContent';
+    const gemBase = isBareOriginUrl(cleanBase) ? `${cleanBase}/v1beta` : cleanBase;
     let endpoint = forceExactUrl
       ? cleanBase
-      : `${cleanBase}/models/${encodeURIComponent(cfg.model)}:${action}`;
+      : `${gemBase}/models/${encodeURIComponent(cfg.model)}:${action}`;
     if (cfg.apiKey && !endpoint.includes('key=')) {
       endpoint += (endpoint.includes('?') ? '&' : '?') + `key=${encodeURIComponent(cfg.apiKey)}`;
     }
@@ -243,7 +293,7 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
       body: JSON.stringify(body)
     });
     if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
+      const data = await parseAiJsonSafe(res);
       const msg = (data.error && (data.error.message || data.error)) || data.message || `HTTP ${res.status}`;
       throw new Error(String(msg));
     }
@@ -278,7 +328,7 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
       if (!fullText) throw new Error('Gemini 流式返回内容为空');
       return fullText;
     }
-    const data = await res.json().catch(() => ({}));
+    const data = await parseAiJsonSafe(res);
     const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
     const content = Array.isArray(parts) ? parts.map(p => p.text || '').join('') : '';
     if (!content) throw new Error('Gemini 返回内容为空');
@@ -294,7 +344,9 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
       .map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') }));
     const endpoint = forceExactUrl
       ? cleanBase
-      : (cleanBase.endsWith('/messages') ? cleanBase : `${cleanBase}/messages`);
+      : (cleanBase.endsWith('/messages')
+        ? cleanBase
+        : (isBareOriginUrl(cleanBase) ? `${cleanBase}/v1/messages` : `${cleanBase}/messages`));
     const headers = {
       'Content-Type': 'application/json',
       'anthropic-version': '2023-06-01',
@@ -346,8 +398,10 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
       if (!fullText) throw new Error('Claude 流式返回内容为空');
       return fullText;
     }
-    const data = await res.json().catch(() => ({}));
-    const content = Array.isArray(data.content) ? data.content.map(b => b.text || '').join('') : '';
+    const data = await parseAiJsonSafe(res);
+    const content = Array.isArray(data.content)
+      ? data.content.map(b => b.text || '').join('')
+      : (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
     if (!content) throw new Error('Claude 返回内容为空');
     if (wantStream) onChunk(content);
     return content;
@@ -356,7 +410,9 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
   // ---- 协议 3: OpenAI 兼容接口（默认，适配所有中转站/DeepSeek/OpenRouter/本地 Ollama） ----
   const endpoint = forceExactUrl
     ? cleanBase
-    : (cleanBase.endsWith('/chat/completions') ? cleanBase : `${cleanBase}/chat/completions`);
+    : (cleanBase.endsWith('/chat/completions')
+      ? cleanBase
+      : (isBareOriginUrl(cleanBase) ? `${cleanBase}/v1/chat/completions` : `${cleanBase}/chat/completions`));
   const headers = {
     'Content-Type': 'application/json',
     ...extraHeaders

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v7.2.5-custom-api';
+const CACHE_NAME = 'uniquiz-pwa-v7.2.7-relay-fix';
 const CORE_ASSETS = [
   './',
   './index.html',
