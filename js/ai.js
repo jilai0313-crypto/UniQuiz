@@ -254,7 +254,7 @@ function buildConceptLookupMessages(term, courseName = '', contextSnippet = '') 
   "examples": ["1~2条具体例子、清单或极简代码片段（如查不可变对象，必须直接列出哪些类型不可变、哪些可变）"],
   "comparisons": [{"left": "易混概念A", "right": "核心区别"}],
   "prereq_terms": ["学懂这个概念之前，零基础同学可能也不懂的2~4个前置/关联术语词，供点击继续下钻"],
-  "exam_tips": "考试常怎么考、易错坑或一句秒杀口诀"
+  "exam_tips": "考试常怎么考、易错坑或一句秒杀口诀（所有代码、函数名、运算符如 \`**\`、\`pow(a, b, m)\` 务必用反引号包裹）"
 }${customConceptRule}`;
 
   const user = `请为我零基础讲解概念：「${term}」${courseName ? `\n所属科目：${courseName}` : ''}${contextSnippet ? `\n出现上下文：${String(contextSnippet).slice(0, 260)}` : ''}`;

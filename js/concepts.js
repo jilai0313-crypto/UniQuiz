@@ -25,8 +25,9 @@ const conceptState = {
     search: '',
     mode: 'eli5',       // 'eli5' | 'formal'
     clozeMode: false,
-    showManageMenu: false,
     drawerOpen: false,
+    drawerTab: 'ai',    // 'ai'（默认优先）| 'web'（同页内嵌网页搜索）
+    webEngine: 'baidu', // 'baidu' | 'sogou' | 'wiki'
     drawerStack: []     // [{ term, conceptId, courseId, context, card, loading, error }]
   }
 };
@@ -149,6 +150,93 @@ async function initConceptsEngine() {
   await loadPresetConceptBanksIfNeeded();
   conceptState.loaded = true;
   initConceptSelectionLookup();
+  initConceptMultiPlatformNav();
+}
+
+// ==================== 多端交互：安卓系统返回键逐级回退 + 平板/桌面键盘翻卡 ====================
+function pushConceptHistoryLayer(layerName) {
+  try {
+    if (window.location && window.location.protocol === 'file:') return;
+    if (window.history && typeof window.history.pushState === 'function') {
+      window.history.pushState({ uqConceptLayer: layerName, ts: Date.now() }, '');
+    }
+  } catch (_) {}
+}
+
+function initConceptMultiPlatformNav() {
+  if (window.__uqMultiPlatformNavInited) return;
+  window.__uqMultiPlatformNavInited = true;
+
+  // 1. 安卓侧滑返回 / 物理返回键：先关查词抽屉 -> 再退目录 -> 再退书架，不直接退出 App
+  window.addEventListener('popstate', () => {
+    if (conceptState.ui.drawerOpen) {
+      closeConceptDrawer(true);
+      return;
+    }
+    if (typeof state !== 'undefined' && state.activeView === 'concepts') {
+      if (conceptState.ui.selectedChapter) {
+        conceptState.ui.selectedChapter = null;
+        if (typeof render === 'function') render();
+        return;
+      }
+      if (conceptState.ui.courseId) {
+        conceptState.ui.courseId = null;
+        if (typeof render === 'function') render();
+        return;
+      }
+    }
+  });
+
+  // 2. 电脑 / iPad 外接键盘：在概念沉浸精读页支持 ←/→ 翻卡、Space/C 挖空、1/2/3 标掌握度、Esc 返回
+  document.addEventListener('keydown', (e) => {
+    if (typeof state === 'undefined' || state.activeView !== 'concepts') return;
+    if (conceptState.ui.drawerOpen) return;
+    const modalRoot = document.getElementById('modal-root');
+    if (modalRoot && !modalRoot.classList.contains('hidden')) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    const ui = conceptState.ui;
+    if (ui.selectedChapter) {
+      const q = getBookReaderQueue();
+      if (e.key === 'ArrowLeft') {
+        if (ui.readerIndex > 0) {
+          e.preventDefault();
+          ui.readerIndex--;
+          render();
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+      } else if (e.key === 'ArrowRight') {
+        if (ui.readerIndex < q.length - 1) {
+          e.preventDefault();
+          ui.readerIndex++;
+          render();
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+      } else if (e.key === 'c' || e.key === 'C') {
+        e.preventDefault();
+        ui.clozeMode = !ui.clozeMode;
+        render();
+      } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+        const cur = q[ui.readerIndex];
+        if (cur) {
+          e.preventDefault();
+          const map = { '1': 'unfamiliar', '2': 'familiar', '3': 'mastered' };
+          setConceptMastery(cur.id, map[e.key]);
+          render();
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        ui.selectedChapter = null;
+        render();
+      }
+    } else if (ui.courseId && e.key === 'Escape') {
+      e.preventDefault();
+      ui.courseId = null;
+      render();
+    }
+  });
 }
 
 // ==================== 云端同步（Supabase concept_banks + user_concepts） ====================
@@ -643,8 +731,34 @@ function initConceptSelectionLookup() {
   });
 }
 
-// ==================== 全站「原地查词 + 递归下钻」抽屉 ====================
-function openConceptDrawer({ term = '', conceptId = null, courseId = null, context = '', resetStack = false } = {}) {
+// ==================== 全站「原地查词（AI 优先 + 同页网页搜索）+ 递归下钻」抽屉 ====================
+function buildWebSearchUrl(term, engine = 'baidu') {
+  const q = encodeURIComponent(String(term || '').trim() || '计算机基础概念');
+  if (engine === 'sogou') return `https://wap.sogou.com/web/searchList.jsp?keyword=${q}`;
+  if (engine === 'wiki') return `https://zh.m.wikipedia.org/w/index.php?search=${q}`;
+  return `https://m.baidu.com/s?word=${q}`;
+}
+
+let __uqLockedScrollY = 0;
+let __uqScrollLocked = false;
+function lockBodyScrollForDrawer() {
+  if (__uqScrollLocked) return;
+  __uqLockedScrollY = window.scrollY || window.pageYOffset || 0;
+  __uqScrollLocked = true;
+  document.documentElement.classList.add('uq-drawer-lock');
+  document.body.classList.add('uq-drawer-lock');
+  document.body.style.top = `-${__uqLockedScrollY}px`;
+}
+function unlockBodyScrollForDrawer() {
+  if (!__uqScrollLocked) return;
+  __uqScrollLocked = false;
+  document.documentElement.classList.remove('uq-drawer-lock');
+  document.body.classList.remove('uq-drawer-lock');
+  document.body.style.top = '';
+  window.scrollTo(0, __uqLockedScrollY);
+}
+
+function openConceptDrawer({ term = '', conceptId = null, courseId = null, context = '', resetStack = false, tab = 'ai' } = {}) {
   const cleanTerm = String(term || '').trim();
   const matched = conceptId
     ? findConceptByIdOrTerm(conceptId, courseId)
@@ -663,25 +777,29 @@ function openConceptDrawer({ term = '', conceptId = null, courseId = null, conte
   if (resetStack || !conceptState.ui.drawerOpen) {
     conceptState.ui.drawerStack = entry.term ? [entry] : [];
   } else if (entry.term) {
-    // 避免连续重复压入同一个词
     const top = conceptState.ui.drawerStack[conceptState.ui.drawerStack.length - 1];
     if (!top || top.term.toLowerCase() !== entry.term.toLowerCase()) {
       conceptState.ui.drawerStack.push(entry);
     }
   }
 
+  const wasClosed = !conceptState.ui.drawerOpen;
   conceptState.ui.drawerOpen = true;
+  conceptState.ui.drawerTab = tab === 'web' ? 'web' : 'ai';
+  if (wasClosed) pushConceptHistoryLayer('drawer');
+  lockBodyScrollForDrawer();
   renderConceptDrawer();
 
-  // 若本地无匹配且用户已配置 AI，自动触发零基础大白话讲解
+  // AI 优先：本地无匹配且已配置 AI 时，自动立刻触发零基础大白话讲解
   const cur = conceptState.ui.drawerStack[conceptState.ui.drawerStack.length - 1];
-  if (cur && !cur.card && cur.term && typeof hasAiConfig === 'function' && hasAiConfig()) {
+  if (cur && !cur.card && cur.term && conceptState.ui.drawerTab === 'ai' && typeof hasAiConfig === 'function' && hasAiConfig()) {
     triggerAiConceptLookup(conceptState.ui.drawerStack.length - 1);
   }
 }
 
-function closeConceptDrawer() {
+function closeConceptDrawer(fromPopstate = false) {
   conceptState.ui.drawerOpen = false;
+  unlockBodyScrollForDrawer();
   const root = document.getElementById('concept-drawer-root');
   if (root) {
     root.className = 'hidden';
@@ -693,11 +811,12 @@ async function triggerAiConceptLookup(stackIdx) {
   const entry = conceptState.ui.drawerStack[stackIdx];
   if (!entry || !entry.term) return;
   if (typeof hasAiConfig !== 'function' || !hasAiConfig()) {
-    entry.error = '尚未配置 AI 助教密钥，点击下方「配置 AI 密钥」或直接用搜索引擎查看';
+    entry.error = '尚未配置 AI 助教密钥，可点击下方「配置 AI 密钥」或切到「同页网页搜索」直接查看';
     renderConceptDrawer();
     return;
   }
 
+  conceptState.ui.drawerTab = 'ai';
   entry.loading = true;
   entry.error = '';
   renderConceptDrawer();
@@ -720,7 +839,7 @@ async function triggerAiConceptLookup(stackIdx) {
     renderConceptDrawer();
   } catch (err) {
     entry.loading = false;
-    entry.error = err.message || 'AI 查词失败，请重试或使用下方搜索引擎';
+    entry.error = err.message || 'AI 查词失败，请重试或切换到「同页网页搜索」';
     renderConceptDrawer();
   }
 }
@@ -758,189 +877,248 @@ function renderConceptDrawer() {
   const isSavedInVocab = card && conceptState.userCards.some(c => c.id === card.id || c.title.toLowerCase() === card.title.toLowerCase());
   const mastery = card ? getConceptMastery(card.id) : { level: 'unfamiliar' };
   const searchTerm = cur ? cur.term : '';
+  const activeTab = conceptState.ui.drawerTab === 'web' ? 'web' : 'ai';
+  const webEngine = conceptState.ui.webEngine || 'baidu';
+  const encodedSearch = encodeURIComponent(searchTerm || '计算机基础概念');
 
   const breadcrumbHtml = stack.length > 1 ? `
-    <div class="flex items-center gap-1 overflow-x-auto pb-1.5 text-[11px] text-slate-500">
+    <div class="flex items-center gap-1 overflow-x-auto pb-1 text-[11px] text-slate-500">
       ${stack.map((item, i) => `
-        ${i > 0 ? `<span class="opacity-50">›</span>` : ''}
+        ${i > 0 ? `<span class="uq-crumb-sep">›</span>` : ''}
         <button type="button" data-drawer-crumb="${i}" class="px-1.5 py-0.5 rounded-md shrink-0 transition ${i === curIdx ? 'bg-indigo-100 text-indigo-700 font-semibold' : 'hover:bg-slate-100'}">${escapeHtml(item.term)}</button>
       `).join('')}
     </div>
   ` : '';
 
-  let bodyHtml = '';
-  if (!cur) {
-    const recent = conceptState.userCards.slice(0, 6);
-    bodyHtml = `
-      <div class="space-y-4 py-2">
-        <div class="text-xs text-slate-500 leading-relaxed">
-          输入任何看不懂的名词（如 <strong>不可变对象</strong>、<strong>哈希值</strong>、<strong>滑动窗口</strong>、<strong>剩余价值</strong>），优先秒开本地概念库，库里没有则由 AI 用零基础大白话现场讲透并支持继续往下追问。
+  let contentHtml = '';
+  if (activeTab === 'web') {
+    const iframeUrl = buildWebSearchUrl(searchTerm, webEngine);
+    contentHtml = `
+      <div class="uq-web-pane">
+        <div class="uq-web-toolbar">
+          <div class="flex items-center gap-1">
+            <button type="button" data-web-engine="baidu" class="uq-engine-pill ${webEngine === 'baidu' ? 'active' : ''}">百度</button>
+            <button type="button" data-web-engine="sogou" class="uq-engine-pill ${webEngine === 'sogou' ? 'active' : ''}">搜狗</button>
+            <button type="button" data-web-engine="wiki" class="uq-engine-pill ${webEngine === 'wiki' ? 'active' : ''}">维基</button>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <a href="https://www.baidu.com/s?wd=${encodedSearch}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 font-medium">
+              <i data-lucide="external-link" stroke-width="1.7" class="w-3 h-3"></i><span>百度外链</span>
+            </a>
+            <a href="https://www.google.com/search?q=${encodedSearch}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 font-medium">
+              <i data-lucide="globe" stroke-width="1.7" class="w-3 h-3"></i><span>Google</span>
+            </a>
+          </div>
         </div>
-        ${recent.length ? `
-          <div class="space-y-2">
-            <div class="text-xs font-semibold text-slate-500">最近查过的生词</div>
-            <div class="flex flex-wrap gap-1.5">
-              ${recent.map(c => `<button type="button" data-drawer-drill="${escapeHtml(c.title)}" data-drawer-drill-id="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-medium transition">${escapeHtml(c.title)}</button>`).join('')}
+        ${searchTerm ? `
+          <div class="uq-web-frame-wrap">
+            <iframe class="uq-web-iframe" src="${iframeUrl}" title="同页网页搜索" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+          </div>
+        ` : `
+          <div class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-2">
+            <div class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 inline-flex items-center justify-center">
+              <i data-lucide="globe" stroke-width="1.7" class="w-4 h-4"></i>
             </div>
+            <div class="text-sm font-semibold text-slate-800">在上方输入任意词即可同页浏览网页结果</div>
+            <div class="text-xs text-slate-500">支持百度、搜狗、中文维基一键切换，无需跳出当前页面</div>
           </div>
-        ` : ''}
-      </div>
-    `;
-  } else if (cur.loading) {
-    bodyHtml = `
-      <div class="py-10 text-center space-y-3">
-        <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 animate-pulse">
-          <i data-lucide="sparkles" class="w-5 h-5"></i>
-        </div>
-        <div class="text-sm font-semibold text-slate-800">正在用零基础大白话拆解「${escapeHtml(cur.term)}」…</div>
-        <div class="text-xs text-slate-500">同时为你找出学懂它之前可能需要补的前置概念</div>
-      </div>
-    `;
-  } else if (card) {
-    const prereqPills = (card.prereqs || []).map(p => {
-      const found = findConceptByIdOrTerm(p, card.courseId);
-      const label = found ? found.title : p;
-      const pid = found ? found.id : '';
-      return `<button type="button" data-drawer-drill="${escapeHtml(label)}" data-drawer-drill-id="${escapeHtml(pid)}" class="uq-prereq-pill"><i data-lucide="${found ? 'book-open' : 'search'}" stroke-width="1.7" class="w-3 h-3"></i><span>${escapeHtml(label)}</span></button>`;
-    }).join('');
-
-    bodyHtml = `
-      <div class="space-y-3.5 fade-in">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${card.priority === 'foundation' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
-            <i data-lucide="${card.priority === 'foundation' ? 'layers' : 'flame'}" stroke-width="1.7" class="w-3 h-3"></i><span>${card.priority === 'foundation' ? '基础前置' : '高频必考'}</span>
-          </span>
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(getConceptCourseName(card.courseId))}</span>
-          <span class="text-[11px] text-slate-400 truncate">${escapeHtml(card.chapter)}</span>
-        </div>
-
-        <h3 class="text-lg font-bold text-slate-900 leading-snug">${escapeHtml(card.title)}</h3>
-
-        ${prereqPills ? `
-          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-            <div class="text-[11px] font-semibold text-slate-500">不懂相关词？点击继续往下钻（前置/关联概念）：</div>
-            <div class="flex flex-wrap gap-1.5">${prereqPills}</div>
-          </div>
-        ` : ''}
-
-        ${card.eli5 ? `
-          <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-1">
-            <div class="text-xs font-bold text-indigo-700 flex items-center gap-1"><i data-lucide="lightbulb" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>零基础大白话</span></div>
-            <div class="rich-content text-sm text-slate-800 leading-relaxed">${renderConceptRichText(card.eli5, false)}</div>
-          </div>
-        ` : ''}
-
-        ${card.formal_def ? `
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5"><i data-lucide="book-open" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>课本原话 / 标准定义</span></span>
-              <span class="text-[10px] text-slate-400">可点关键词记忆</span>
-            </div>
-            <div class="rich-content text-sm text-slate-800 leading-relaxed">${renderConceptRichText(card.formal_def, conceptState.ui.clozeMode)}</div>
-          </div>
-        ` : ''}
-
-        ${card.examples && card.examples.length ? `
-          <div class="space-y-1.5">
-            <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><i data-lucide="list-checks" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>具体例子 / 清单</span></div>
-            ${card.examples.map(ex => `
-              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 rich-content text-xs sm:text-sm text-slate-800 leading-relaxed font-mono whitespace-pre-wrap">${escapeHtml(ex)}</div>
-            `).join('')}
-          </div>
-        ` : ''}
-
-        ${card.comparisons && card.comparisons.length ? `
-          <div class="space-y-1.5">
-            <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><i data-lucide="scale" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>易混概念对比</span></div>
-            <div class="grid grid-cols-1 gap-1.5">
-              ${card.comparisons.map(cp => `
-                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                  <span class="font-bold text-indigo-700 shrink-0">${renderRichText(cp.left)}</span>
-                  <span class="text-slate-400 hidden sm:inline">→</span>
-                  <span class="text-slate-700 leading-relaxed">${renderRichText(cp.right)}</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        ${card.exam_tips ? `
-          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-1">
-            <div class="text-xs font-bold text-amber-800 flex items-center gap-1.5"><i data-lucide="target" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>考试怎么考 / 秒杀口诀</span></div>
-            <div class="rich-content text-xs sm:text-sm text-slate-800 leading-relaxed">${renderRichText(card.exam_tips)}</div>
-          </div>
-        ` : ''}
-
-        <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            <span class="text-[11px] text-slate-500">掌握度：</span>
-            <button type="button" data-drawer-mastery="unfamiliar" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${mastery.level === 'unfamiliar' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-200'}">没懂</button>
-            <button type="button" data-drawer-mastery="familiar" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${mastery.level === 'familiar' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-200'}">眼熟</button>
-            <button type="button" data-drawer-mastery="mastered" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${mastery.level === 'mastered' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}">吃透</button>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" id="btn-drawer-save-vocab" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${isSavedInVocab ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'}">
-              <i data-lucide="${isSavedInVocab ? 'check' : 'bookmark'}" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>${isSavedInVocab ? '已在生词本' : '存入生词本'}</span>
-            </button>
-            <button type="button" id="btn-drawer-ai-regen" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="sparkles" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>AI 重讲</span></button>
-          </div>
-        </div>
+        `}
       </div>
     `;
   } else {
-    bodyHtml = `
-      <div class="py-5 space-y-4">
-        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-          <div class="text-sm font-bold text-slate-900">本地概念库暂未收录「${escapeHtml(cur.term)}」</div>
-          ${cur.error ? `<div class="text-xs text-rose-600 font-medium">${escapeHtml(cur.error)}</div>` : ''}
-          <div class="flex flex-wrap gap-2 pt-1">
-            <button type="button" id="btn-drawer-ai-go" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 让 AI 用大白话现场讲透
+    let aiInner = '';
+    if (!cur) {
+      const recent = conceptState.userCards.slice(0, 8);
+      aiInner = `
+        <div class="space-y-4 py-2">
+          <div class="uq-box-formal text-xs text-slate-600 leading-relaxed">
+            输入任何看不懂的名词（如 <strong>不可变对象</strong>、<strong>哈希值</strong>、<strong>滑动窗口</strong>、<strong>范式</strong>），<strong>优先由 AI 用零基础大白话讲透</strong>，并可随时切到右侧「同页网页搜索」核对教材原词。
+          </div>
+          ${recent.length ? `
+            <div class="space-y-2">
+              <div class="text-xs font-semibold text-slate-500">最近查过的生词</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${recent.map(c => `<button type="button" data-drawer-drill="${escapeHtml(c.title)}" data-drawer-drill-id="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-medium transition">${escapeHtml(c.title)}</button>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    } else if (cur.loading) {
+      aiInner = `
+        <div class="py-10 text-center space-y-3">
+          <div class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 animate-pulse">
+            <i data-lucide="sparkles" stroke-width="1.75" class="w-4 h-4"></i>
+          </div>
+          <div class="text-sm font-semibold text-slate-800">AI 正在用零基础大白话拆解「${escapeHtml(cur.term)}」…</div>
+          <div class="text-xs text-slate-500">同时找出学懂它之前可能需要补的前置概念</div>
+          <div class="pt-1">
+            <button type="button" data-switch-drawer-tab="web" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium">
+              <i data-lucide="globe" stroke-width="1.7" class="w-3.5 h-3.5"></i><span>先看同页网页搜索</span>
             </button>
-            ${!(typeof hasAiConfig === 'function' && hasAiConfig()) ? `<button type="button" id="btn-drawer-open-aicfg" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-700">配置 AI 密钥</button>` : ''}
           </div>
         </div>
+      `;
+    } else if (card) {
+      const prereqPills = (card.prereqs || []).map(p => {
+        const found = findConceptByIdOrTerm(p, card.courseId);
+        const label = found ? found.title : p;
+        const pid = found ? found.id : '';
+        return `<button type="button" data-drawer-drill="${escapeHtml(label)}" data-drawer-drill-id="${escapeHtml(pid)}" class="uq-prereq-pill"><i data-lucide="${found ? 'book-open' : 'search'}" stroke-width="1.7" class="w-3 h-3"></i><span>${escapeHtml(label)}</span></button>`;
+      }).join('');
+
+      aiInner = `
+        <div class="space-y-3.5 fade-in">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${card.priority === 'foundation' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
+              <i data-lucide="${card.priority === 'foundation' ? 'layers' : 'flame'}" stroke-width="1.7" class="w-3 h-3"></i><span>${card.priority === 'foundation' ? '基础前置' : '高频必考'}</span>
+            </span>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(getConceptCourseName(card.courseId))}</span>
+            <span class="text-[11px] text-slate-400 truncate">${escapeHtml(card.chapter)}</span>
+          </div>
+
+          <h3 class="text-lg font-bold text-slate-900 leading-snug">${escapeHtml(card.title)}</h3>
+
+          ${prereqPills ? `
+            <div class="uq-box-formal space-y-1.5">
+              <div class="text-[11px] font-semibold text-slate-500">前置 / 关联概念（点一下原地继续往下查）：</div>
+              <div class="flex flex-wrap gap-1.5">${prereqPills}</div>
+            </div>
+          ` : ''}
+
+          ${card.eli5 ? `
+            <div class="uq-box-eli5 space-y-1">
+              <div class="text-xs font-bold text-indigo-700 flex items-center gap-1.5"><i data-lucide="lightbulb" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>零基础大白话</span></div>
+              <div class="rich-content text-sm text-slate-800 leading-relaxed">${renderConceptRichText(card.eli5, false)}</div>
+            </div>
+          ` : ''}
+
+          ${card.formal_def ? `
+            <div class="uq-box-formal space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5"><i data-lucide="book-open" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>课本原话 / 标准定义</span></span>
+                <span class="text-[10px] text-slate-400">可点关键词记忆</span>
+              </div>
+              <div class="rich-content text-sm text-slate-800 leading-relaxed">${renderConceptRichText(card.formal_def, conceptState.ui.clozeMode)}</div>
+            </div>
+          ` : ''}
+
+          ${card.examples && card.examples.length ? `
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><i data-lucide="list-checks" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>具体例子 / 清单</span></div>
+              ${card.examples.map(ex => `
+                <div class="uq-box-formal rich-content text-xs sm:text-sm text-slate-800 leading-relaxed font-mono whitespace-pre-wrap">${escapeHtml(ex)}</div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${card.comparisons && card.comparisons.length ? `
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><i data-lucide="scale" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>易混概念对比</span></div>
+              <div class="uq-compare-list">
+                ${card.comparisons.map(cp => `
+                  <div class="uq-compare-item">
+                    <div class="uq-compare-term">${renderRichText(cp.left)}</div>
+                    <div class="rich-content text-slate-700">${renderRichText(cp.right)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${card.exam_tips ? `
+            <div class="uq-box-tips space-y-1">
+              <div class="text-xs font-bold text-amber-800 flex items-center gap-1.5"><i data-lucide="target" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>考试怎么考 / 秒杀口诀</span></div>
+              <div class="rich-content text-xs sm:text-sm text-slate-800 leading-relaxed">${renderRichText(card.exam_tips)}</div>
+            </div>
+          ` : ''}
+
+
+        </div>
+      `;
+    } else {
+      aiInner = `
+        <div class="py-4 space-y-4">
+          <div class="uq-box-formal space-y-2.5">
+            <div class="text-sm font-bold text-slate-900">本地概念库暂未收录「${escapeHtml(cur.term)}」</div>
+            ${cur.error ? `<div class="text-xs text-rose-600 font-medium leading-relaxed">${escapeHtml(cur.error)}</div>` : ''}
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" id="btn-drawer-ai-go" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+                <i data-lucide="sparkles" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>让 AI 用大白话讲透</span>
+              </button>
+              <button type="button" data-switch-drawer-tab="web" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5">
+                <i data-lucide="globe" stroke-width="1.7" class="w-3.5 h-3.5"></i><span>同页网页搜索</span>
+              </button>
+              ${!(typeof hasAiConfig === 'function' && hasAiConfig()) ? `<button type="button" id="btn-drawer-open-aicfg" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-700">配置 AI 密钥</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    const footerBarHtml = (card && !cur.loading) ? `
+      <div class="uq-drawer-footer-bar">
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-drawer-mastery="unfamiliar" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition ${mastery.level === 'unfamiliar' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-200'}">没懂</button>
+          <button type="button" data-drawer-mastery="familiar" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition ${mastery.level === 'familiar' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-200'}">眼熟</button>
+          <button type="button" data-drawer-mastery="mastered" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition ${mastery.level === 'mastered' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}">吃透</button>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-drawer-save-vocab" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition ${isSavedInVocab ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'}">
+            <i data-lucide="${isSavedInVocab ? 'check' : 'bookmark'}" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>${isSavedInVocab ? '已收藏' : '生词本'}</span>
+          </button>
+          <button type="button" id="btn-drawer-ai-regen" title="让 AI 重新讲一遍" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 whitespace-nowrap">
+            <i data-lucide="sparkles" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>重讲</span>
+          </button>
+        </div>
       </div>
-    `;
+    ` : '';
+    contentHtml = `<div class="uq-drawer-scroll space-y-3">${aiInner}</div>${footerBarHtml}`;
   }
 
-  const encodedSearch = encodeURIComponent(searchTerm || '计算机基础概念');
   root.className = 'uq-drawer-backdrop';
   root.innerHTML = `
     <div class="uq-drawer-panel fade-in" role="dialog" aria-label="概念速查抽屉">
-      <div class="px-4 py-3 border-b border-slate-200 space-y-2 shrink-0">
+      <div class="uq-drawer-handle"></div>
+      <div class="uq-drawer-header space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            ${stack.length > 1 ? `<button type="button" id="btn-drawer-back" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700" title="返回上一层"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>` : ''}
-            <span class="font-bold text-sm text-slate-900 flex items-center gap-1.5"><i data-lucide="book-open" class="w-4 h-4 text-indigo-600"></i> 概念速查 · 原地秒懂</span>
+          <div class="flex items-center gap-2 min-w-0">
+            ${stack.length > 1 ? `<button type="button" id="btn-drawer-back" class="uq-icon-square-btn" title="返回上一层"><i data-lucide="arrow-left" stroke-width="1.75" class="w-4 h-4"></i></button>` : ''}
+            <span class="font-bold text-sm text-slate-900 inline-flex items-center gap-1.5 truncate"><i data-lucide="book-open" stroke-width="1.75" class="w-4 h-4 text-indigo-600 shrink-0"></i><span>概念速查</span></span>
           </div>
-          <button type="button" id="btn-drawer-close" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600" title="关闭 (Esc)"><i data-lucide="x" class="w-4 h-4"></i></button>
+          <button type="button" id="btn-drawer-close" class="uq-icon-square-btn" title="关闭 (Esc)"><i data-lucide="x" stroke-width="1.75" class="w-4 h-4"></i></button>
         </div>
+
         ${breadcrumbHtml}
+
         <form id="form-drawer-search" class="flex items-center gap-1.5">
-          <input type="text" id="input-drawer-term" value="${escapeHtml(searchTerm)}" placeholder="输入任意不懂的词，回车秒查…" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 text-xs sm:text-sm outline-none" />
+          <input type="text" id="input-drawer-term" value="${escapeHtml(searchTerm)}" placeholder="输入任意不懂的概念，回车优先 AI 讲透…" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 text-xs sm:text-sm outline-none" />
           <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0">查词</button>
         </form>
-      </div>
 
-      <div class="flex-1 overflow-y-auto px-4 py-3.5 space-y-3">
-        ${bodyHtml}
-      </div>
-
-      <div class="px-4 py-2.5 border-t border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
-        <span class="text-slate-500">冷门词外部搜索兜底：</span>
-        <div class="flex items-center gap-2">
-          <a href="https://www.baidu.com/s?wd=${encodedSearch}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-indigo-300 font-medium"><i data-lucide="search" stroke-width="1.7" class="w-3 h-3"></i><span>百度搜</span></a>
-          <a href="https://www.google.com/search?q=${encodedSearch}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-indigo-300 font-medium"><i data-lucide="globe" stroke-width="1.7" class="w-3 h-3"></i><span>Google 搜</span></a>
+        <div class="uq-segmented" role="tablist">
+          <button type="button" role="tab" aria-selected="${activeTab === 'ai'}" data-switch-drawer-tab="ai" class="uq-segmented-btn ${activeTab === 'ai' ? 'active' : ''}">
+            <i data-lucide="sparkles" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>AI 概念精讲</span>
+          </button>
+          <button type="button" role="tab" aria-selected="${activeTab === 'web'}" data-switch-drawer-tab="web" class="uq-segmented-btn ${activeTab === 'web' ? 'active' : ''}">
+            <i data-lucide="globe" stroke-width="1.7" class="w-3.5 h-3.5"></i><span>同页网页搜索</span>
+          </button>
         </div>
       </div>
+
+      ${contentHtml}
     </div>
   `;
 
-  // 绑定抽屉事件
-  root.addEventListener('click', (e) => {
+  // 绑定抽屉事件（含 iOS 防底层滚动穿透拦截）
+  root.onclick = (e) => {
     if (e.target === root) closeConceptDrawer();
-  }, { once: true });
+  };
+  root.ontouchmove = (e) => {
+    const insideScroll = e.target && e.target.closest && e.target.closest('.uq-drawer-scroll, .uq-web-frame-wrap');
+    if (!insideScroll) {
+      e.preventDefault();
+    }
+  };
   document.getElementById('btn-drawer-close')?.addEventListener('click', closeConceptDrawer);
   document.getElementById('btn-drawer-back')?.addEventListener('click', () => {
     if (conceptState.ui.drawerStack.length > 1) {
@@ -959,11 +1137,32 @@ function renderConceptDrawer() {
     });
   });
 
+  root.querySelectorAll('[data-switch-drawer-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetTab = btn.dataset.switchDrawerTab === 'web' ? 'web' : 'ai';
+      const typed = (document.getElementById('input-drawer-term')?.value || '').trim();
+      if (typed && (!cur || cur.term !== typed)) {
+        openConceptDrawer({ term: typed, courseId: cur ? cur.courseId : getActivePracticeCourseId(), tab: targetTab });
+        return;
+      }
+      conceptState.ui.drawerTab = targetTab;
+      renderConceptDrawer();
+    });
+  });
+
+  root.querySelectorAll('[data-web-engine]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      conceptState.ui.webEngine = btn.dataset.webEngine || 'baidu';
+      renderConceptDrawer();
+    });
+  });
+
   document.getElementById('form-drawer-search')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const val = (document.getElementById('input-drawer-term')?.value || '').trim();
     if (!val) return;
-    openConceptDrawer({ term: val, courseId: cur ? cur.courseId : getActivePracticeCourseId() });
+    // 回车永远优先走 AI 概念精讲
+    openConceptDrawer({ term: val, courseId: cur ? cur.courseId : getActivePracticeCourseId(), tab: 'ai' });
   });
 
   root.querySelectorAll('[data-drawer-drill]').forEach(btn => {
@@ -974,7 +1173,8 @@ function renderConceptDrawer() {
         term: nextTerm,
         conceptId: nextId || null,
         courseId: card ? card.courseId : (cur ? cur.courseId : null),
-        context: card ? `${card.title}：${card.eli5 || card.formal_def}` : ''
+        context: card ? `${card.title}：${card.eli5 || card.formal_def}` : '',
+        tab: 'ai'
       });
     });
   });
@@ -1036,30 +1236,76 @@ function getBookReaderQueue() {
 }
 
 function openConceptBook(bookId) {
+  if (!conceptState.ui.courseId) pushConceptHistoryLayer('book');
   conceptState.ui.courseId = bookId;
   conceptState.ui.selectedChapter = null;
   conceptState.ui.readerIndex = 0;
   conceptState.ui.readerOnlyUnmastered = false;
-  conceptState.ui.showManageMenu = false;
   render();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function openConceptReader(bookId, chapterName, startIndex = 0, onlyUnmastered = false) {
+  if (!conceptState.ui.selectedChapter) pushConceptHistoryLayer('reader');
   conceptState.ui.courseId = bookId;
   conceptState.ui.selectedChapter = chapterName;
   conceptState.ui.readerOnlyUnmastered = Boolean(onlyUnmastered);
   conceptState.ui.readerIndex = Math.max(0, Number(startIndex) || 0);
-  conceptState.ui.showManageMenu = false;
   render();
   window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function openConceptManageModal() {
+  const isBookView = Boolean(conceptState.ui.courseId && conceptState.ui.courseId !== '__vocab__');
+  const bookTitle = isBookView ? getConceptCourseName(conceptState.ui.courseId) : '全科概念库';
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">概念库管理</h3>
+          <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(bookTitle)} · 云端同步免改代码</p>
+        </div>
+        <button type="button" id="modal-close-x" class="uq-icon-square-btn"><i data-lucide="x" stroke-width="1.75" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-2.5">
+        <button type="button" id="act-concept-import" class="uq-action-row">
+          <span class="uq-action-row-icon"><i data-lucide="upload" stroke-width="1.75" class="w-4 h-4"></i></span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-bold text-slate-900">导入 / 按章追加 JSON</span>
+            <span class="block text-xs text-slate-500 mt-0.5">按章节分批导入概念包，自动同步四端设备</span>
+          </span>
+          <i data-lucide="chevron-right" stroke-width="1.75" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </button>
+        <button type="button" id="act-concept-extract" class="uq-action-row">
+          <span class="uq-action-row-icon"><i data-lucide="wand-2" stroke-width="1.75" class="w-4 h-4"></i></span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-bold text-slate-900">从题库一键提取必考概念</span>
+            <span class="block text-xs text-slate-500 mt-0.5">AI 扫描已有题目与解析，自动提炼高频考点卡片</span>
+          </span>
+          <i data-lucide="chevron-right" stroke-width="1.75" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </button>
+        <button type="button" id="act-concept-prompt" class="uq-action-row">
+          <span class="uq-action-row-icon"><i data-lucide="sliders-horizontal" stroke-width="1.75" class="w-4 h-4"></i></span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-bold text-slate-900">自定义 AI 讲解风格</span>
+            <span class="block text-xs text-slate-500 mt-0.5">定制大白话程度或大题采分模板，实时生效</span>
+          </span>
+          <i data-lucide="chevron-right" stroke-width="1.75" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </button>
+      </div>
+    </div>
+  `);
+
+  document.getElementById('modal-close-x')?.addEventListener('click', closeModal);
+  document.getElementById('act-concept-import')?.addEventListener('click', () => { closeModal(); openConceptImportModal(); });
+  document.getElementById('act-concept-extract')?.addEventListener('click', () => { closeModal(); openConceptExtractModal(); });
+  document.getElementById('act-concept-prompt')?.addEventListener('click', () => { closeModal(); openCustomPromptModal(); });
 }
 
 function renderConceptsShelfView() {
   const ui = conceptState.ui;
   const kw = (ui.search || '').trim().toLowerCase();
 
-  // 若正在全局搜索，直接展示清爽的搜索结果
   if (kw) {
     const allList = getAllConceptsList('all');
     const hits = allList.filter(c => {
@@ -1072,7 +1318,12 @@ function renderConceptsShelfView() {
           <input type="text" id="concept-search-input" value="${escapeHtml(ui.search)}" placeholder="搜索全科概念，或回车让 AI 讲透…" class="flex-1 px-4 py-2.5 rounded-2xl border border-slate-200 bg-white focus:border-indigo-500 text-sm outline-none shadow-sm" />
           <button type="button" id="btn-concept-clear-search" class="px-3.5 py-2.5 rounded-2xl bg-slate-100 text-xs font-semibold text-slate-600 shrink-0">取消</button>
         </div>
-        <div class="text-xs text-slate-500 px-1">找到 ${hits.length} 条相关概念</div>
+        <div class="flex items-center justify-between gap-2 px-1">
+          <span class="text-xs text-slate-500">本地找到 ${hits.length} 条相关概念</span>
+          <button type="button" id="btn-concept-search-ai-inline" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700">
+            <i data-lucide="sparkles" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>直接让 AI / 网页查「${escapeHtml(ui.search)}」</span>
+          </button>
+        </div>
         <div class="space-y-2.5">
           ${hits.map(c => `
             <button type="button" data-shelf-hit-id="${escapeHtml(c.id)}" data-shelf-hit-term="${escapeHtml(c.title)}" data-shelf-hit-course="${escapeHtml(c.courseId)}" class="w-full text-left bg-white hover:bg-indigo-50/40 rounded-2xl border border-slate-200 p-4 shadow-sm transition space-y-1">
@@ -1093,7 +1344,6 @@ function renderConceptsShelfView() {
     `;
   }
 
-  // 按课程分类构建干净书架（与题库页保持一致的沉静书本感）
   const courses = getAllConceptCourses();
   const catMap = new Map();
   courses.forEach(c => {
@@ -1114,15 +1364,15 @@ function renderConceptsShelfView() {
           const mastered = items.filter(x => getConceptMastery(x.id).level === 'mastered').length;
           const pct = cnt ? Math.round((mastered / cnt) * 100) : 0;
           return `
-            <button type="button" data-open-book="${escapeHtml(c.id)}" class="w-full text-left bg-white hover:border-indigo-300 rounded-2xl border border-slate-200 p-4 shadow-sm transition flex items-center justify-between gap-3 group">
+            <button type="button" data-open-book="${escapeHtml(c.id)}" class="uq-book-card">
               <div class="min-w-0 flex-1 space-y-1.5">
-                <div class="font-bold text-sm sm:text-base text-slate-900 truncate">${escapeHtml(c.name)}</div>
+                <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(c.name)}</div>
                 <div class="text-xs text-slate-500">
                   ${cnt > 0 ? `${cnt} 个概念 · ${chCnt} 个章节 · 已吃透 ${mastered}/${cnt}` : '暂未导入概念（点进可从题库一键提取）'}
                 </div>
-                ${cnt > 0 ? `<div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-indigo-500 transition-all" style="width:${pct}%"></div></div>` : ''}
+                ${cnt > 0 ? `<div class="uq-progress-track"><div class="uq-progress-fill" style="width:${pct}%"></div></div>` : ''}
               </div>
-              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:text-indigo-600 shrink-0 transition"></i>
+              <i data-lucide="chevron-right" stroke-width="1.75" class="w-4 h-4 uq-book-card-chevron"></i>
             </button>
           `;
         }).join('')}
@@ -1135,32 +1385,25 @@ function renderConceptsShelfView() {
 
   return `
     <div class="space-y-5 fade-in">
-      <!-- 极简书架顶栏 -->
-      <div class="flex items-center justify-between gap-2 px-0.5">
-        <div>
+      <!-- 极简书架顶栏（管理功能移入弹窗，绝不遮挡顶部导航） -->
+      <div class="flex items-center justify-between gap-2 px-1">
+        <div class="min-w-0">
           <h2 class="font-bold text-lg text-slate-900">概念书架</h2>
           <p class="text-xs text-slate-500">选一本书进入沉浸学习，免受干扰</p>
         </div>
-        <div class="flex items-center gap-1.5 relative">
-          <button type="button" id="btn-concept-ai-ask" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1 shadow-sm">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 查词
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="btn-concept-ai-ask" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="sparkles" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>查词</span>
           </button>
-          <button type="button" id="btn-concept-manage-toggle" title="导入 / 提取 / 提示词管理" class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
-            <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+          <button type="button" id="btn-concept-manage-toggle" title="概念库管理" class="uq-icon-square-btn">
+            <i data-lucide="more-horizontal" stroke-width="1.75" class="w-4 h-4"></i>
           </button>
-          ${ui.showManageMenu ? `
-            <div class="absolute right-0 top-11 z-30 w-48 bg-white rounded-2xl border border-slate-200 shadow-xl p-1.5 space-y-1 fade-in">
-              <button type="button" id="btn-concept-import" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2"><i data-lucide="upload" class="w-3.5 h-3.5 text-indigo-600"></i> 导入 / 按章追加 JSON</button>
-              <button type="button" id="btn-concept-extract" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2"><i data-lucide="wand-2" class="w-3.5 h-3.5 text-indigo-600"></i> 从题库一键提取</button>
-              <button type="button" id="btn-concept-prompt-cfg" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-indigo-600"></i> 自定义 AI 讲解风格</button>
-            </div>
-          ` : ''}
         </div>
       </div>
 
-      <!-- 单行搜索框 -->
+      <!-- 单行搜索框（支持回车直达 AI 概念精讲） -->
       <div>
-        <input type="text" id="concept-search-input" value="${escapeHtml(ui.search)}" placeholder="快速搜任意概念或关键词… (⌘K)" class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-white focus:border-indigo-500 text-sm outline-none shadow-sm" />
+        <input type="text" id="concept-search-input" value="${escapeHtml(ui.search)}" placeholder="搜概念或关键词，回车 AI 优先讲透…" class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-white focus:border-indigo-500 text-sm outline-none shadow-sm" />
       </div>
 
       <!-- 一本书一本书 -->
@@ -1170,13 +1413,15 @@ function renderConceptsShelfView() {
         <!-- 专属生词本 -->
         <div class="space-y-2.5">
           <h3 class="text-xs font-bold tracking-wider text-slate-400 px-1">个人沉淀</h3>
-          <button type="button" data-open-book="__vocab__" class="w-full sm:max-w-sm text-left bg-white hover:border-indigo-300 rounded-2xl border border-slate-200 p-4 shadow-sm transition flex items-center justify-between gap-3">
-            <div class="min-w-0 space-y-1">
-              <div class="font-bold text-sm sm:text-base text-slate-900">我的概念生词本</div>
-              <div class="text-xs text-slate-500">${vocabCnt ? `共 ${vocabCnt} 个查过的生词 · 已吃透 ${vocabMastered}/${vocabCnt}` : '刷题时点查并收藏的生词会自动收进这里'}</div>
-            </div>
-            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
-          </button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <button type="button" data-open-book="__vocab__" class="uq-book-card">
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="font-bold text-sm text-slate-900">我的概念生词本</div>
+                <div class="text-xs text-slate-500">${vocabCnt ? `共 ${vocabCnt} 个查过的生词 · 已吃透 ${vocabMastered}/${vocabCnt}` : '刷题时点查并收藏的生词会自动收进这里'}</div>
+              </div>
+              <i data-lucide="chevron-right" stroke-width="1.75" class="w-4 h-4 uq-book-card-chevron"></i>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1191,7 +1436,6 @@ function renderConceptBookTocView() {
   const masteredTotal = items.filter(c => getConceptMastery(c.id).level === 'mastered').length;
   const unmasteredTotal = items.length - masteredTotal;
 
-  // 按章节分组
   const chMap = new Map();
   items.forEach(c => {
     const ch = c.chapter || '核心基础概念';
@@ -1203,13 +1447,13 @@ function renderConceptBookTocView() {
     const mCnt = list.filter(x => getConceptMastery(x.id).level === 'mastered').length;
     const pct = list.length ? Math.round((mCnt / list.length) * 100) : 0;
     return `
-      <button type="button" data-enter-chapter="${escapeHtml(chName)}" class="w-full text-left bg-white hover:border-indigo-300 rounded-2xl border border-slate-200 p-4 shadow-sm transition flex items-center justify-between gap-3">
+      <button type="button" data-enter-chapter="${escapeHtml(chName)}" class="uq-book-card">
         <div class="min-w-0 flex-1 space-y-1.5">
           <div class="font-bold text-sm text-slate-900">${escapeHtml(chName)}</div>
           <div class="text-xs text-slate-500">${list.length} 个概念 · 已吃透 ${mCnt}/${list.length}</div>
-          <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pct}%"></div></div>
+          <div class="uq-progress-track"><div class="uq-progress-fill-emerald" style="width:${pct}%"></div></div>
         </div>
-        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        <i data-lucide="chevron-right" stroke-width="1.75" class="w-4 h-4 uq-book-card-chevron"></i>
       </button>
     `;
   }).join('');
@@ -1219,21 +1463,16 @@ function renderConceptBookTocView() {
       <!-- 极简书内顶栏 -->
       <div class="flex items-center justify-between gap-2">
         <button type="button" id="btn-back-to-shelf" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1">
-          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> 书架
+          <i data-lucide="arrow-left" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>书架</span>
         </button>
-        <div class="flex items-center gap-1.5 relative">
+        <div class="flex items-center gap-2 shrink-0">
           <button type="button" id="btn-concept-ai-ask" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold inline-flex items-center gap-1">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 查词
+            <i data-lucide="sparkles" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>查词</span>
           </button>
           ${bookId !== '__vocab__' ? `
-            <button type="button" id="btn-concept-manage-toggle" class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
-            ${ui.showManageMenu ? `
-              <div class="absolute right-0 top-11 z-30 w-48 bg-white rounded-2xl border border-slate-200 shadow-xl p-1.5 space-y-1 fade-in">
-                <button type="button" id="btn-concept-import" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2"><i data-lucide="upload" class="w-3.5 h-3.5 text-indigo-600"></i> 追加本章 JSON</button>
-                <button type="button" id="btn-concept-extract" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2"><i data-lucide="wand-2" class="w-3.5 h-3.5 text-indigo-600"></i> 从本课题库提取</button>
-                <button type="button" id="btn-concept-prompt-cfg" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-indigo-600"></i> 自定义讲解风格</button>
-              </div>
-            ` : ''}
+            <button type="button" id="btn-concept-manage-toggle" title="管理本书概念" class="uq-icon-square-btn">
+              <i data-lucide="more-horizontal" stroke-width="1.75" class="w-4 h-4"></i>
+            </button>
           ` : ''}
         </div>
       </div>
@@ -1241,13 +1480,13 @@ function renderConceptBookTocView() {
       <!-- 书籍封面头卡 -->
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5">
         <div class="space-y-1">
-          <h2 class="font-bold text-lg sm:text-xl text-slate-900">${escapeHtml(bookName)}</h2>
+          <h2 class="font-bold text-lg text-slate-900">${escapeHtml(bookName)}</h2>
           <p class="text-xs text-slate-500">共 ${items.length} 个核心概念 · 已吃透 ${masteredTotal} 个</p>
         </div>
         ${items.length ? `
           <div class="flex flex-wrap gap-2">
             <button type="button" id="btn-start-immersive-all" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition inline-flex items-center justify-center gap-1.5">
-              <i data-lucide="play" class="w-4 h-4"></i> 开始沉浸学习
+              <i data-lucide="play" stroke-width="1.75" class="w-4 h-4"></i><span>开始沉浸学习</span>
             </button>
             ${unmasteredTotal > 0 && unmasteredTotal < items.length ? `
               <button type="button" id="btn-start-immersive-unm" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
@@ -1259,7 +1498,7 @@ function renderConceptBookTocView() {
           <div class="pt-1 flex flex-wrap gap-2">
             ${bookId !== '__vocab__' ? `
               <button type="button" id="btn-empty-extract" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5">
-                <i data-lucide="wand-2" class="w-4 h-4"></i> 从本课题库一键提取概念
+                <i data-lucide="wand-2" stroke-width="1.75" class="w-4 h-4"></i><span>从本课题库一键提取概念</span>
               </button>
               <button type="button" id="btn-empty-import" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">导入 JSON</button>
             ` : `<div class="text-xs text-slate-500">在刷题或阅读时点查任意词并点「存入生词本」，就会自动汇集到这里。</div>`}
@@ -1305,51 +1544,51 @@ function renderConceptImmersiveReaderView() {
   ` : '';
 
   const eli5Block = c.eli5 ? `
-    <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200/75 space-y-1.5">
+    <div class="uq-box-eli5 space-y-1.5">
       <div class="text-xs font-bold text-indigo-700 flex items-center gap-1.5"><i data-lucide="lightbulb" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>零基础大白话</span></div>
-      <div class="rich-content text-[15px] text-slate-800 leading-relaxed">${renderConceptRichText(c.eli5, false)}</div>
+      <div class="rich-content uq-reader-body text-slate-800">${renderConceptRichText(c.eli5, false)}</div>
     </div>
   ` : '';
 
   const formalBlock = c.formal_def ? `
-    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-      <div class="flex items-center justify-between">
+    <div class="uq-box-formal space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5"><i data-lucide="book-open" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>课本原话 / 标准定义</span></span>
         ${ui.clozeMode ? `<span class="text-[11px] text-indigo-600 font-medium">点遮罩揭晓关键词</span>` : ''}
       </div>
-      <div class="rich-content text-[15px] text-slate-800 leading-relaxed">${renderConceptRichText(c.formal_def, ui.clozeMode)}</div>
+      <div class="rich-content uq-reader-body text-slate-800">${renderConceptRichText(c.formal_def, ui.clozeMode)}</div>
     </div>
   ` : '';
 
   return `
     <div class="space-y-4 fade-in max-w-3xl mx-auto">
-      <!-- 顶部纯净专注栏（无多余干扰项） -->
+      <!-- 顶部纯净专注栏 -->
       <div class="flex items-center justify-between gap-2">
         <button type="button" id="btn-reader-back-toc" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 shrink-0">
-          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> 目录
+          <i data-lucide="arrow-left" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>目录</span>
         </button>
-        <div class="text-xs font-semibold text-slate-500 truncate px-1">${escapeHtml(chapterTitle || '')} · ${ui.readerIndex + 1}/${queue.length}</div>
+        <div class="flex items-center justify-center gap-1 min-w-0 px-1 text-xs font-semibold text-slate-500"><span class="truncate">${escapeHtml(chapterTitle || '')}</span><span class="shrink-0">· ${ui.readerIndex + 1}/${queue.length}</span></div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" id="btn-reader-toggle-mode" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700">${ui.mode === 'eli5' ? '白话优先' : '原话优先'}</button>
-          <button type="button" id="btn-reader-toggle-cloze" class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${ui.clozeMode ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white border-slate-200 text-slate-700'}">挖空</button>
+          <button type="button" id="btn-reader-toggle-mode" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 whitespace-nowrap">${ui.mode === 'eli5' ? '白话优先' : '原话优先'}</button>
+          <button type="button" id="btn-reader-toggle-cloze" class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition ${ui.clozeMode ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white border-slate-200 text-slate-700'}">挖空</button>
         </div>
       </div>
 
       <!-- 极细阅读进度条 -->
-      <div class="h-1.5 w-full rounded-full bg-slate-200/70 overflow-hidden">
-        <div class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width:${progressPct}%"></div>
+      <div class="uq-progress-track">
+        <div class="uq-progress-fill" style="width:${progressPct}%"></div>
       </div>
 
-      <!-- 沉浸精读主卡（一屏安心吃透一个概念） -->
+      <!-- 沉浸精读主卡 -->
       <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
         <div class="space-y-2">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${c.priority === 'foundation' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
+            <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${c.priority === 'foundation' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
               <i data-lucide="${c.priority === 'foundation' ? 'layers' : 'flame'}" stroke-width="1.7" class="w-3 h-3"></i><span>${c.priority === 'foundation' ? '基础前置' : '高频必考'}</span>
             </span>
-            ${m.level === 'mastered' ? `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800"><i data-lucide="check" stroke-width="2" class="w-3 h-3"></i><span>已吃透</span></span>` : ''}
+            ${m.level === 'mastered' ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800"><i data-lucide="check" stroke-width="2" class="w-3 h-3"></i><span>已吃透</span></span>` : ''}
           </div>
-          <h2 class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">${escapeHtml(c.title)}</h2>
+          <h2 class="uq-reader-title text-slate-900">${escapeHtml(c.title)}</h2>
           ${prereqHtml}
         </div>
 
@@ -1359,7 +1598,7 @@ function renderConceptImmersiveReaderView() {
           <div class="space-y-2">
             <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><i data-lucide="list-checks" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>具体例子 / 清单</span></div>
             ${c.examples.map(ex => `
-              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm text-slate-800 leading-relaxed font-mono whitespace-pre-wrap">${escapeHtml(ex)}</div>
+              <div class="uq-box-formal text-xs sm:text-sm text-slate-800 leading-relaxed font-mono whitespace-pre-wrap">${escapeHtml(ex)}</div>
             `).join('')}
           </div>
         ` : ''}
@@ -1367,12 +1606,11 @@ function renderConceptImmersiveReaderView() {
         ${c.comparisons && c.comparisons.length ? `
           <div class="space-y-2">
             <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><i data-lucide="scale" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>易混概念对比</span></div>
-            <div class="space-y-2">
+            <div class="uq-compare-list">
               ${c.comparisons.map(cp => `
-                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                  <span class="font-bold text-indigo-700 shrink-0">${renderRichText(cp.left)}</span>
-                  <span class="text-slate-400 hidden sm:inline">→</span>
-                  <span class="text-slate-700 leading-relaxed">${renderRichText(cp.right)}</span>
+                <div class="uq-compare-item">
+                  <div class="uq-compare-term">${renderRichText(cp.left)}</div>
+                  <div class="rich-content text-slate-700">${renderRichText(cp.right)}</div>
                 </div>
               `).join('')}
             </div>
@@ -1380,7 +1618,7 @@ function renderConceptImmersiveReaderView() {
         ` : ''}
 
         ${c.exam_tips ? `
-          <div class="p-3.5 rounded-2xl bg-amber-50/75 border border-amber-200/80 space-y-1">
+          <div class="uq-box-tips space-y-1">
             <div class="text-xs font-bold text-amber-800 flex items-center gap-1.5"><i data-lucide="target" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>考点与秒杀口诀</span></div>
             <div class="rich-content text-sm text-slate-800 leading-relaxed">${renderRichText(c.exam_tips)}</div>
           </div>
@@ -1394,7 +1632,7 @@ function renderConceptImmersiveReaderView() {
             <button type="button" data-reader-mastery="mastered" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${m.level === 'mastered' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">吃透</button>
           </div>
           <div class="flex items-center gap-1.5">
-            <button type="button" data-concept-open-term="${escapeHtml(c.title)}" data-concept-open-id="${escapeHtml(c.id)}" data-concept-course="${escapeHtml(c.courseId)}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition"><i data-lucide="sparkles" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>追问/重讲</span></button>
+            <button type="button" data-concept-open-term="${escapeHtml(c.title)}" data-concept-open-id="${escapeHtml(c.id)}" data-concept-course="${escapeHtml(c.courseId)}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition"><i data-lucide="sparkles" stroke-width="1.75" class="w-3.5 h-3.5"></i><span>AI / 网页查</span></button>
             <button type="button" data-concept-practice="${escapeHtml(c.id)}" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">刷相关题 →</button>
           </div>
         </div>
@@ -1402,8 +1640,8 @@ function renderConceptImmersiveReaderView() {
 
       <!-- 底部翻页栏 -->
       <div class="flex items-center justify-between gap-3 pt-1">
-        <button type="button" id="btn-reader-prev" ${ui.readerIndex <= 0 ? 'disabled' : ''} class="px-5 py-3 rounded-2xl bg-white border border-slate-200 disabled:opacity-40 text-sm font-semibold text-slate-700 shadow-sm transition">← 上一个</button>
-        <button type="button" id="btn-reader-next" ${ui.readerIndex >= queue.length - 1 ? 'disabled' : ''} class="flex-1 sm:flex-none sm:min-w-[160px] px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-sm font-semibold text-white shadow-sm transition">
+        <button type="button" id="btn-reader-prev" ${ui.readerIndex <= 0 ? 'disabled' : ''} class="px-5 py-3 rounded-2xl bg-white border border-slate-200 disabled:opacity-40 text-sm font-semibold text-slate-700 shadow-sm transition shrink-0">← 上一个</button>
+        <button type="button" id="btn-reader-next" ${ui.readerIndex >= queue.length - 1 ? 'disabled' : ''} class="uq-reader-next-btn rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-sm font-semibold text-white shadow-sm transition">
           ${ui.readerIndex >= queue.length - 1 ? '本章已学完' : '下一个概念 →'}
         </button>
       </div>
@@ -1421,7 +1659,6 @@ function renderConceptsView() {
 function bindConceptsEvents() {
   const ui = conceptState.ui;
 
-  // 书架与搜索事件
   const searchInput = document.getElementById('concept-search-input');
   let searchTimer = null;
   searchInput?.addEventListener('input', (e) => {
@@ -1434,9 +1671,20 @@ function bindConceptsEvents() {
       if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} }
     }, 180);
   });
+  searchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const kw = (searchInput.value || '').trim();
+      if (kw) openConceptDrawer({ term: kw, resetStack: true, tab: 'ai' });
+    }
+  });
+
   document.getElementById('btn-concept-clear-search')?.addEventListener('click', () => { ui.search = ''; render(); });
   document.getElementById('btn-concept-search-ai')?.addEventListener('click', () => {
-    openConceptDrawer({ term: ui.search, resetStack: true });
+    openConceptDrawer({ term: ui.search, resetStack: true, tab: 'ai' });
+  });
+  document.getElementById('btn-concept-search-ai-inline')?.addEventListener('click', () => {
+    openConceptDrawer({ term: ui.search, resetStack: true, tab: 'ai' });
   });
   document.querySelectorAll('[data-shelf-hit-id]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1444,38 +1692,28 @@ function bindConceptsEvents() {
         term: btn.dataset.shelfHitTerm,
         conceptId: btn.dataset.shelfHitId,
         courseId: btn.dataset.shelfHitCourse,
-        resetStack: true
+        resetStack: true,
+        tab: 'ai'
       });
     });
   });
 
   document.getElementById('btn-concept-ai-ask')?.addEventListener('click', () => {
-    openConceptDrawer({ term: '', courseId: ui.courseId && ui.courseId !== '__vocab__' ? ui.courseId : null, resetStack: true });
+    openConceptDrawer({ term: '', courseId: ui.courseId && ui.courseId !== '__vocab__' ? ui.courseId : null, resetStack: true, tab: 'ai' });
     setTimeout(() => document.getElementById('input-drawer-term')?.focus(), 60);
   });
 
-  document.getElementById('btn-concept-manage-toggle')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    ui.showManageMenu = !ui.showManageMenu;
-    render();
-  });
-
-  document.getElementById('btn-concept-import')?.addEventListener('click', () => { ui.showManageMenu = false; openConceptImportModal(); });
-  document.getElementById('btn-concept-extract')?.addEventListener('click', () => { ui.showManageMenu = false; openConceptExtractModal(); });
-  document.getElementById('btn-concept-prompt-cfg')?.addEventListener('click', () => { ui.showManageMenu = false; openCustomPromptModal(); });
+  document.getElementById('btn-concept-manage-toggle')?.addEventListener('click', openConceptManageModal);
   document.getElementById('btn-empty-extract')?.addEventListener('click', openConceptExtractModal);
   document.getElementById('btn-empty-import')?.addEventListener('click', openConceptImportModal);
 
-  // 打开书本
   document.querySelectorAll('[data-open-book]').forEach(btn => {
     btn.addEventListener('click', () => openConceptBook(btn.dataset.openBook));
   });
 
-  // 书内目录事件
   document.getElementById('btn-back-to-shelf')?.addEventListener('click', () => {
     ui.courseId = null;
     ui.selectedChapter = null;
-    ui.showManageMenu = false;
     render();
   });
   document.getElementById('btn-start-immersive-all')?.addEventListener('click', () => openConceptReader(ui.courseId, '__all__', 0, false));
@@ -1484,7 +1722,6 @@ function bindConceptsEvents() {
     btn.addEventListener('click', () => openConceptReader(ui.courseId, btn.dataset.enterChapter, 0, false));
   });
 
-  // 沉浸阅读器事件
   document.getElementById('btn-reader-back-toc')?.addEventListener('click', () => {
     ui.selectedChapter = null;
     render();
@@ -1522,7 +1759,8 @@ function bindConceptsEvents() {
         term: btn.dataset.conceptOpenTerm,
         conceptId: btn.dataset.conceptOpenId || null,
         courseId: btn.dataset.conceptCourse || null,
-        resetStack: true
+        resetStack: true,
+        tab: 'ai'
       });
     });
   });
@@ -1555,9 +1793,9 @@ function openConceptImportModal() {
   const courses = getAllConceptCourses();
   openModal(`
     <div class="p-5 space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i data-lucide="upload" stroke-width="1.75" class="w-4 h-4 text-indigo-600"></i><span>导入 / 按章追加概念库 JSON</span></h3>
-        <button type="button" id="modal-close-x" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" id="modal-close-x" class="uq-icon-square-btn"><i data-lucide="x" stroke-width="1.75" class="w-4 h-4"></i></button>
       </div>
       <p class="text-xs text-slate-500 leading-relaxed">
         支持一次性导入整门课，或<strong>按章节分批追加导入</strong>（如学完马原第一章就导第一章，不覆盖已有章节）。导入后自动保存本机并同步云端 Supabase，<strong>四台设备免改代码立即生效</strong>。
@@ -1707,9 +1945,9 @@ function openConceptExtractModal() {
   }
   openModal(`
     <div class="p-5 space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i data-lucide="wand-2" stroke-width="1.75" class="w-4 h-4 text-indigo-600"></i><span>从现有题库一键提取必考概念</span></h3>
-        <button type="button" id="modal-close-x" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" id="modal-close-x" class="uq-icon-square-btn"><i data-lucide="x" stroke-width="1.75" class="w-4 h-4"></i></button>
       </div>
       <p class="text-xs text-slate-500 leading-relaxed">
         自动扫描你已导入题库里的题干、标签和解析，提炼出本课最常考的 8～15 个核心概念及零基础前置概念，并直接追加到本课概念库中（0 手动整理）。
@@ -1750,7 +1988,6 @@ function openConceptExtractModal() {
       return;
     }
 
-    // 抽样最多 35 题的章节、标签、题干摘要
     const step = Math.max(1, Math.floor(qs.length / 35));
     const sampled = [];
     for (let i = 0; i < qs.length && sampled.length < 35; i += step) {
@@ -1813,9 +2050,9 @@ function openCustomPromptModal() {
   const curConcept = (state.prefs && state.prefs.customConceptPrompt) || '';
   openModal(`
     <div class="p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i data-lucide="sliders-horizontal" stroke-width="1.75" class="w-4 h-4 text-indigo-600"></i><span>自定义 AI 讲解风格</span>（云端同步，免改代码）</h3>
-        <button type="button" id="modal-close-x" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="font-bold text-slate-900 text-base flex items-center gap-2"><i data-lucide="sliders-horizontal" stroke-width="1.75" class="w-4 h-4 text-indigo-600"></i><span>自定义 AI 讲解风格</span></h3>
+        <button type="button" id="modal-close-x" class="uq-icon-square-btn"><i data-lucide="x" stroke-width="1.75" class="w-4 h-4"></i></button>
       </div>
       <div class="space-y-3 text-xs">
         <div>
@@ -1828,7 +2065,7 @@ function openCustomPromptModal() {
         </div>
       </div>
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-        <button type="button" id="cfg-prompt-reset" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium mr-auto">恢复默认</button>
+        <button type="button" id="cfg-prompt-reset" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium uq-push-left">恢复默认</button>
         <button type="button" id="cfg-prompt-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">取消</button>
         <button type="button" id="cfg-prompt-save" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">保存并同步</button>
       </div>

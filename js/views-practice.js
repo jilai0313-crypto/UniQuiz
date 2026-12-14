@@ -433,7 +433,7 @@ function renderPractice() {
         <div class="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 shadow-sm space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
-              ${state.prefs.focusMode ? `<button type="button" id="btn-exit-focus" title="退出专注模式" class="p-1 rounded-lg bg-slate-100 text-slate-600 shrink-0"><i data-lucide="minimize-2" class="w-3.5 h-3.5"></i></button>` : ''}
+              ${state.prefs.focusMode ? `<button type="button" id="btn-exit-focus" title="退出专注全屏" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 shrink-0"><i data-lucide="minimize-2" stroke-width="1.75" class="w-3.5 h-3.5"></i></button>` : `<button type="button" id="btn-enter-focus" title="进入专注全屏" class="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-500 hover:text-indigo-600 shrink-0"><i data-lucide="maximize-2" stroke-width="1.75" class="w-3.5 h-3.5"></i></button>`}
               <span class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(state.session.title)}</span>
               <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">${state.session.index + 1}/${state.session.queue.length}</span>
               ${state.session.isExam ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0 flex items-center gap-1"><i data-lucide="timer" class="w-3.5 h-3.5"></i><span id="exam-timer-text">${formatSec(state.session.examRemainingSec)}</span></span>` : ''}
@@ -763,6 +763,7 @@ function bindPracticeEvents() {
   const ans = ensureSessionAnswer(qid);
 
   document.getElementById('btn-exit-focus')?.addEventListener('click', () => { state.prefs.focusMode = false; if (typeof touchPrefs === 'function') touchPrefs(); saveState(); render(); });
+  document.getElementById('btn-enter-focus')?.addEventListener('click', () => { state.prefs.focusMode = true; if (typeof touchPrefs === 'function') touchPrefs(); saveState(); render(); });
   document.getElementById('btn-open-scratchpad')?.addEventListener('click', openScratchpad);
   document.getElementById('btn-toggle-split-scratch')?.addEventListener('click', () => {
     state.prefs.splitScratchpad = !state.prefs.splitScratchpad;

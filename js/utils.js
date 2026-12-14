@@ -167,7 +167,7 @@ function renderRichText(text, highlightNegatives = false, blankReplacer = null) 
   }
 
   s = escapeHtml(s);
-  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>');
+  s = s.replace(/\*\*(?!\s)([^*\n]+?)(?<!\s)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>');
   if (highlightNegatives) {
     s = s.replace(/(错误的是|不正确的是|说法不正确|描述错误|不可能|不属于|不能正确|不是有效|无法|不能够)/g, '<span class="neg-kw">$1</span>');
   }

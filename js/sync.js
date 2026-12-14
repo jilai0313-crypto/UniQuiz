@@ -36,7 +36,8 @@ let state = {
     instantGrade: true,
     autoNextOnCorrect: true,
     soundEnabled: false,
-    focusMode: false,
+    focusMode: true,
+    focusDefaultV72Applied: true,
     flashcardHideAnswer: true,
     removeWrongOnCorrect: false,
     wrongClearStreak: 2,
@@ -334,6 +335,10 @@ function hydrateUserData(parsed) {
     state.savedSessions = pruneSavedSessions(parsed.savedSessions || {}, [state.lastSessionKey]);
     state.bankMetaMap = parsed.bankMetaMap || {};
     if (parsed.prefs) state.prefs = { ...state.prefs, ...parsed.prefs };
+    if (!state.prefs.focusDefaultV72Applied) {
+      state.prefs.focusMode = true;
+      state.prefs.focusDefaultV72Applied = true;
+    }
     state.prefsUpdatedAt = Number(parsed.prefsUpdatedAt) || 0;
 
     // 自动校准诊断课程默认选中项
@@ -517,6 +522,10 @@ function applyCloudPayload(payload, mergeWithCurrent = false) {
   const nextPrefs = (!mergeWithCurrent || remotePrefsTs >= localPrefsTs)
     ? (payload.prefs ? { ...state.prefs, ...payload.prefs } : state.prefs)
     : { ...(payload.prefs || {}), ...state.prefs };
+  if (!nextPrefs.focusDefaultV72Applied) {
+    nextPrefs.focusMode = true;
+    nextPrefs.focusDefaultV72Applied = true;
+  }
 
   hydrateUserData({
     courses: [...cMap.values()],
@@ -785,6 +794,10 @@ async function pullFromCloud(retried = false) {
     const mergedPrefs = (remotePrefsTs >= localPrefsTs)
       ? (progPayload.prefs ? { ...state.prefs, ...progPayload.prefs } : state.prefs)
       : { ...(progPayload.prefs || {}), ...state.prefs };
+    if (!mergedPrefs.focusDefaultV72Applied) {
+      mergedPrefs.focusMode = true;
+      mergedPrefs.focusDefaultV72Applied = true;
+    }
 
     state.bankMetaMap = metaMap;
     hydrateUserData({
