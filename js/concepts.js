@@ -27,7 +27,7 @@ const conceptState = {
     clozeMode: false,
     drawerOpen: false,
     drawerTab: 'ai',    // 'ai'（默认优先）| 'web'（同页内嵌网页搜索）
-    webEngine: 'baidu', // 'baidu' | 'sogou' | 'wiki'
+    webEngine: (typeof localStorage !== 'undefined' && localStorage.getItem('uniquiz_web_engine_v2')) || 'baike', // 'baike' | 'quark' | 'bingdict' | 'youdao' | 'wiki'
     drawerStack: []     // [{ term, conceptId, courseId, context, card, loading, error }]
   }
 };
@@ -732,11 +732,13 @@ function initConceptSelectionLookup() {
 }
 
 // ==================== 全站「原地查词（AI 优先 + 同页网页搜索）+ 递归下钻」抽屉 ====================
-function buildWebSearchUrl(term, engine = 'baidu') {
+function buildWebSearchUrl(term, engine = 'baike') {
   const q = encodeURIComponent(String(term || '').trim() || '计算机基础概念');
-  if (engine === 'sogou') return `https://wap.sogou.com/web/searchList.jsp?keyword=${q}`;
+  if (engine === 'quark') return `https://quark.sm.cn/s?q=${q}`;
+  if (engine === 'bingdict') return `https://cn.bing.com/dict/search?q=${q}`;
+  if (engine === 'youdao') return `https://m.youdao.com/dict?le=eng&q=${q}`;
   if (engine === 'wiki') return `https://zh.m.wikipedia.org/w/index.php?search=${q}`;
-  return `https://m.baidu.com/s?word=${q}`;
+  return `https://baike.baidu.com/search/word?word=${q}`;
 }
 
 let __uqLockedScrollY = 0;
@@ -878,7 +880,7 @@ function renderConceptDrawer() {
   const mastery = card ? getConceptMastery(card.id) : { level: 'unfamiliar' };
   const searchTerm = cur ? cur.term : '';
   const activeTab = conceptState.ui.drawerTab === 'web' ? 'web' : 'ai';
-  const webEngine = conceptState.ui.webEngine || 'baidu';
+  const webEngine = conceptState.ui.webEngine || 'baike';
   const encodedSearch = encodeURIComponent(searchTerm || '计算机基础概念');
 
   const breadcrumbHtml = stack.length > 1 ? `
@@ -896,16 +898,22 @@ function renderConceptDrawer() {
     contentHtml = `
       <div class="uq-web-pane">
         <div class="uq-web-toolbar">
-          <div class="flex items-center gap-1">
-            <button type="button" data-web-engine="baidu" class="uq-engine-pill ${webEngine === 'baidu' ? 'active' : ''}">百度</button>
-            <button type="button" data-web-engine="sogou" class="uq-engine-pill ${webEngine === 'sogou' ? 'active' : ''}">搜狗</button>
+          <div class="uq-web-engine-row">
+            <button type="button" data-web-engine="baike" class="uq-engine-pill ${webEngine === 'baike' ? 'active' : ''}">百科</button>
+            <button type="button" data-web-engine="quark" class="uq-engine-pill ${webEngine === 'quark' ? 'active' : ''}">夸克</button>
+            <button type="button" data-web-engine="bingdict" class="uq-engine-pill ${webEngine === 'bingdict' ? 'active' : ''}">必应词典</button>
+            <button type="button" data-web-engine="youdao" class="uq-engine-pill ${webEngine === 'youdao' ? 'active' : ''}">有道</button>
             <button type="button" data-web-engine="wiki" class="uq-engine-pill ${webEngine === 'wiki' ? 'active' : ''}">维基</button>
           </div>
-          <div class="flex items-center gap-1.5 text-[11px]">
-            <a href="https://www.baidu.com/s?wd=${encodedSearch}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 font-medium">
-              <i data-lucide="external-link" stroke-width="1.7" class="w-3 h-3"></i><span>百度外链</span>
+          <div class="uq-web-ext-row">
+            <span class="text-[10px] text-slate-400 shrink-0">纯净外跳</span>
+            <a href="https://cn.bing.com/search?q=${encodedSearch}" target="_blank" rel="noopener noreferrer" class="uq-ext-pill">
+              <i data-lucide="external-link" stroke-width="1.7" class="w-3 h-3"></i><span>必应</span>
             </a>
-            <a href="https://www.google.com/search?q=${encodedSearch}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 font-medium">
+            <a href="https://metaso.cn/?q=${encodedSearch}" target="_blank" rel="noopener noreferrer" class="uq-ext-pill">
+              <i data-lucide="sparkles" stroke-width="1.7" class="w-3 h-3"></i><span>秘塔</span>
+            </a>
+            <a href="https://www.google.com/search?q=${encodedSearch}" target="_blank" rel="noopener noreferrer" class="uq-ext-pill">
               <i data-lucide="globe" stroke-width="1.7" class="w-3 h-3"></i><span>Google</span>
             </a>
           </div>
@@ -920,7 +928,7 @@ function renderConceptDrawer() {
               <i data-lucide="globe" stroke-width="1.7" class="w-4 h-4"></i>
             </div>
             <div class="text-sm font-semibold text-slate-800">在上方输入任意词即可同页浏览网页结果</div>
-            <div class="text-xs text-slate-500">支持百度、搜狗、中文维基一键切换，无需跳出当前页面</div>
+            <div class="text-xs text-slate-500">内置百科、夸克、必应词典、有道、维基无广告同页直看，并支持必应/秘塔/Google 一键外跳</div>
           </div>
         `}
       </div>
@@ -1152,7 +1160,9 @@ function renderConceptDrawer() {
 
   root.querySelectorAll('[data-web-engine]').forEach(btn => {
     btn.addEventListener('click', () => {
-      conceptState.ui.webEngine = btn.dataset.webEngine || 'baidu';
+      const eng = btn.dataset.webEngine || 'baike';
+      conceptState.ui.webEngine = eng;
+      try { localStorage.setItem('uniquiz_web_engine_v2', eng); } catch (_) {}
       renderConceptDrawer();
     });
   });

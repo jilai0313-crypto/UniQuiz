@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v7.2.2-commercial-multiplatform';
+const CACHE_NAME = 'uniquiz-pwa-v7.2.3-clean-search';
 const CORE_ASSETS = [
   './',
   './index.html',
