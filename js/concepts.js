@@ -26,6 +26,7 @@ const conceptState = {
     mode: 'eli5',       // 'eli5' | 'formal'
     clozeMode: false,
     drawerOpen: false,
+    drawerHeightVh: 52, // 半屏默认，可自由上下拖拽 (32~90dvh)
     drawerTab: 'ai',    // 'ai'（默认优先）| 'web'（同页内嵌网页搜索）
     webEngine: (typeof localStorage !== 'undefined' && localStorage.getItem('uniquiz_web_engine_v2')) || 'baike', // 'baike' | 'quark' | 'bingdict' | 'youdao' | 'wiki'
     drawerStack: []     // [{ term, conceptId, courseId, context, card, loading, error }]
@@ -801,6 +802,7 @@ function openConceptDrawer({ term = '', conceptId = null, courseId = null, conte
 
 function closeConceptDrawer(fromPopstate = false) {
   conceptState.ui.drawerOpen = false;
+  if (window.__uqDrawerDragCleanup) { window.__uqDrawerDragCleanup(); window.__uqDrawerDragCleanup = null; }
   unlockBodyScrollForDrawer();
   const root = document.getElementById('concept-drawer-root');
   if (root) {
@@ -1083,17 +1085,27 @@ function renderConceptDrawer() {
     contentHtml = `<div class="uq-drawer-scroll space-y-3">${aiInner}</div>${footerBarHtml}`;
   }
 
+  const curVh = Math.max(32, Math.min(90, Number(conceptState.ui.drawerHeightVh) || 52));
+  const isExpandedSheet = curVh >= 72;
   root.className = 'uq-drawer-backdrop';
   root.innerHTML = `
-    <div class="uq-drawer-panel fade-in" role="dialog" aria-label="概念速查抽屉">
-      <div class="uq-drawer-handle"></div>
+    <div class="uq-drawer-panel" id="uq-drawer-panel" style="height:${curVh}dvh" role="dialog" aria-label="概念速查抽屉">
+      <div class="uq-drawer-drag-bar" id="uq-drawer-drag-bar" title="上下拖动调节高度">
+        <div class="uq-drawer-handle"></div>
+      </div>
       <div class="uq-drawer-header space-y-2">
-        <div class="flex items-center justify-between gap-2">
+        <div class="uq-drawer-title-row flex items-center justify-between gap-2" id="uq-drawer-title-row">
           <div class="flex items-center gap-2 min-w-0">
             ${stack.length > 1 ? `<button type="button" id="btn-drawer-back" class="uq-icon-square-btn" title="返回上一层"><i data-lucide="arrow-left" stroke-width="1.75" class="w-4 h-4"></i></button>` : ''}
             <span class="font-bold text-sm text-slate-900 inline-flex items-center gap-1.5 truncate"><i data-lucide="book-open" stroke-width="1.75" class="w-4 h-4 text-indigo-600 shrink-0"></i><span>概念速查</span></span>
+            <span class="text-[10px] text-slate-400">可上下拖动</span>
           </div>
-          <button type="button" id="btn-drawer-close" class="uq-icon-square-btn" title="关闭 (Esc)"><i data-lucide="x" stroke-width="1.75" class="w-4 h-4"></i></button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="btn-drawer-toggle-height" class="uq-icon-square-btn uq-drawer-expand-btn" title="${isExpandedSheet ? '恢复半屏对照题目' : '展开全屏浏览'}">
+              <i data-lucide="${isExpandedSheet ? 'chevrons-down' : 'chevrons-up'}" stroke-width="1.75" class="w-4 h-4"></i>
+            </button>
+            <button type="button" id="btn-drawer-close" class="uq-icon-square-btn" title="关闭 (Esc)"><i data-lucide="x" stroke-width="1.75" class="w-4 h-4"></i></button>
+          </div>
         </div>
 
         ${breadcrumbHtml}
@@ -1128,6 +1140,104 @@ function renderConceptDrawer() {
     }
   };
   document.getElementById('btn-drawer-close')?.addEventListener('click', closeConceptDrawer);
+  document.getElementById('btn-drawer-toggle-height')?.addEventListener('click', () => {
+    const nextVh = (conceptState.ui.drawerHeightVh || 52) >= 72 ? 52 : 88;
+    conceptState.ui.drawerHeightVh = nextVh;
+    const pnl = document.getElementById('uq-drawer-panel');
+    if (pnl) pnl.style.height = nextVh + 'dvh';
+    renderConceptDrawer();
+  });
+
+  // 上下拖拽调节抽屉高度（支持手机触摸 + 鼠标拖动，向下拖到底自动关闭）
+  const panelEl = document.getElementById('uq-drawer-panel');
+  const dragTargets = [
+    document.getElementById('uq-drawer-drag-bar'),
+    document.getElementById('uq-drawer-title-row')
+  ].filter(Boolean);
+  if (panelEl && dragTargets.length && window.innerWidth < 1024) {
+    let dragging = false;
+    let startY = 0;
+    let startH = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let velocity = 0;
+
+    const onDragStart = (clientY, target) => {
+      if (target && target.closest && target.closest('button, input, a')) return;
+      dragging = true;
+      startY = clientY;
+      lastY = clientY;
+      lastTime = Date.now();
+      velocity = 0;
+      startH = panelEl.getBoundingClientRect().height;
+      panelEl.classList.add('is-dragging');
+    };
+    const onDragMove = (clientY, ev) => {
+      if (!dragging) return;
+      if (ev && ev.cancelable) ev.preventDefault();
+      const now = Date.now();
+      const dt = Math.max(1, now - lastTime);
+      velocity = (clientY - lastY) / dt;
+      lastY = clientY;
+      lastTime = now;
+      const vhPx = window.innerHeight || 800;
+      const deltaY = startY - clientY;
+      const nextPx = Math.max(120, Math.min(vhPx * 0.92, startH + deltaY));
+      panelEl.style.height = ((nextPx / vhPx) * 100).toFixed(2) + 'dvh';
+    };
+    const onDragEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      panelEl.classList.remove('is-dragging');
+      const vhPx = window.innerHeight || 800;
+      const curPx = panelEl.getBoundingClientRect().height;
+      const endVh = (curPx / vhPx) * 100;
+      if (endVh < 24 || (velocity > 0.65 && endVh < 52)) {
+        conceptState.ui.drawerHeightVh = 52;
+        closeConceptDrawer();
+        return;
+      }
+      const clampedVh = Math.round(Math.max(32, Math.min(90, endVh)));
+      conceptState.ui.drawerHeightVh = clampedVh;
+      panelEl.style.height = clampedVh + 'dvh';
+      const expandBtn = document.getElementById('btn-drawer-toggle-height');
+      if (expandBtn) {
+        const exp = clampedVh >= 72;
+        expandBtn.title = exp ? '恢复半屏对照题目' : '展开全屏浏览';
+        expandBtn.innerHTML = `<i data-lucide="${exp ? 'chevrons-down' : 'chevrons-up'}" stroke-width="1.75" class="w-4 h-4"></i>`;
+        if (window.lucide) lucide.createIcons();
+      }
+    };
+
+    dragTargets.forEach(el => {
+      el.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) onDragStart(e.touches[0].clientY, e.target);
+      }, { passive: true });
+      el.addEventListener('mousedown', (e) => {
+        if (e.button === 0) onDragStart(e.clientY, e.target);
+      });
+    });
+    const onTouchMoveWin = (e) => {
+      if (dragging && e.touches && e.touches.length === 1) onDragMove(e.touches[0].clientY, e);
+    };
+    const onMouseMoveWin = (e) => {
+      if (dragging) onDragMove(e.clientY, e);
+    };
+    const onEndWin = () => onDragEnd();
+    if (window.__uqDrawerDragCleanup) window.__uqDrawerDragCleanup();
+    window.addEventListener('touchmove', onTouchMoveWin, { passive: false });
+    window.addEventListener('touchend', onEndWin);
+    window.addEventListener('touchcancel', onEndWin);
+    window.addEventListener('mousemove', onMouseMoveWin);
+    window.addEventListener('mouseup', onEndWin);
+    window.__uqDrawerDragCleanup = () => {
+      window.removeEventListener('touchmove', onTouchMoveWin);
+      window.removeEventListener('touchend', onEndWin);
+      window.removeEventListener('touchcancel', onEndWin);
+      window.removeEventListener('mousemove', onMouseMoveWin);
+      window.removeEventListener('mouseup', onEndWin);
+    };
+  }
   document.getElementById('btn-drawer-back')?.addEventListener('click', () => {
     if (conceptState.ui.drawerStack.length > 1) {
       conceptState.ui.drawerStack.pop();
