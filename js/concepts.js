@@ -283,14 +283,50 @@ async function pushConceptBankToCloud(courseId) {
   }
 }
 
-// ==================== 查询与索引辅助函数 ====================
+// ==================== 查询与索引辅助函数（支持云端课程名智能匹配预置概念库） ====================
+function normalizeCourseKeyName(name) {
+  return String(name || '').toLowerCase().replace(/[\s（）()·\-_—【】\[\]]+/g, '');
+}
+
+function matchPresetBankIdForCourseName(courseName) {
+  const norm = normalizeCourseKeyName(courseName);
+  if (!norm) return null;
+  if (norm.includes('python')) return 'c_python';
+  if (norm.includes('计算机网络') || norm.includes('计网') || norm.includes('王道计网')) return 'c_cn';
+  if (norm.includes('马克思') || norm.includes('马原')) return 'c_marx';
+  if (norm.includes('数据结构')) return 'c_ds';
+  return null;
+}
+
+function resolveEquivalentCourseIds(courseId) {
+  if (!courseId || courseId === 'all') return null;
+  const ids = new Set([courseId]);
+  const courseObj = (typeof state !== 'undefined' && Array.isArray(state.courses))
+    ? state.courses.find(c => c.id === courseId)
+    : null;
+  if (courseObj && courseObj.name) {
+    const presetId = matchPresetBankIdForCourseName(courseObj.name);
+    if (presetId) ids.add(presetId);
+    const targetNorm = normalizeCourseKeyName(courseObj.name);
+    Object.values(conceptState.banks || {}).forEach(b => {
+      if (normalizeCourseKeyName(b.courseName) === targetNorm) ids.add(b.courseId);
+    });
+  }
+  return ids;
+}
+
 function getAllConceptCourses() {
   const map = new Map();
+  const coveredBankIds = new Set();
   if (typeof state !== 'undefined' && Array.isArray(state.courses)) {
-    state.courses.forEach(c => map.set(c.id, { id: c.id, name: c.name }));
+    state.courses.forEach(c => {
+      map.set(c.id, { id: c.id, name: c.name });
+      const eq = resolveEquivalentCourseIds(c.id);
+      if (eq) eq.forEach(eid => coveredBankIds.add(eid));
+    });
   }
   Object.values(conceptState.banks || {}).forEach(b => {
-    if (!map.has(b.courseId)) {
+    if (!map.has(b.courseId) && !coveredBankIds.has(b.courseId)) {
       map.set(b.courseId, { id: b.courseId, name: b.courseName || b.courseId });
     }
   });
@@ -298,8 +334,8 @@ function getAllConceptCourses() {
 }
 
 function getConceptCourseName(courseId) {
-  if (typeof getCourseById === 'function') {
-    const c = getCourseById(courseId);
+  if (typeof state !== 'undefined' && Array.isArray(state.courses)) {
+    const c = state.courses.find(x => x.id === courseId);
     if (c && c.name) return c.name;
   }
   const b = conceptState.banks && conceptState.banks[courseId];
@@ -311,8 +347,9 @@ function getConceptCourseName(courseId) {
 function getAllConceptsList(courseId = 'all') {
   const list = [];
   const seen = new Set();
+  const allowedIds = resolveEquivalentCourseIds(courseId);
   Object.values(conceptState.banks || {}).forEach(bank => {
-    if (courseId !== 'all' && bank.courseId !== courseId) return;
+    if (allowedIds && !allowedIds.has(bank.courseId)) return;
     (bank.concepts || []).forEach(c => {
       if (!seen.has(c.id)) {
         seen.add(c.id);
@@ -321,7 +358,7 @@ function getAllConceptsList(courseId = 'all') {
     });
   });
   (conceptState.userCards || []).forEach(c => {
-    if (courseId !== 'all' && c.courseId !== courseId) return;
+    if (allowedIds && !allowedIds.has(c.courseId)) return;
     if (!seen.has(c.id)) {
       seen.add(c.id);
       list.push(c);
@@ -643,7 +680,7 @@ function closeConceptDrawer() {
   conceptState.ui.drawerOpen = false;
   const root = document.getElementById('concept-drawer-root');
   if (root) {
-    root.classList.add('hidden');
+    root.className = 'hidden';
     root.innerHTML = '';
   }
 }
@@ -705,7 +742,7 @@ function renderConceptDrawer() {
   const root = document.getElementById('concept-drawer-root');
   if (!root) return;
   if (!conceptState.ui.drawerOpen) {
-    root.classList.add('hidden');
+    root.className = 'hidden';
     root.innerHTML = '';
     return;
   }

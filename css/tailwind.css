@@ -1193,6 +1193,9 @@ html.dark .uq-prereq-pill:hover {
 }
 
 /* 概念抽屉：手机端底部半屏抽屉，iPad/PC 宽屏右侧边栏 */
+.uq-drawer-backdrop.hidden {
+  display: none !important;
+}
 .uq-drawer-backdrop {
   position: fixed;
   inset: 0;
