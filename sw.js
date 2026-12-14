@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v7.2.4-draggable-sheet';
+const CACHE_NAME = 'uniquiz-pwa-v7.2.5-custom-api';
 const CORE_ASSETS = [
   './',
   './index.html',

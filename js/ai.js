@@ -1,86 +1,373 @@
 // ==================== 纯前端 AI 智能导题、错题深度答疑与零基础概念速查模块 ====================
 // 密钥仅保存在用户本机浏览器，直连用户自选的大模型 OpenAI 兼容接口（DeepSeek / 硅基流动 / Gemini / OpenAI）
 
+const AI_PROFILES_KEY = 'uniquiz_ai_custom_profiles_v1';
+
 const AI_PRESETS = {
   deepseek: {
     label: 'DeepSeek 官方',
+    apiFormat: 'openai',
     baseUrl: 'https://api.deepseek.com/v1',
     model: 'deepseek-chat'
   },
   siliconflow: {
     label: '硅基流动 (通义千问/DeepSeek)',
+    apiFormat: 'openai',
     baseUrl: 'https://api.siliconflow.cn/v1',
     model: 'Qwen/Qwen2.5-72B-Instruct'
   },
   gemini: {
     label: 'Google Gemini (OpenAI 兼容)',
+    apiFormat: 'openai',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     model: 'gemini-2.5-flash'
   },
+  gemini_native: {
+    label: 'Google Gemini (原生接口)',
+    apiFormat: 'gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    model: 'gemini-2.5-flash'
+  },
+  anthropic: {
+    label: 'Anthropic Claude (原生接口)',
+    apiFormat: 'anthropic',
+    baseUrl: 'https://api.anthropic.com/v1',
+    model: 'claude-3-5-sonnet-latest'
+  },
+  openrouter: {
+    label: 'OpenRouter 聚合接口',
+    apiFormat: 'openai',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'deepseek/deepseek-chat'
+  },
   custom: {
-    label: '自定义 OpenAI 兼容接口',
+    label: '自定义 API（支持任意中转/协议/请求头）',
+    apiFormat: 'openai',
     baseUrl: '',
     model: ''
   }
 };
+
+function loadAiCustomProfiles() {
+  try {
+    const raw = localStorage.getItem(AI_PROFILES_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveAiCustomProfile(profile) {
+  const list = loadAiCustomProfiles();
+  const id = profile.id || ('cp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  const clean = {
+    id,
+    name: String(profile.name || '自定义接口').trim().slice(0, 32),
+    provider: profile.provider || 'custom',
+    apiFormat: profile.apiFormat || 'openai',
+    baseUrl: String(profile.baseUrl || '').trim(),
+    model: String(profile.model || '').trim(),
+    apiKey: String(profile.apiKey || '').trim(),
+    customHeaders: String(profile.customHeaders || '').trim()
+  };
+  const idx = list.findIndex(x => x.id === id);
+  if (idx >= 0) list[idx] = clean;
+  else list.unshift(clean);
+  try { localStorage.setItem(AI_PROFILES_KEY, JSON.stringify(list.slice(0, 20))); } catch (e) {}
+  return clean;
+}
+
+function deleteAiCustomProfile(id) {
+  const list = loadAiCustomProfiles().filter(x => x.id !== id);
+  try { localStorage.setItem(AI_PROFILES_KEY, JSON.stringify(list)); } catch (e) {}
+  return list;
+}
+
+function parseCustomHeaders(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return {};
+  try {
+    const obj = JSON.parse(text);
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      const out = {};
+      for (const [k, v] of Object.entries(obj)) {
+        if (k && v !== undefined && v !== null) out[String(k)] = String(v);
+      }
+      return out;
+    }
+  } catch (_) {
+    throw new Error('自定义请求头必须是合法的 JSON 对象，例如 {"X-Title":"UniQuiz"}');
+  }
+  return {};
+}
 
 function loadAiConfig() {
   try {
     const raw = localStorage.getItem(AI_CFG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const preset = AI_PRESETS[parsed.provider] || AI_PRESETS.deepseek;
       return {
         provider: parsed.provider || 'deepseek',
-        baseUrl: (parsed.baseUrl || AI_PRESETS.deepseek.baseUrl).replace(/\/+$/, ''),
+        apiFormat: parsed.apiFormat || preset.apiFormat || 'openai',
+        baseUrl: (parsed.baseUrl !== undefined ? parsed.baseUrl : preset.baseUrl).replace(/\/+$/, ''),
         apiKey: parsed.apiKey || '',
-        model: parsed.model || AI_PRESETS.deepseek.model
+        model: parsed.model !== undefined ? parsed.model : preset.model,
+        customHeaders: parsed.customHeaders || '',
+        profileId: parsed.profileId || ''
       };
     }
   } catch (e) {}
   return {
     provider: 'deepseek',
+    apiFormat: 'openai',
     baseUrl: AI_PRESETS.deepseek.baseUrl,
     apiKey: '',
-    model: AI_PRESETS.deepseek.model
+    model: AI_PRESETS.deepseek.model,
+    customHeaders: '',
+    profileId: ''
   };
 }
 
 function saveAiConfig(cfg) {
+  const rawBase = String(cfg.baseUrl || '').trim();
+  const cleanBase = rawBase.endsWith('#') ? rawBase : rawBase.replace(/\/+$/, '');
   const clean = {
-    provider: cfg.provider || 'deepseek',
-    baseUrl: String(cfg.baseUrl || '').trim().replace(/\/+$/, ''),
+    provider: cfg.provider || 'custom',
+    apiFormat: cfg.apiFormat || (AI_PRESETS[cfg.provider] && AI_PRESETS[cfg.provider].apiFormat) || 'openai',
+    baseUrl: cleanBase,
     apiKey: String(cfg.apiKey || '').trim(),
-    model: String(cfg.model || '').trim()
+    model: String(cfg.model || '').trim(),
+    customHeaders: String(cfg.customHeaders || '').trim(),
+    profileId: cfg.profileId || ''
   };
   try { localStorage.setItem(AI_CFG_KEY, JSON.stringify(clean)); } catch (e) {}
   return clean;
 }
 
+function isLocalAiUrl(url) {
+  return /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|192\.168\.|10\.)/i.test(String(url || '').trim());
+}
+
 function hasAiConfig() {
   const cfg = loadAiConfig();
-  return Boolean(cfg.baseUrl && cfg.apiKey && cfg.model);
+  if (!cfg.baseUrl || !cfg.model) return false;
+  return Boolean(cfg.apiKey || isLocalAiUrl(cfg.baseUrl) || cfg.customHeaders);
 }
 
 function clearAiConfig() {
   try { localStorage.removeItem(AI_CFG_KEY); } catch (e) {}
 }
 
+async function fetchAiModels(cfg) {
+  const baseRaw = String(cfg.baseUrl || '').trim();
+  if (!baseRaw) throw new Error('请先填写接口地址 (Base URL)');
+  const base = baseRaw.replace(/#$/, '').replace(/\/chat\/completions$/i, '').replace(/\/messages$/i, '').replace(/\/+$/, '');
+  const fmt = cfg.apiFormat || 'openai';
+  const extraHeaders = parseCustomHeaders(cfg.customHeaders);
+
+  if (fmt === 'gemini') {
+    const keyParam = cfg.apiKey ? `?key=${encodeURIComponent(cfg.apiKey)}` : '';
+    const url = `${base}/models${keyParam}`;
+    const res = await fetch(url, { headers: { ...extraHeaders } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const list = (data.models || [])
+      .map(m => String(m.name || '').replace(/^models\//, ''))
+      .filter(Boolean);
+    if (!list.length) throw new Error('未返回可用模型列表');
+    return list;
+  }
+
+  const headers = { ...extraHeaders };
+  if (cfg.apiKey) {
+    if (fmt === 'anthropic') {
+      headers['x-api-key'] = cfg.apiKey;
+      headers['anthropic-version'] = '2023-06-01';
+      headers['anthropic-dangerous-direct-browser-access'] = 'true';
+    } else if (!headers.Authorization && !headers.authorization) {
+      headers['Authorization'] = `Bearer ${cfg.apiKey}`;
+    }
+  }
+  const res = await fetch(`${base}/models`, { headers });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const arr = Array.isArray(data.data) ? data.data : (Array.isArray(data.models) ? data.models : []);
+  const ids = arr.map(m => (typeof m === 'string' ? m : (m.id || m.name || ''))).filter(Boolean);
+  if (!ids.length) throw new Error('该接口未返回模型列表，请手动填写模型名');
+  return ids;
+}
+
 async function callAiChat(messages, temperature = 0.2, onChunk = null) {
   const cfg = loadAiConfig();
-  if (!cfg.baseUrl || !cfg.apiKey || !cfg.model) {
+  if (!cfg.baseUrl || !cfg.model) {
+    throw new Error('尚未配置 AI 接口地址或模型名称，请先打开「配置 AI 助教」填写');
+  }
+  if (!cfg.apiKey && !isLocalAiUrl(cfg.baseUrl) && !cfg.customHeaders) {
     throw new Error('尚未配置 AI 接口密钥，请先点击「配置 AI 助教」填写 API Key');
   }
-  const endpoint = cfg.baseUrl.endsWith('/chat/completions')
-    ? cfg.baseUrl
-    : `${cfg.baseUrl}/chat/completions`;
 
+  const fmt = cfg.apiFormat || 'openai';
+  const extraHeaders = parseCustomHeaders(cfg.customHeaders);
   const wantStream = typeof onChunk === 'function';
+  const rawBase = cfg.baseUrl.trim();
+  const forceExactUrl = rawBase.endsWith('#');
+  const cleanBase = forceExactUrl ? rawBase.slice(0, -1).trim() : rawBase.replace(/\/+$/, '');
+
+  // ---- 协议 1: Google Gemini 原生接口 ----
+  if (fmt === 'gemini') {
+    const sysText = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
+    const contents = messages
+      .filter(m => m.role !== 'system')
+      .map(m => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: String(m.content || '') }]
+      }));
+    const action = wantStream ? 'streamGenerateContent?alt=sse' : 'generateContent';
+    let endpoint = forceExactUrl
+      ? cleanBase
+      : `${cleanBase}/models/${encodeURIComponent(cfg.model)}:${action}`;
+    if (cfg.apiKey && !endpoint.includes('key=')) {
+      endpoint += (endpoint.includes('?') ? '&' : '?') + `key=${encodeURIComponent(cfg.apiKey)}`;
+    }
+    const body = {
+      contents,
+      generationConfig: { temperature }
+    };
+    if (sysText) body.systemInstruction = { parts: [{ text: sysText }] };
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...extraHeaders },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const msg = (data.error && (data.error.message || data.error)) || data.message || `HTTP ${res.status}`;
+      throw new Error(String(msg));
+    }
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (wantStream && res.body && contentType.includes('text/event-stream')) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let fullText = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(payload);
+            const parts = parsed.candidates && parsed.candidates[0] && parsed.candidates[0].content && parsed.candidates[0].content.parts;
+            const delta = Array.isArray(parts) ? parts.map(p => p.text || '').join('') : '';
+            if (delta) {
+              fullText += delta;
+              onChunk(fullText);
+            }
+          } catch (_) {}
+        }
+      }
+      if (!fullText) throw new Error('Gemini 流式返回内容为空');
+      return fullText;
+    }
+    const data = await res.json().catch(() => ({}));
+    const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+    const content = Array.isArray(parts) ? parts.map(p => p.text || '').join('') : '';
+    if (!content) throw new Error('Gemini 返回内容为空');
+    if (wantStream) onChunk(content);
+    return content;
+  }
+
+  // ---- 协议 2: Anthropic Claude 原生接口 ----
+  if (fmt === 'anthropic') {
+    const sysText = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
+    const antMsgs = messages
+      .filter(m => m.role !== 'system')
+      .map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') }));
+    const endpoint = forceExactUrl
+      ? cleanBase
+      : (cleanBase.endsWith('/messages') ? cleanBase : `${cleanBase}/messages`);
+    const headers = {
+      'Content-Type': 'application/json',
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+      ...extraHeaders
+    };
+    if (cfg.apiKey && !headers['x-api-key']) headers['x-api-key'] = cfg.apiKey;
+    const body = {
+      model: cfg.model,
+      max_tokens: 4096,
+      temperature,
+      messages: antMsgs,
+      ...(sysText ? { system: sysText } : {}),
+      ...(wantStream ? { stream: true } : {})
+    };
+    const res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const msg = (data.error && (data.error.message || data.error)) || data.message || `HTTP ${res.status}`;
+      throw new Error(String(msg));
+    }
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (wantStream && res.body && contentType.includes('text/event-stream')) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let fullText = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(payload);
+            const delta = parsed.delta && parsed.delta.text;
+            if (delta) {
+              fullText += delta;
+              onChunk(fullText);
+            }
+          } catch (_) {}
+        }
+      }
+      if (!fullText) throw new Error('Claude 流式返回内容为空');
+      return fullText;
+    }
+    const data = await res.json().catch(() => ({}));
+    const content = Array.isArray(data.content) ? data.content.map(b => b.text || '').join('') : '';
+    if (!content) throw new Error('Claude 返回内容为空');
+    if (wantStream) onChunk(content);
+    return content;
+  }
+
+  // ---- 协议 3: OpenAI 兼容接口（默认，适配所有中转站/DeepSeek/OpenRouter/本地 Ollama） ----
+  const endpoint = forceExactUrl
+    ? cleanBase
+    : (cleanBase.endsWith('/chat/completions') ? cleanBase : `${cleanBase}/chat/completions`);
+  const headers = {
+    'Content-Type': 'application/json',
+    ...extraHeaders
+  };
+  if (cfg.apiKey && !headers.Authorization && !headers.authorization) {
+    headers['Authorization'] = `Bearer ${cfg.apiKey}`;
+  }
+
   const res = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${cfg.apiKey}`
-    },
+    headers,
     body: JSON.stringify({
       model: cfg.model,
       messages,
