@@ -110,7 +110,7 @@ function renderPractice() {
   const isFlashcardHidden = state.session.studyMode && state.prefs.flashcardHideAnswer && !ans.revealedFlashcard;
   const showSolution = !state.session.isExam && ((state.session.studyMode && !isFlashcardHidden) || ans.submitted);
   const progressPct = Math.round(((state.session.index + 1) / state.session.queue.length) * 100);
-  const slideAnim = state.session.slideDir === 'next' ? 'slide-next' : state.session.slideDir === 'prev' ? 'slide-prev' : 'fade-in';
+  const slideAnim = state.session.slideDir === 'next' ? 'slide-next' : state.session.slideDir === 'prev' ? 'slide-prev' : '';
   const safeImg = sanitizeImageUrl(q.image);
   const stemImgHtml = safeImg ? `<div class="mb-4"><img src="${escapeHtml(safeImg)}" alt="题目配图" class="max-w-full max-h-72 rounded-xl border border-slate-200 object-contain" /></div>` : '';
 
@@ -133,16 +133,15 @@ function renderPractice() {
         if (isAnswer && isSelected) {
           cls = 'border-emerald-500 bg-emerald-50/70 text-emerald-950';
           badgeCls = 'bg-emerald-600 text-white';
-          statusTag = '<span class="text-[11px] font-bold text-emerald-600 shrink-0">✓ 选对</span>';
-          if (ans.justGraded) animCls = 'anim-pop';
+          statusTag = '<span class="text-[11px] font-bold text-emerald-600">✓ 对</span>';
         } else if (isAnswer && !isSelected) {
           cls = q.type === 'multi_choice' && ans.submitted ? 'border-emerald-500 border-dashed bg-emerald-50/50 text-emerald-950' : 'border-emerald-500 bg-emerald-50/70 text-emerald-950';
           badgeCls = 'bg-emerald-600 text-white';
-          if (q.type === 'multi_choice' && ans.submitted) statusTag = '<span class="text-[11px] font-bold text-emerald-600 shrink-0">漏选</span>';
+          if (q.type === 'multi_choice' && ans.submitted) statusTag = '<span class="text-[11px] font-bold text-emerald-600">漏选</span>';
         } else if (isSelected && !isAnswer) {
           cls = 'border-rose-400 bg-rose-50 text-rose-950';
           badgeCls = 'bg-rose-600 text-white';
-          statusTag = '<span class="text-[11px] font-bold text-rose-600 shrink-0">✗ 误选</span>';
+          statusTag = '<span class="text-[11px] font-bold text-rose-600">✗ 错</span>';
           if (ans.justGraded) animCls = 'anim-shake';
         }
       } else if (isSelected) {
@@ -154,19 +153,22 @@ function renderPractice() {
 
       return `
         <div class="flex items-stretch gap-1.5 ${animCls}">
-          <button type="button" data-opt-orig="${origIdx}" ${showSolution ? 'disabled' : ''} class="opt-btn flex-1 text-left p-3.5 rounded-xl border transition flex items-start gap-3 ${cls} ${showSolution ? 'cursor-default' : 'cursor-pointer'}">
+          <button type="button" data-opt-orig="${origIdx}" ${showSolution ? 'disabled' : ''} class="opt-btn flex-1 min-w-0 text-left p-3.5 rounded-xl border transition-colors flex items-start gap-3 ${cls} ${showSolution ? 'cursor-default' : 'cursor-pointer'}">
             <span class="w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${badgeCls}">
               ${q.type === 'true_false' ? (origIdx === 0 ? 'T' : 'F') : (letters[displayIdx] || displayIdx + 1)}
             </span>
-            <span class="rich-content text-sm leading-relaxed flex-1">${renderRichText(optText)}</span>
-            ${statusTag}
+            <span class="rich-content text-sm leading-relaxed flex-1 min-w-0">${renderRichText(optText)}</span>
             ${!showSolution ? `<kbd class="uq-kbd-mini shrink-0 mt-0.5">${q.type === 'true_false' ? (origIdx === 0 ? '1/T' : '2/F') : (displayIdx + 1)}</kbd>` : ''}
           </button>
-          ${(!showSolution && q.type !== 'true_false') ? `
-            <button type="button" data-elim-orig="${origIdx}" title="${isEliminated ? '恢复选项' : '排除该干扰项'} (⇧${displayIdx + 1})" class="uq-elim-btn w-10 rounded-xl border border-transparent hover:border-slate-200 text-slate-300 hover:text-slate-500 transition flex items-center justify-center shrink-0">
-              <i data-lucide="${isEliminated ? 'rotate-ccw' : 'x'}" class="w-3.5 h-3.5"></i><kbd class="uq-kbd-mini !ml-0">⇧${displayIdx + 1}</kbd>
-            </button>
-          ` : ''}
+          ${q.type !== 'true_false' ? (
+            !showSolution ? `
+              <button type="button" data-elim-orig="${origIdx}" title="${isEliminated ? '恢复选项' : '排除该干扰项'} (⇧${displayIdx + 1})" class="uq-elim-btn w-10 rounded-xl border border-transparent hover:border-slate-200 text-slate-300 hover:text-slate-500 transition flex items-center justify-center shrink-0">
+                <i data-lucide="${isEliminated ? 'rotate-ccw' : 'x'}" class="w-3.5 h-3.5"></i><kbd class="uq-kbd-mini !ml-0">⇧${displayIdx + 1}</kbd>
+              </button>
+            ` : `
+              <div class="w-10 shrink-0 flex items-center justify-center text-center select-none">${statusTag}</div>
+            `
+          ) : (statusTag ? `<div class="w-10 shrink-0 flex items-center justify-center text-center select-none">${statusTag}</div>` : '')}
         </div>
       `;
     }).join('');
@@ -286,8 +288,15 @@ function renderPractice() {
     const aiExplainText = state.aiTutor.contentByQid[q.id] || '';
     const isAiOpen = state.aiTutor.openQid === q.id;
 
+    if (state.session.autoNextPending && !state.session.studyMode && ans.isCorrect === true) {
+      solutionHtml = `
+        <div id="solution-panel" class="mt-4 pt-3 border-t border-slate-200/80">
+          ${statusBanner}
+        </div>
+      `;
+    } else {
     solutionHtml = `
-      <div id="solution-panel" class="mt-5 pt-4 border-t border-slate-200 fade-in scroll-mt-16">
+      <div id="solution-panel" class="mt-5 pt-4 border-t border-slate-200 scroll-mt-16">
         ${statusBanner}
         <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-3">
           ${answerDisplay}
@@ -380,6 +389,7 @@ function renderPractice() {
         </div>
       </div>
     `;
+    }
   }
 
   const navCells = state.session.queue.map((id, idx) => {
@@ -592,7 +602,12 @@ function renderPractice() {
 function scrollToSolutionPanel() {
   setTimeout(() => {
     const el = document.getElementById('solution-panel');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const vh = window.innerHeight || 800;
+    if (rect.top < vh * 0.78) return;
+    const delta = Math.min(rect.top - vh * 0.56, 220);
+    if (delta > 16) window.scrollBy({ top: delta, behavior: 'smooth' });
   }, 60);
 }
 
@@ -606,9 +621,9 @@ function goQuestion(delta) {
     questionShownAt = Date.now();
     lastPracticeRenderAt = Date.now();
     saveState();
-    window.scrollTo(0, 0);
+    if (window.scrollY > 4) window.scrollTo(0, 0);
     render();
-    window.scrollTo(0, 0);
+    if (window.scrollY > 4) window.scrollTo(0, 0);
   }
 }
 
@@ -800,7 +815,7 @@ function bindPracticeEvents() {
     document.getElementById('btn-split-clear')?.addEventListener('click', clearScratchStrokes);
   }
 
-  document.getElementById('btn-cancel-autonext')?.addEventListener('click', () => { cancelAutoNext(); scrollToSolutionPanel(); });
+  document.getElementById('btn-cancel-autonext')?.addEventListener('click', () => { cancelAutoNext(); render(); scrollToSolutionPanel(); });
   document.getElementById('btn-reveal-flashcard')?.addEventListener('click', () => { ans.revealedFlashcard = true; render(); scrollToSolutionPanel(); });
   document.getElementById('btn-toggle-settings')?.addEventListener('click', () => {
     state.session.showSettings = !state.session.showSettings;

@@ -1306,8 +1306,11 @@ function render() {
     bindDemoBannerEvents();
   } else if (state.activeView === 'practice') {
     if (typeof ensurePracticeQueueReady === 'function') ensurePracticeQueueReady();
+    const lockH = !state.session.slideDir && root.offsetHeight > 0 ? root.offsetHeight : 0;
+    if (lockH) root.style.minHeight = lockH + 'px';
     root.innerHTML = renderPractice();
     bindPracticeEvents();
+    if (lockH) requestAnimationFrame(() => { root.style.minHeight = ''; });
   } else if (state.activeView === 'concepts') {
     root.innerHTML = typeof renderConceptsView === 'function' ? renderConceptsView() : '';
     if (typeof bindConceptsEvents === 'function') bindConceptsEvents();
@@ -1327,7 +1330,7 @@ function render() {
     const curQ = curQid ? state.questions.find(item => item.id === curQid) : null;
     annotateConceptsInElement(root, curQ ? curQ.courseId : null);
   }
-  if (state.activeView === 'practice' && !state.session.slideDir) {
+  if (state.activeView === 'practice' && !state.session.slideDir && Math.abs(window.scrollY - prevScrollY) > 2) {
     window.scrollTo(0, prevScrollY);
   }
   state.session.slideDir = '';

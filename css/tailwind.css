@@ -1772,3 +1772,20 @@ html.dark .uq-compare-term {
     border-right-color: rgba(255, 255, 255, 0.12);
   }
 }
+
+/* ==================== V7.2.8 安卓深度防跳屏与原生触控优化 ==================== */
+html, body, #app-root {
+  overflow-anchor: none;
+}
+button, a, label, [role="button"], .opt-btn, .uq-elim-btn, .mob-nav-btn, .nav-btn {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+#question-swipe-card {
+  contain: layout style;
+}
+@media (max-width: 639px) {
+  #app-root {
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
