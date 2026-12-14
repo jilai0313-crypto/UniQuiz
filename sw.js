@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v6.2.4-android-touch-fix';
+const CACHE_NAME = 'uniquiz-pwa-v6.3.2-aaa-contrast';
 const CORE_ASSETS = [
   './',
   './index.html',

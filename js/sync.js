@@ -113,7 +113,7 @@ function applyTheme() {
   const isDark = mode === 'dark' || (mode === 'system' && darkMediaQuery && darkMediaQuery.matches);
   document.documentElement.classList.toggle('dark', Boolean(isDark));
   const meta = document.getElementById('meta-theme-color');
-  if (meta) meta.setAttribute('content', isDark ? '#0b0f19' : '#f8fafc');
+  if (meta) meta.setAttribute('content', isDark ? '#0e1118' : '#f4f2ec');
 
   const btn = document.getElementById('btn-theme-toggle');
   if (btn) {

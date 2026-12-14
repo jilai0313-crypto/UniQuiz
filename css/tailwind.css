@@ -704,3 +704,389 @@ html.dark .uq-kbd-row {
 .opt-btn:not(:disabled):active {
   transform: scale(0.988);
 }
+
+/* ==================== UniQuiz v6.3 护眼高级感色彩系统（浅色暖纸瓷白 · 深色暮光曜石 · 全量类目彻底渲染） ==================== */
+:root {
+  --uq-bg-canvas: #f4f2ec;
+  --uq-bg-surface: #fcfbf7;
+  --uq-bg-subtle: #eeebe2;
+  --uq-bg-muted: #e5e1d6;
+  --uq-border-hairline: rgba(30, 32, 42, 0.085);
+  --uq-border-strong: rgba(30, 32, 42, 0.14);
+  --uq-ink-1: #1e212b;
+  --uq-ink-2: #3b404e;
+  --uq-ink-3: #636877;
+  --uq-ink-4: #8a8f9e;
+  --uq-accent: #544be0;
+  --uq-accent-hover: #473ed1;
+  --uq-sheet-bg: rgba(250, 248, 243, 0.92);
+  --uq-sheet-border: rgba(255, 255, 255, 0.85);
+  --uq-sheet-shadow: 0 -16px 48px rgba(24, 24, 32, 0.14);
+  --uq-chip-bg: rgba(252, 251, 247, 0.86);
+  --uq-chip-border: rgba(30, 32, 42, 0.09);
+}
+
+html.dark {
+  --uq-bg-canvas: #0e1118;
+  --uq-bg-surface: #161b26;
+  --uq-bg-subtle: #1d2332;
+  --uq-bg-muted: #252c3e;
+  --uq-border-hairline: rgba(255, 255, 255, 0.085);
+  --uq-border-strong: rgba(255, 255, 255, 0.14);
+  --uq-ink-1: #e4e8f1;
+  --uq-ink-2: #c9d1e0;
+  --uq-ink-3: #99a3b8;
+  --uq-ink-4: #707b91;
+  --uq-accent: #818cf8;
+  --uq-accent-hover: #a5b4fc;
+  --uq-sheet-bg: rgba(20, 24, 35, 0.92);
+  --uq-sheet-border: rgba(255, 255, 255, 0.12);
+  --uq-sheet-shadow: 0 -20px 56px rgba(0, 0, 0, 0.68);
+  --uq-chip-bg: rgba(255, 255, 255, 0.055);
+  --uq-chip-border: rgba(255, 255, 255, 0.11);
+}
+
+/* 1. 浅色模式护眼暖纸基底（消除纯白与冷蓝底眩光） */
+html:not(.dark),
+html:not(.dark) body {
+  background-color: var(--uq-bg-canvas) !important;
+  color: var(--uq-ink-1) !important;
+}
+html:not(.dark) .ios-top-shield {
+  background-color: rgba(244, 242, 236, 0.82) !important;
+}
+html:not(.dark) #global-header {
+  background-image: linear-gradient(to bottom, #f4f2ec 0%, rgba(244, 242, 236, 0.94) 74%, rgba(244, 242, 236, 0) 100%) !important;
+}
+html:not(.dark) #mobile-bottom-nav {
+  background-color: rgba(250, 248, 243, 0.92) !important;
+  border-top-color: rgba(30, 32, 42, 0.08) !important;
+  box-shadow: 0 -6px 24px -6px rgba(24, 24, 32, 0.07) !important;
+}
+html:not(.dark) .bg-white {
+  background-color: var(--uq-bg-surface) !important;
+}
+html:not(.dark) .bg-white\/80 {
+  background-color: rgba(252, 251, 247, 0.84) !important;
+}
+html:not(.dark) .bg-white\/95 {
+  background-color: rgba(252, 251, 247, 0.96) !important;
+}
+html:not(.dark) .bg-slate-50,
+html:not(.dark) .bg-slate-50\/70 {
+  background-color: var(--uq-bg-subtle) !important;
+}
+html:not(.dark) .bg-slate-100,
+html:not(.dark) .bg-slate-100\/80 {
+  background-color: var(--uq-bg-muted) !important;
+}
+html:not(.dark) .bg-slate-200,
+html:not(.dark) .bg-slate-200\/70,
+html:not(.dark) .bg-slate-200\/80 {
+  background-color: #dcd7cb !important;
+}
+html:not(.dark) .border-slate-200,
+html:not(.dark) .border-slate-200\/80,
+html:not(.dark) .border-slate-200\/90,
+html:not(.dark) .border-slate-100 {
+  border-color: #e4e0d5 !important;
+}
+html:not(.dark) .border-slate-300 {
+  border-color: #d4cfc2 !important;
+}
+html:not(.dark) .text-slate-900 { color: var(--uq-ink-1) !important; }
+html:not(.dark) .text-slate-800 { color: var(--uq-ink-2) !important; }
+html:not(.dark) .text-slate-700 { color: #444957 !important; }
+html:not(.dark) .text-slate-600 { color: var(--uq-ink-3) !important; }
+html:not(.dark) .text-slate-500 { color: #727786 !important; }
+html:not(.dark) .text-slate-400 { color: var(--uq-ink-4) !important; }
+html:not(.dark) .bg-white.rounded-2xl.shadow-sm {
+  box-shadow: 0 2px 14px -4px rgba(30, 32, 42, 0.055), 0 1px 2px rgba(30, 32, 42, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+}
+html:not(.dark) .scratch-grid {
+  background-color: #faf8f2 !important;
+  background-image: radial-gradient(#d5d0c3 1px, transparent 1px) !important;
+}
+html:not(.dark) .blank-input {
+  background-color: #eceafd !important;
+  border-bottom-color: #5d56eb !important;
+  color: #241f5c !important;
+}
+html:not(.dark) .blank-input:focus {
+  background-color: #fcfbf7 !important;
+}
+html:not(.dark) .rich-content code:not(pre code) {
+  background: #ebe7dc !important;
+  color: #4940c8 !important;
+}
+html:not(.dark) .bg-indigo-50 { background-color: #eeecfc !important; }
+html:not(.dark) .bg-indigo-50\/40 { background-color: rgba(238, 236, 252, 0.55) !important; }
+html:not(.dark) .bg-indigo-50\/70 { background-color: rgba(238, 236, 252, 0.78) !important; }
+html:not(.dark) .bg-emerald-50,
+html:not(.dark) .bg-emerald-50\/70 { background-color: #e9f6ef !important; }
+html:not(.dark) .bg-rose-50,
+html:not(.dark) .bg-rose-50\/70 { background-color: #fbecee !important; }
+html:not(.dark) .bg-amber-50,
+html:not(.dark) .bg-amber-50\/70 { background-color: #fbf3e3 !important; }
+html:not(.dark) .bg-blue-50,
+html:not(.dark) .bg-blue-50\/70 { background-color: #ebf2fc !important; }
+
+/* 2. 深色模式暮光曜石分层与全量类目彻底渲染（零白斑 / 零死角） */
+html.dark,
+html.dark body {
+  background-color: var(--uq-bg-canvas) !important;
+  color: var(--uq-ink-1) !important;
+}
+html.dark .ios-top-shield {
+  background-color: rgba(14, 17, 24, 0.8) !important;
+}
+html.dark #global-header {
+  background-image: linear-gradient(to bottom, #0e1118 0%, rgba(14, 17, 24, 0.94) 74%, rgba(14, 17, 24, 0) 100%) !important;
+}
+html.dark #mobile-bottom-nav {
+  background-color: rgba(18, 22, 32, 0.92) !important;
+  border-top-color: rgba(255, 255, 255, 0.085) !important;
+  box-shadow: 0 -8px 28px -6px rgba(0, 0, 0, 0.58) !important;
+}
+html.dark .bg-white { background-color: var(--uq-bg-surface) !important; }
+html.dark .bg-white\/80 { background-color: rgba(22, 27, 38, 0.84) !important; }
+html.dark .bg-white\/90 { background-color: rgba(22, 27, 38, 0.92) !important; }
+html.dark .bg-white\/95 { background-color: rgba(22, 27, 38, 0.96) !important; }
+html.dark .focus\:bg-white:focus { background-color: #1c2230 !important; }
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70 { background-color: var(--uq-bg-subtle) !important; }
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/80 { background-color: var(--uq-bg-muted) !important; }
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/70,
+html.dark .bg-slate-200\/80 { background-color: #2c3448 !important; }
+html.dark .bg-slate-300 { background-color: #364057 !important; }
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/50,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-300 { border-color: var(--uq-border-hairline) !important; }
+html.dark .text-slate-900 { color: var(--uq-ink-1) !important; }
+html.dark .text-slate-800 { color: var(--uq-ink-2) !important; }
+html.dark .text-slate-700 { color: #b9c2d4 !important; }
+html.dark .text-slate-600 { color: var(--uq-ink-3) !important; }
+html.dark .text-slate-500 { color: #8c96ab !important; }
+html.dark .text-slate-400 { color: var(--uq-ink-4) !important; }
+html.dark .bg-white.rounded-2xl.shadow-sm {
+  box-shadow: 0 8px 26px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.055) !important;
+}
+html.dark .scratch-grid {
+  background-color: #131823 !important;
+  background-image: radial-gradient(#2d364c 1px, transparent 1px) !important;
+}
+
+/* 彻底补齐深色模式下所有浅色 50/100/200 语义标签与高亮背景 */
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/30,
+html.dark .bg-indigo-50\/40,
+html.dark .bg-indigo-50\/50,
+html.dark .bg-indigo-50\/70,
+html.dark .bg-indigo-50\/80 { background-color: rgba(99, 102, 241, 0.16) !important; }
+html.dark .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.24) !important; }
+html.dark .border-indigo-100,
+html.dark .border-indigo-200,
+html.dark .border-indigo-200\/70,
+html.dark .border-indigo-300 { border-color: rgba(129, 140, 248, 0.34) !important; }
+html.dark .text-indigo-500,
+html.dark .text-indigo-600,
+html.dark .text-indigo-700,
+html.dark .text-indigo-800,
+html.dark .text-indigo-900,
+html.dark .text-indigo-950 { color: #c7d2fe !important; }
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/70 { background-color: rgba(16, 185, 129, 0.14) !important; }
+html.dark .bg-emerald-100,
+html.dark .bg-emerald-100\/80 { background-color: rgba(16, 185, 129, 0.22) !important; }
+html.dark .bg-emerald-200 { background-color: rgba(16, 185, 129, 0.3) !important; }
+html.dark .border-emerald-200,
+html.dark .border-emerald-300,
+html.dark .border-emerald-400 { border-color: rgba(52, 211, 153, 0.38) !important; }
+html.dark .text-emerald-600,
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-950 { color: #6ee7b7 !important; }
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/70 { background-color: rgba(244, 63, 94, 0.14) !important; }
+html.dark .bg-rose-100,
+html.dark .bg-rose-100\/80 { background-color: rgba(244, 63, 94, 0.22) !important; }
+html.dark .bg-rose-200 { background-color: rgba(244, 63, 94, 0.3) !important; }
+html.dark .border-rose-200,
+html.dark .border-rose-300,
+html.dark .border-rose-400 { border-color: rgba(251, 113, 133, 0.4) !important; }
+html.dark .text-rose-500,
+html.dark .text-rose-600,
+html.dark .text-rose-700,
+html.dark .text-rose-800,
+html.dark .text-rose-950 { color: #fda4af !important; }
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/70 { background-color: rgba(245, 158, 11, 0.14) !important; }
+html.dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.22) !important; }
+html.dark .bg-amber-200 { background-color: rgba(245, 158, 11, 0.3) !important; }
+html.dark .border-amber-200,
+html.dark .border-amber-300 { border-color: rgba(251, 191, 36, 0.38) !important; }
+html.dark .text-amber-500,
+html.dark .text-amber-600,
+html.dark .text-amber-700,
+html.dark .text-amber-800 { color: #fcd34d !important; }
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/70 { background-color: rgba(59, 130, 246, 0.16) !important; }
+html.dark .bg-blue-100 { background-color: rgba(59, 130, 246, 0.24) !important; }
+html.dark .border-blue-200 { border-color: rgba(96, 165, 250, 0.36) !important; }
+html.dark .text-blue-600,
+html.dark .text-blue-700 { color: #93c5fd !important; }
+
+html.dark .bg-violet-50 { background-color: rgba(139, 92, 246, 0.16) !important; }
+html.dark .border-violet-200 { border-color: rgba(167, 139, 250, 0.36) !important; }
+html.dark .text-violet-700 { color: #c4b5fd !important; }
+
+/* 深色模式选项按钮与表单细节优化（避免高饱和刺眼） */
+html.dark .opt-btn:hover:not(:disabled) {
+  background-color: rgba(99, 102, 241, 0.12) !important;
+  border-color: rgba(129, 140, 248, 0.42) !important;
+}
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark textarea,
+html.dark select {
+  background-color: #191f2d !important;
+  color: var(--uq-ink-1) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+}
+html.dark input:not([type="checkbox"]):not([type="radio"]):focus,
+html.dark textarea:focus,
+html.dark select:focus {
+  border-color: rgba(129, 140, 248, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16) !important;
+}
+html.dark .ring-offset-1 {
+  --tw-ring-offset-color: #161b26 !important;
+}
+
+/* ==================== UniQuiz v6.3.1 暗室与日间全层级对比度精准校准（WCAG AA+ 护眼不累） ==================== */
+:root {
+  --uq-border-hairline: rgba(30, 32, 42, 0.11);
+  --uq-border-strong: rgba(30, 32, 42, 0.18);
+  --uq-ink-1: #232630;
+  --uq-ink-2: #373c4a;
+  --uq-ink-3: #545968;
+  --uq-ink-4: #646978;
+}
+html.dark {
+  --uq-border-hairline: rgba(255, 255, 255, 0.115);
+  --uq-border-strong: rgba(255, 255, 255, 0.18);
+  --uq-ink-1: #dce1eb;
+  --uq-ink-2: #c7cedc;
+  --uq-ink-3: #a6b0c3;
+  --uq-ink-4: #919cb2;
+}
+
+/* 浅色模式：次级/辅助文字全面提亮至 >= 4.6:1，暖纸底久看不累 */
+html:not(.dark) .text-slate-900 { color: #232630 !important; }
+html:not(.dark) .text-slate-800 { color: #373c4a !important; }
+html:not(.dark) .text-slate-700 { color: #424756 !important; }
+html:not(.dark) .text-slate-600 { color: #545968 !important; }
+html:not(.dark) .text-slate-500 { color: #5f6473 !important; }
+html:not(.dark) .text-slate-400 { color: #646978 !important; }
+html:not(.dark) input::placeholder,
+html:not(.dark) textarea::placeholder { color: #6e7382 !important; }
+html:not(.dark) .border-slate-200,
+html:not(.dark) .border-slate-200\/80,
+html:not(.dark) .border-slate-200\/90,
+html:not(.dark) .border-slate-100 { border-color: #dcd7cb !important; }
+html:not(.dark) .border-slate-300 { border-color: #cbc5b7 !important; }
+html:not(.dark) .katex { color: #232630 !important; }
+
+/* 深色模式（不开灯低亮度环境）：主字柔白防眩光 13.1:1，最弱辅助字依然 >= 5.3:1 */
+html.dark .text-slate-900 { color: #dce1eb !important; }
+html.dark .text-slate-800 { color: #c7cedc !important; }
+html.dark .text-slate-700 { color: #b8c1d1 !important; }
+html.dark .text-slate-600 { color: #a6b0c3 !important; }
+html.dark .text-slate-500 { color: #98a3b8 !important; }
+html.dark .text-slate-400 { color: #919cb2 !important; }
+html.dark input::placeholder,
+html.dark textarea::placeholder { color: #8c97ad !important; }
+html.dark .katex { color: #dce1eb !important; }
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/50,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-300 { border-color: rgba(255, 255, 255, 0.115) !important; }
+html.dark .rich-content code:not(pre code) {
+  background: #232a3b !important;
+  color: #c7d2fe !important;
+}
+html.dark .practice-type-chip {
+  color: #b8c1d1;
+}
+html.dark .practice-type-chip.active {
+  color: #ffffff;
+}
+
+/* ==================== UniQuiz v6.3.2 全层级 WCAG AAA 级高清护眼字体对比度 ==================== */
+:root {
+  --uq-ink-1: #1a1d24;
+  --uq-ink-2: #262a35;
+  --uq-ink-3: #3b404e;
+  --uq-ink-4: #454a59;
+}
+html.dark {
+  --uq-ink-1: #e8ecf4;
+  --uq-ink-2: #d8dfec;
+  --uq-ink-3: #bac3d6;
+  --uq-ink-4: #b0bad0;
+}
+
+/* 浅色模式（暖纸底配墨炭字：全层级 >= 7.0:1，锐利清晰又无冷白眩光） */
+html:not(.dark) body { color: #1a1d24 !important; }
+html:not(.dark) .text-slate-900 { color: #1a1d24 !important; }
+html:not(.dark) .text-slate-800 { color: #262a35 !important; }
+html:not(.dark) .text-slate-700 { color: #2d313d !important; }
+html:not(.dark) .text-slate-600 { color: #3b404e !important; }
+html:not(.dark) .text-slate-500 { color: #414654 !important; }
+html:not(.dark) .text-slate-400 { color: #454a59 !important; }
+html:not(.dark) input::placeholder,
+html:not(.dark) textarea::placeholder { color: #4f5463 !important; }
+html:not(.dark) .katex { color: #1a1d24 !important; }
+html:not(.dark) .text-amber-600,
+html:not(.dark) .text-amber-700,
+html:not(.dark) .text-amber-800 { color: #7d3a04 !important; }
+html:not(.dark) .text-emerald-600,
+html:not(.dark) .text-emerald-700 { color: #046246 !important; }
+html:not(.dark) .text-rose-600,
+html:not(.dark) .text-rose-700 { color: #a81036 !important; }
+
+/* 深色模式（不开灯暗室低亮度环境：全层级 >= 7.0:1，主字 14.4:1 清晰透亮且不刺眼） */
+html.dark body { color: #e8ecf4 !important; }
+html.dark .text-slate-900 { color: #e8ecf4 !important; }
+html.dark .text-slate-800 { color: #d8dfec !important; }
+html.dark .text-slate-700 { color: #ced6e6 !important; }
+html.dark .text-slate-600 { color: #bac3d6 !important; }
+html.dark .text-slate-500 { color: #b4bed4 !important; }
+html.dark .text-slate-400 { color: #b0bad0 !important; }
+html.dark input::placeholder,
+html.dark textarea::placeholder { color: #9faac0 !important; }
+html.dark .katex { color: #e8ecf4 !important; }
+html.dark .rich-content strong { color: #f1f5fb !important; }
+html.dark .practice-type-chip { color: #ced6e6 !important; }
+html.dark .practice-type-chip.active { color: #ffffff !important; }
+html.dark .opt-btn { color: #e2e7f2; }
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/50,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-300 { border-color: rgba(255, 255, 255, 0.13) !important; }
