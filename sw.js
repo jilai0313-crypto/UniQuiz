@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v6.2.3-ipad-pill-btns';
+const CACHE_NAME = 'uniquiz-pwa-v6.2.4-android-touch-fix';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -1,3 +1,6 @@
+let lastPracticeRenderAt = 0;
+let lastSwipeGestureAt = 0;
+
 // ==================== 刷题引擎、限时模考、AI 助教与代码沙箱视图 (v6.1 独立模块) ====================
 
 function renderPracticeSummaryCard() {
@@ -288,6 +291,15 @@ function renderPractice() {
         ${statusBanner}
         <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-3">
           ${answerDisplay}
+          ${(() => {
+            if (q.type !== 'single_choice' && q.type !== 'multi_choice') return '';
+            const ord = getOptionOrder(q, ans);
+            const isShuffled = ord.some((origIdx, dispIdx) => origIdx !== dispIdx);
+            if (!isShuffled) return '';
+            const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+            const dispAns = q.answer.map(orig => letters[ord.indexOf(orig)] || '').filter(Boolean).join('');
+            return `<div class="text-[11px] px-2.5 py-1.5 rounded-lg bg-indigo-50/80 border border-indigo-200/70 text-indigo-700 font-medium">已开启选项乱序 · 当前屏幕正确答案：<strong>${dispAns}</strong>（原解析中若提及字母，请以选项内容为准）</div>`;
+          })()}
           <div>
             <span class="text-xs font-semibold text-slate-400">题目解析</span>
             <div class="rich-content text-sm text-slate-700 leading-relaxed mt-1">${renderRichText(q.analysis || '暂无解析')}</div>
@@ -589,9 +601,11 @@ function goQuestion(delta) {
     state.session.index = nextIdx;
     state.session.slideDir = delta > 0 ? 'next' : 'prev';
     questionShownAt = Date.now();
+    lastPracticeRenderAt = Date.now();
     saveState();
+    window.scrollTo(0, 0);
     render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   }
 }
 
@@ -823,8 +837,64 @@ function bindPracticeEvents() {
     saveState(); showToast('已重置到第 1 题', 'info'); render();
   }));
 
+  // ==================== 安卓/iOS 精准点击防误触保护（同按钮按下抬起 + 位移/滚动/多指/切题冷却校验） ====================
+  const tapState = { btn: null, x: 0, y: 0, scrollY: 0, moved: false, multiTouch: false, pointerId: null, hasPointer: false };
+  const swipeCardEl = document.getElementById('question-swipe-card');
+  if (swipeCardEl) {
+    swipeCardEl.addEventListener('pointerdown', e => {
+      if (!e.isPrimary) { tapState.multiTouch = true; return; }
+      const targetBtn = e.target && e.target.closest ? e.target.closest('.opt-btn, [data-elim-orig]') : null;
+      tapState.btn = targetBtn || null;
+      tapState.x = e.clientX;
+      tapState.y = e.clientY;
+      tapState.scrollY = window.scrollY;
+      tapState.moved = false;
+      tapState.multiTouch = false;
+      tapState.pointerId = e.pointerId;
+      tapState.hasPointer = true;
+    }, { passive: true });
+
+    swipeCardEl.addEventListener('pointermove', e => {
+      if (!tapState.hasPointer || e.pointerId !== tapState.pointerId) return;
+      if (Math.hypot(e.clientX - tapState.x, e.clientY - tapState.y) > 12 || Math.abs(window.scrollY - tapState.scrollY) > 8) {
+        tapState.moved = true;
+      }
+    }, { passive: true });
+
+    swipeCardEl.addEventListener('pointercancel', () => {
+      tapState.btn = null;
+      tapState.moved = true;
+    }, { passive: true });
+  }
+
+  const isTrustedOptionClick = (e, btn) => {
+    // 键盘快捷键或程序触发的 click（detail === 0）直接放行
+    if (e.detail === 0 && !tapState.hasPointer) return true;
+    const now = Date.now();
+    // 1. 切题瞬间 220ms 冷却，防止切题滑入/自动下题时误触下一题选项
+    if (now - lastPracticeRenderAt < 220) return false;
+    // 2. 横滑切题手势结束后的 380ms 内拦截安卓 Chrome 幽灵 click
+    if (now - lastSwipeGestureAt < 380) return false;
+    // 3. 若发生多指触摸（如曲面屏掌缘误触），拒绝提交
+    if (tapState.multiTouch) return false;
+    // 4. 按下与抬起必须在同一个按钮内，且手指位移 <= 12px、页面未发生滚动位移
+    if (tapState.hasPointer) {
+      if (tapState.btn !== btn) return false;
+      if (tapState.moved) return false;
+      if (Math.abs(window.scrollY - tapState.scrollY) > 8) return false;
+      if (typeof e.clientX === 'number' && typeof e.clientY === 'number' && (e.clientX !== 0 || e.clientY !== 0)) {
+        if (Math.hypot(e.clientX - tapState.x, e.clientY - tapState.y) > 14) return false;
+      }
+    }
+    return true;
+  };
+
   document.querySelectorAll('.opt-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      const ok = isTrustedOptionClick(e, btn);
+      tapState.hasPointer = false;
+      tapState.btn = null;
+      if (!ok) { e.preventDefault(); e.stopPropagation(); return; }
       if ((!state.session.isExam && ans.submitted) || state.session.studyMode) return;
       const origIdx = Number(btn.dataset.optOrig);
       ans.eliminated = ans.eliminated.filter(x => x !== origIdx);
@@ -841,7 +911,11 @@ function bindPracticeEvents() {
   });
 
   document.querySelectorAll('[data-elim-orig]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      const ok = isTrustedOptionClick(e, btn);
+      tapState.hasPointer = false;
+      tapState.btn = null;
+      if (!ok) { e.preventDefault(); e.stopPropagation(); return; }
       const idx = Number(btn.dataset.elimOrig);
       if (ans.eliminated.includes(idx)) ans.eliminated = ans.eliminated.filter(x => x !== idx);
       else { ans.eliminated.push(idx); ans.userChoice = ans.userChoice.filter(x => x !== idx); }
@@ -1010,7 +1084,8 @@ function bindPracticeEvents() {
       state.session.index = Number(btn.dataset.jumpIdx);
       state.session.showNav = false;
       questionShownAt = Date.now();
-      saveState(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+      lastPracticeRenderAt = Date.now();
+      saveState(); window.scrollTo(0, 0); render(); window.scrollTo(0, 0);
     });
   });
 
@@ -1024,7 +1099,7 @@ function bindPracticeEvents() {
     swipeCard.addEventListener('touchstart', e => {
       if (!e.touches || e.touches.length !== 1) return;
       const tgt = e.target;
-      if (tgt && tgt.closest && tgt.closest('input, textarea, select, pre, code, .katex-display, #scratchpad-root')) {
+      if (tgt && tgt.closest && tgt.closest('input, textarea, select, pre, code, .katex-display, .katex-scroll, #scratchpad-root')) {
         swipeIgnored = true;
         return;
       }
@@ -1042,8 +1117,8 @@ function bindPracticeEvents() {
       const dx = e.touches[0].clientX - touchStartX;
       const dy = e.touches[0].clientY - touchStartY;
       if (swipeLock === null) {
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        swipeLock = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'h' : 'v';
+        if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+        swipeLock = (Math.abs(dx) >= 16 && Math.abs(dx) > Math.abs(dy) * 1.35) ? 'h' : 'v';
       }
       if (swipeLock !== 'h') return;
       e.preventDefault();
@@ -1062,6 +1137,7 @@ function bindPracticeEvents() {
         return;
       }
       swipeLock = null;
+      lastSwipeGestureAt = Date.now();
       const dt = Date.now() - swipeStartTime;
       const canNext = curDx < 0 && state.session.index < state.session.queue.length - 1;
       const canPrev = curDx > 0 && state.session.index > 0;

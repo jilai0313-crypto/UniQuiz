@@ -692,3 +692,15 @@ html.dark .uq-kbd-row {
     gap: 5px !important;
   }
 }
+
+/* ==================== UniQuiz v6.2.4 安卓触控防误触与点按反馈 ==================== */
+.opt-btn,
+.uq-elim-btn {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.opt-btn:not(:disabled):active {
+  transform: scale(0.988);
+}

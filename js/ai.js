@@ -167,12 +167,26 @@ function extractJsonArrayFromText(raw) {
 function buildTutorPromptForQuestion(q, ans) {
   const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
   const tLabel = (TYPE_META[q.type] || TYPE_META.single_choice).label;
+  const hasOpts = Array.isArray(q.options) && q.options.length > 0;
+  const order = (hasOpts && ans && Array.isArray(ans.optionOrder) && ans.optionOrder.length === q.options.length)
+    ? ans.optionOrder
+    : (hasOpts ? q.options.map((_, i) => i) : []);
+  const toDisplayLetter = (origIdx) => {
+    const dispIdx = order.indexOf(origIdx);
+    return letters[dispIdx >= 0 ? dispIdx : origIdx] || String(origIdx + 1);
+  };
+  const toDisplayDetail = (origIdx) => {
+    const lt = toDisplayLetter(origIdx);
+    const txt = (hasOpts && q.options[origIdx] != null) ? String(q.options[origIdx]).slice(0, 60) : '';
+    return txt ? `${lt}（${txt}）` : lt;
+  };
+
   let optLines = '';
-  if (q.options && q.options.length && q.type !== 'true_false') {
-    optLines = '\n选项：\n' + q.options.map((o, i) => `${letters[i]}. ${o}`).join('\n');
+  if (hasOpts && q.type !== 'true_false') {
+    optLines = '\n选项（按当前屏幕顺序）：\n' + order.map((origIdx, dispIdx) => `${letters[dispIdx]}. ${q.options[origIdx]}`).join('\n');
   }
   let stdAns = '';
-  if (q.type === 'single_choice' || q.type === 'multi_choice') stdAns = q.answer.map(i => letters[i]).join('');
+  if (q.type === 'single_choice' || q.type === 'multi_choice') stdAns = q.answer.map(toDisplayDetail).join('、');
   else if (q.type === 'true_false') stdAns = q.answer[0] === 0 ? '正确' : '错误';
   else if (q.type === 'fill_blank') stdAns = q.answer.map(a => Array.isArray(a) ? a.join('/') : a).join('；');
   else stdAns = q.answer[0] || '';
@@ -180,7 +194,7 @@ function buildTutorPromptForQuestion(q, ans) {
   let myAns = '未作答';
   if (ans) {
     if (q.type === 'single_choice' || q.type === 'multi_choice') {
-      myAns = (ans.userChoice || []).length ? ans.userChoice.map(i => letters[i]).join('') : '未选择';
+      myAns = (ans.userChoice || []).length ? ans.userChoice.map(toDisplayDetail).join('、') : '未选择';
     } else if (q.type === 'true_false') {
       myAns = (ans.userChoice || []).length ? (ans.userChoice[0] === 0 ? '正确' : '错误') : '未选择';
     } else if (q.type === 'fill_blank') {
