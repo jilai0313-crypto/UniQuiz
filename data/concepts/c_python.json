@@ -1,0 +1,532 @@
+{
+  "courseId": "c_python",
+  "courseName": "Python 程序设计",
+  "version": 1,
+  "concepts": [
+    {
+      "id": "py_var_obj",
+      "courseId": "c_python",
+      "chapter": "第一章 基础数据类型与对象模型",
+      "title": "变量与对象引用",
+      "aliases": [
+        "变量",
+        "对象",
+        "引用",
+        "id()",
+        "内存地址"
+      ],
+      "priority": "foundation",
+      "formal_def": "在 Python 中，一切皆为{{对象}}，变量本身不直接存储数据值，而是存储指向内存中某个对象的{{引用}}（类似标签）。内置函数 `id()` 返回对象在内存中的唯一标识地址。",
+      "eli5": "变量就像贴在快递盒上的「便利贴」，对象才是真正的「快递盒」。执行 `b = a` 不是复制一个新盒子，只是把两张便利贴贴到了同一个盒子上。",
+      "examples": [
+        "a = [1, 2]\nb = a          # a 和 b 贴在同一个列表盒子上\nb.append(3)    # 改了盒子里的东西\nprint(a)       # 输出 [1, 2, 3]，a 也跟着变了"
+      ],
+      "comparisons": [
+        {
+          "left": "赋值 `b = a`",
+          "right": "只贴新标签，共享同一对象（`id(a) == id(b)`）"
+        },
+        {
+          "left": "拷贝 `b = a.copy()`",
+          "right": "新建一个盒子装数据，互不影响（浅拷贝）"
+        }
+      ],
+      "prereqs": [],
+      "exam_tips": "遇到 `is` 与 `==` 的题：`==` 比「盒子里装的值是否相等」，`is` 比「是不是同一个盒子（内存地址相同）」。"
+    },
+    {
+      "id": "py_immutable",
+      "courseId": "c_python",
+      "chapter": "第一章 基础数据类型与对象模型",
+      "title": "不可变对象",
+      "aliases": [
+        "不可变类型",
+        "不可变",
+        "immutable"
+      ],
+      "priority": "foundation",
+      "formal_def": "不可变对象是指一旦创建，其内部{{值}}在内存中就无法被原地修改的对象。若对变量重新赋值或拼接，Python 会创建一个{{新对象}}并让变量指向它。Python 中常见的不可变类型包括 `{{int}}`、`{{float}}`、`{{bool}}`、`{{str}}`、`{{tuple}}`、`frozenset`。",
+      "eli5": "就像刻在石头上的字——你不能把石头上的字擦掉重写；想改内容，只能重新找一块新石头刻一遍，再把名字标签贴到新石头上。",
+      "examples": [
+        "# 常见不可变对象清单（记死这 5 个）：\n# 整数 int (10)、小数 float (3.14)、布尔 bool (True)、字符串 str ('abc')、元组 tuple ((1, 2))\ns = 'hi'\n# s[0] = 'H'  # 报错！字符串不可原地修改\ns = 'Hi'      # 这是造了一块新石头，id(s) 会变"
+      ],
+      "comparisons": [
+        {
+          "left": "不可变（稳）",
+          "right": "`int`、`float`、`bool`、`str`、`tuple` → 可作字典键、可放集合里"
+        },
+        {
+          "left": "可变（会变）",
+          "right": "`list`、`dict`、`set` → 不能作字典键、不能放集合里"
+        }
+      ],
+      "prereqs": [
+        "py_var_obj"
+      ],
+      "exam_tips": "口诀：「数、字、元、布」不可变（数字、字符串、元组、布尔），「列、典、集」都可变（列表、字典、集合）。注意：如果元组里嵌套了列表如 `(1, [2, 3])`，它整体就不再可哈希！"
+    },
+    {
+      "id": "py_mutable",
+      "courseId": "c_python",
+      "chapter": "第一章 基础数据类型与对象模型",
+      "title": "可变对象",
+      "aliases": [
+        "可变类型",
+        "mutable"
+      ],
+      "priority": "foundation",
+      "formal_def": "可变对象是指在保持内存地址 `id()` 不变的前提下，可以直接原地增、删、改内部元素的对象。Python 中三大常见可变类型是 `{{list}}`（列表）、`{{dict}}`（字典）和 `{{set}}`（集合）。",
+      "eli5": "就像一块白板——擦掉重写、往后面加字，白板还是那块白板（地址没变），但里面的内容变了。",
+      "examples": [
+        "lst = [1, 2]\nprint(id(lst))\nlst.append(3)      # 原地修改，不换盒子\nprint(id(lst))     # 内存地址和刚才完全一样！"
+      ],
+      "comparisons": [
+        {
+          "left": "可变对象传参",
+          "right": "函数里原地修改列表/字典，函数外也会同步变"
+        },
+        {
+          "left": "不可变对象传参",
+          "right": "函数里重新赋值数字/字符串，不影响函数外原变量"
+        }
+      ],
+      "prereqs": [
+        "py_var_obj",
+        "py_immutable"
+      ],
+      "exam_tips": "千万别把可变对象（如 `def f(x=[]):`）当作函数默认参数！因为默认列表只在定义时创建一次，多次调用会互相污染。"
+    },
+    {
+      "id": "py_hash_value",
+      "courseId": "c_python",
+      "chapter": "第一章 基础数据类型与对象模型",
+      "title": "哈希值",
+      "aliases": [
+        "hash",
+        "散列值",
+        "hash()",
+        "哈希"
+      ],
+      "priority": "foundation",
+      "formal_def": "哈希值（散列值）是通过哈希函数将任意数据映射成的一个{{固定长度整数}}。在 Python 中通过内置函数 `{{hash()}}` 获取，用于字典（dict）和集合（set）在 $O(1)$ 时间内快速定位元素。",
+      "eli5": "就像给每本书算一个「书架编号」。找书时不用从第 1 页翻到最后一页，直接拿书名算出编号，一步走到那个格子拿书，快到飞起。",
+      "examples": [
+        "hash('apple')   # 算出一个固定整数，如 81726351...\nhash((1, 2))    # 元组可以算哈希值\n# hash([1, 2])  # TypeError: unhashable type: 'list'"
+      ],
+      "comparisons": [
+        {
+          "left": "哈希查找（dict/set）",
+          "right": "靠编号直接定位，平均 $O(1)$ 秒查"
+        },
+        {
+          "left": "顺序查找（list）",
+          "right": "从头一个个比对，平均 $O(n)$"
+        }
+      ],
+      "prereqs": [
+        "py_immutable"
+      ],
+      "exam_tips": "核心规则：一个对象在其生命周期内，哈希值必须「始终不变」。如果内容能改，算出来的书架编号就会变，以后就再也找不到它了。"
+    },
+    {
+      "id": "py_hashable",
+      "courseId": "c_python",
+      "chapter": "第二章 组合数据类型",
+      "title": "可哈希性 (hashable)",
+      "aliases": [
+        "可哈希",
+        "hashable",
+        "不可哈希",
+        "unhashable",
+        "字典键"
+      ],
+      "priority": "high",
+      "formal_def": "如果一个对象在其生命周期内拥有{{不变的哈希值}}（可调用 `hash()`）且支持相等比较（`==`），则它是可哈希的。Python 中{{字典的键}}（key）和{{集合的元素}}都必须是可哈希对象。",
+      "eli5": "能不能当字典的「钥匙」或放进集合，就看它稳不稳定（能不能算出不变的编号）。不可变对象基本都稳，列表/字典/集合会变所以不稳，不能当键。",
+      "examples": [
+        "d = {'name': 'Tom', (1, 2): 'ok'}  # 合法：str 和纯 tuple 可哈希\n# d = {[1, 2]: 'no'}               # 报错！list 不可哈希\n# d = {(1, [2]): 'no'}             # 报错！tuple 里藏了 list 也不可哈希"
+      ],
+      "comparisons": [
+        {
+          "left": "能当字典键 / 集合元素",
+          "right": "`int`、`float`、`str`、`bool`、不含可变元素的 `tuple`"
+        },
+        {
+          "left": "不能当字典键 / 集合元素",
+          "right": "`list`、`dict`、`set`、含列表的 `tuple`"
+        }
+      ],
+      "prereqs": [
+        "py_immutable",
+        "py_mutable",
+        "py_hash_value"
+      ],
+      "exam_tips": "秒杀口诀：「可变即不可哈希，不可哈希即不可为键」。看到题干问哪个能做 dict 的 key，直接排除含 `[]`、`{}` 的选项！"
+    },
+    {
+      "id": "py_list_tuple",
+      "courseId": "c_python",
+      "chapter": "第二章 组合数据类型",
+      "title": "列表 (list) 与元组 (tuple)",
+      "aliases": [
+        "列表",
+        "元组",
+        "list",
+        "tuple",
+        "单元素元组"
+      ],
+      "priority": "high",
+      "formal_def": "列表 `[]` 是{{有序、可变}}的序列容器；元组 `()` 是{{有序、不可变}}的序列容器。两者都支持索引、切片和重复元素。",
+      "eli5": "列表是「活页笔记本」，随时加页撕页；元组是「胶装书」，印好后页数和内容就固定了，更省内存也更安全。",
+      "examples": [
+        "t1 = (5)      # 注意！这不是元组，是整数 5\nt2 = (5,)     # 必须加逗号！这才是单元素元组"
+      ],
+      "comparisons": [
+        {
+          "left": "列表 `[]`",
+          "right": "可变，支持 `append/pop/sort`，不可作字典键"
+        },
+        {
+          "left": "元组 `()`",
+          "right": "不可变，安全高效，纯不可变元组可作字典键"
+        }
+      ],
+      "prereqs": [
+        "py_immutable",
+        "py_mutable"
+      ],
+      "exam_tips": "期末必考坑：单元素元组必须写成 `(1,)`，漏掉逗号 `(1)` 只是普通数学括号，类型是 `int`！"
+    },
+    {
+      "id": "py_slice",
+      "courseId": "c_python",
+      "chapter": "第二章 组合数据类型",
+      "title": "序列切片 (Slicing)",
+      "aliases": [
+        "切片",
+        "步长",
+        "左闭右开",
+        "[::-1]"
+      ],
+      "priority": "high",
+      "formal_def": "切片语法为 `seq[start:stop:step]`，遵循{{左闭右开}}原则（包含 `start`，不包含 `stop`）。`step` 为步长，默认 `1`；为负数时表示{{从右向左}}反向切片。",
+      "eli5": "切片就像拿剪刀截一段绳子：`[1:4]` 是从第 1 格剪到第 4 格前面停下（拿到下标 1、2、3）；`[::-1]` 是把整条绳子倒过来。",
+      "examples": [
+        "s = 'ABCDEF'\ns[1:4]     # 'BCD'（下标 1,2,3，不含 4）\ns[-2:]     # 'EF'（倒数第 2 个到末尾）\ns[::-1]    # 'FEDCBA'（经典反转）\ns[1:100]   # 'BCDEF'（切片越界不报错，直接截到头！）"
+      ],
+      "comparisons": [
+        {
+          "left": "索引 `s[100]`",
+          "right": "越界会直接抛 `IndexError`"
+        },
+        {
+          "left": "切片 `s[1:100]`",
+          "right": "越界不会报错，自动截断到末尾"
+        }
+      ],
+      "prereqs": [
+        "py_list_tuple"
+      ],
+      "exam_tips": "步长为负（如 `s[4:1:-1]`）时，起点必须在终点右边（4 > 1），否则切出来是空序列 `''` 或 `[]`。"
+    },
+    {
+      "id": "py_dict_methods",
+      "courseId": "c_python",
+      "chapter": "第二章 组合数据类型",
+      "title": "字典 (dict) 常用操作",
+      "aliases": [
+        "字典",
+        "dict",
+        "get()",
+        "items()",
+        "键值对"
+      ],
+      "priority": "high",
+      "formal_def": "字典是以 `{{键: 值}}`（key-value）对存储的无序/插入有序映射容器。键必须{{唯一且可哈希}}，值可以是任意对象。`d.get(k, default)` 在键不存在时返回默认值而不报错。",
+      "eli5": "就像新华字典：目录里的字（键）不能重复，但两个不同的字可以有相同的意思（值可以重复）。用 `d[k]` 查不到的字会直接炸报错，用 `d.get(k, 0)` 查不到就温和地返回 0。",
+      "examples": [
+        "d = {'a': 1}\nd.get('b', 0)     # 返回 0（不报错，也不修改 d）\n# d['b']          # KeyError 报错！\nfor k, v in d.items(): print(k, v)"
+      ],
+      "comparisons": [
+        {
+          "left": "`d[k]`",
+          "right": "键不存在直接抛 `KeyError`"
+        },
+        {
+          "left": "`d.get(k, 0)`",
+          "right": "键不存在返回 `0`，常用于词频统计"
+        }
+      ],
+      "prereqs": [
+        "py_hashable"
+      ],
+      "exam_tips": "高频代码填空：统计字符出现次数 `cnt[ch] = cnt.get(ch, 0) + 1`，几乎每年期末必考！"
+    },
+    {
+      "id": "py_set",
+      "courseId": "c_python",
+      "chapter": "第二章 组合数据类型",
+      "title": "集合 (set) 与集合运算",
+      "aliases": [
+        "集合",
+        "set",
+        "去重",
+        "交集",
+        "并集",
+        "差集"
+      ],
+      "priority": "high",
+      "formal_def": "集合是{{无序、不重复}}的可变容器，其内部元素必须{{可哈希}}。空集合必须用 `{{set()}}` 创建，而 `{}` 创建的是空字典。",
+      "eli5": "集合就像一个自动去重的口袋，往里扔两个 `'a'` 只会留一个，而且里面没有先后顺序（不能用 `s[0]` 按下标取）。",
+      "examples": [
+        "empty_set = set()   # 空集合\nempty_dict = {}     # 这是空字典！\n{1, 2, 3} & {2, 3, 4}  # 交集 {2, 3}\n{1, 2} | {2, 3}        # 并集 {1, 2, 3}\n{1, 2, 3} - {2}        # 差集 {1, 3}"
+      ],
+      "comparisons": [
+        {
+          "left": "`{}`",
+          "right": "空字典 `dict`"
+        },
+        {
+          "left": "`set()`",
+          "right": "空集合 `set`"
+        }
+      ],
+      "prereqs": [
+        "py_hashable"
+      ],
+      "exam_tips": "常考三大坑：① `{}` 是空字典不是空集合；② 集合不能下标索引 `s[0]`；③ `list(set(lst))` 一行去重。"
+    },
+    {
+      "id": "py_copy",
+      "courseId": "c_python",
+      "chapter": "第二章 组合数据类型",
+      "title": "浅拷贝与深拷贝",
+      "aliases": [
+        "浅拷贝",
+        "深拷贝",
+        "copy",
+        "deepcopy"
+      ],
+      "priority": "high",
+      "formal_def": "浅拷贝（`copy.copy()`、`lst[:]`、`lst.copy()`）只复制{{最外层容器}}，内部嵌套的可变子对象仍共享引用；深拷贝（`copy.deepcopy()`）会{{递归复制}}所有层级的子对象，彻底隔离。",
+      "eli5": "浅拷贝像只换了个新书包，但里面的铅笔盒还是原来那个（改铅笔盒两边都变）；深拷贝是连书包带里面的铅笔盒、橡皮全买一套全新的。",
+      "examples": [
+        "import copy\na = [[1, 2], 3]\nb = a.copy()            # 浅拷贝\nc = copy.deepcopy(a)    # 深拷贝\na[0].append(99)\nprint(b)  # [[1, 2, 99], 3] 被连带改了！\nprint(c)  # [[1, 2], 3] 完全不受影响"
+      ],
+      "comparisons": [
+        {
+          "left": "浅拷贝 `a[:]` / `a.copy()`",
+          "right": "外层独立，内层嵌套列表仍共享"
+        },
+        {
+          "left": "深拷贝 `copy.deepcopy(a)`",
+          "right": "内外全独立，互不干扰"
+        }
+      ],
+      "prereqs": [
+        "py_var_obj",
+        "py_mutable"
+      ],
+      "exam_tips": "读程序写结果高频题：看到二维列表 `a = [[0]*3]*3` 改一个元素整列都变，也是因为内层共享同一个列表引用！"
+    },
+    {
+      "id": "py_func_args",
+      "courseId": "c_python",
+      "chapter": "第三章 函数与作用域",
+      "title": "函数参数类型 (*args / **kwargs)",
+      "aliases": [
+        "位置参数",
+        "默认参数",
+        "可变参数",
+        "*args",
+        "**kwargs",
+        "关键字参数"
+      ],
+      "priority": "high",
+      "formal_def": "Python 函数参数定义顺序必须遵循：{{位置参数 → 默认参数 → `*args` → `**kwargs`}}。`*args` 将多余位置参数打包为{{元组}}，`**kwargs` 将多余关键字参数打包为{{字典}}。",
+      "eli5": "`*args` 是把多传的零散东西装进一个元组袋子；`**kwargs` 是把多传的 `名字=值` 装进一个字典本子。",
+      "examples": [
+        "def demo(a, b=10, *args, **kwargs):\n    print(a, b, args, kwargs)\ndemo(1, 2, 3, 4, x=5)  # 1 2 (3, 4) {'x': 5}"
+      ],
+      "comparisons": [
+        {
+          "left": "`*args`",
+          "right": "接收任意个位置参数 → 打包成 `tuple`"
+        },
+        {
+          "left": "`**kwargs`",
+          "right": "接收任意个关键字参数 → 打包成 `dict`"
+        }
+      ],
+      "prereqs": [
+        "py_list_tuple",
+        "py_dict_methods"
+      ],
+      "exam_tips": "语法改错必考：默认参数绝不能写在普通位置参数前面（`def f(a=1, b):` 直接报 `SyntaxError`）。"
+    },
+    {
+      "id": "py_scope",
+      "courseId": "c_python",
+      "chapter": "第三章 函数与作用域",
+      "title": "变量作用域 (LEGB) 与 global",
+      "aliases": [
+        "作用域",
+        "全局变量",
+        "局部变量",
+        "global",
+        "nonlocal",
+        "LEGB"
+      ],
+      "priority": "high",
+      "formal_def": "Python 查找变量按 {{LEGB}} 顺序：Local（局部）→ Enclosing（嵌套外层）→ Global（全局）→ Built-in（内置）。在函数内给同名全局变量重新赋值时，必须先用 `{{global}}` 声明，否则会创建新的局部变量。",
+      "eli5": "函数就像你的卧室，全局就像客厅。你在卧室可以直接看客厅电视（读取全局变量），但想把客厅电视换台（重新赋值），必须先喊一声 `global`，否则默认只改你自己屋里的小电视。",
+      "examples": [
+        "x = 10\ndef f():\n    global x\n    x = 20   # 修改了全局 x\nf()\nprint(x)     # 20"
+      ],
+      "comparisons": [
+        {
+          "left": "不加 `global` 仅读取",
+          "right": "允许，直接读到全局变量"
+        },
+        {
+          "left": "不加 `global` 却赋值",
+          "right": "视为新建局部变量；若先读后赋值会报 `UnboundLocalError`"
+        }
+      ],
+      "prereqs": [
+        "py_var_obj"
+      ],
+      "exam_tips": "注意坑：如果全局变量是列表 `lst = [1]`，在函数里写 `lst.append(2)` 不需要 `global`（没有重新赋值，只是原地改内容）。"
+    },
+    {
+      "id": "py_comprehension",
+      "courseId": "c_python",
+      "chapter": "第三章 函数与作用域",
+      "title": "列表推导式与 lambda",
+      "aliases": [
+        "列表推导式",
+        "推导式",
+        "lambda",
+        "匿名函数"
+      ],
+      "priority": "high",
+      "formal_def": "列表推导式 `[表达式 for 变量 in 可迭代对象 if 条件]` 用于一行简洁生成新列表；`lambda 参数: 表达式` 用于定义单行{{匿名函数}}，常配合 `sort(key=...)`、`map`、`filter` 使用。",
+      "eli5": "列表推导式就是把 4 行 `for + if + append` 压成一行；`lambda` 就是懒得给临时小函数起名字，用完就扔。",
+      "examples": [
+        "evens = [x*x for x in range(6) if x % 2 == 0]  # [0, 4, 16]\nstudents = [('A', 85), ('B', 92)]\nstudents.sort(key=lambda s: s[1], reverse=True)"
+      ],
+      "comparisons": [
+        {
+          "left": "`[x for x in range(5)]`",
+          "right": "列表推导式，立刻生成完整列表"
+        },
+        {
+          "left": "`(x for x in range(5))`",
+          "right": "生成器表达式，按需逐个吐出，极省内存"
+        }
+      ],
+      "prereqs": [
+        "py_list_tuple"
+      ],
+      "exam_tips": "期末读程序题常考 `sorted(data, key=lambda x: x[1])`，记住 `key` 后面跟的是「拿每个元素的哪部分来比大小」。"
+    },
+    {
+      "id": "py_iter_gen",
+      "courseId": "c_python",
+      "chapter": "第四章 进阶与面向对象",
+      "title": "迭代器与生成器 (yield)",
+      "aliases": [
+        "迭代器",
+        "生成器",
+        "yield",
+        "next()",
+        "可迭代对象"
+      ],
+      "priority": "high",
+      "formal_def": "能用 `for` 遍历的对象叫可迭代对象（Iterable）；同时实现 `__iter__` 和 `__next__`、可用 `next()` 逐个取值的叫{{迭代器}}。含 `{{yield}}` 关键字的函数调用后返回{{生成器}}，按需惰性计算。",
+      "eli5": "列表像把 1000 个包子全做好摆满一桌（占内存）；生成器像现蒸现卖的包子铺，你要一个（`next()`）我给你蒸一个，省地方且只能吃一轮。",
+      "examples": [
+        "def gen():\n    yield 1\n    yield 2\ng = gen()\nprint(next(g), next(g))  # 1 2（再 next 会抛 StopIteration）"
+      ],
+      "comparisons": [
+        {
+          "left": "`return`",
+          "right": "直接结束函数并返回值"
+        },
+        {
+          "left": "`yield`",
+          "right": "暂停函数、吐出一个值，下次从暂停处继续跑"
+        }
+      ],
+      "prereqs": [
+        "py_func_args"
+      ],
+      "exam_tips": "看到函数里有 `yield`，记住调用 `g = f()` 时函数体代码**不会立刻执行**，直到第一次 `next(g)` 或 `for` 循环才开始跑。"
+    },
+    {
+      "id": "py_exception",
+      "courseId": "c_python",
+      "chapter": "第四章 进阶与面向对象",
+      "title": "异常处理 (try-except-else-finally)",
+      "aliases": [
+        "异常",
+        "try",
+        "except",
+        "finally",
+        "else"
+      ],
+      "priority": "high",
+      "formal_def": "`try` 放可能出错的代码；`except` 捕获异常；`{{else}}` 仅在 `try` **没有发生异常**时执行；`{{finally}}` 无论是否发生异常（甚至有 `return`）都{{必定执行}}。",
+      "eli5": "`try` 是试着做事，`except` 是出事后的预案，`else` 是平安无事的奖励，`finally` 是不管成没成都要关灯锁门。",
+      "examples": [
+        "try:\n    x = 10 / 2\nexcept ZeroDivisionError:\n    print('除零')\nelse:\n    print('没出错才会打这句')\nfinally:\n    print('一定执行')"
+      ],
+      "comparisons": [
+        {
+          "left": "`else` 块",
+          "right": "只在 `try` 无异常时执行"
+        },
+        {
+          "left": "`finally` 块",
+          "right": "无论有无异常都必然执行，常用于关闭文件"
+        }
+      ],
+      "prereqs": [],
+      "exam_tips": "选择题经典陷阱：问 `else` 什么时候执行？答案是「`try` 块中未触发任何异常时」，不是出错时！"
+    },
+    {
+      "id": "py_oop",
+      "courseId": "c_python",
+      "chapter": "第四章 进阶与面向对象",
+      "title": "类、实例与 self / __init__",
+      "aliases": [
+        "面向对象",
+        "类",
+        "实例",
+        "self",
+        "__init__",
+        "继承"
+      ],
+      "priority": "high",
+      "formal_def": "类（`class`）是创建对象的蓝图，实例是根据类创建的具体对象。`{{__init__}}` 是初始化方法，创建实例时自动调用；类方法的第一个参数 `{{self}}` 代表{{当前实例本身}}。",
+      "eli5": "类就像「月饼模具」，实例是压出来的「一个个具体月饼」。`self` 就是月饼指着自己说“我自己的馅料”，调用时 Python 会自动填，不用你手动传。",
+      "examples": [
+        "class Student:\n    def __init__(self, name):\n        self.name = name\ns = Student('小明')  # 自动把 s 传给 self"
+      ],
+      "comparisons": [
+        {
+          "left": "类属性",
+          "right": "写在类体中，所有实例共享一份"
+        },
+        {
+          "left": "实例属性 `self.x`",
+          "right": "写在 `__init__` 里，每个实例各自独立"
+        }
+      ],
+      "prereqs": [
+        "py_func_args"
+      ],
+      "exam_tips": "类方法定义时必须写 `self`，但调用 `s.method()` 时括号里不要传 `self`；双下划线开头如 `__age` 是私有属性。"
+    }
+  ]
+}

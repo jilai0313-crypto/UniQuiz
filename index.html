@@ -33,6 +33,7 @@
   <script defer src="./js/modals.js"></script>
   <script defer src="./js/views-dashboard.js"></script>
   <script defer src="./js/views-practice.js"></script>
+  <script defer src="./js/concepts.js"></script>
   <script defer src="./js/app.js"></script>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
@@ -60,14 +61,18 @@
             <i data-lucide="pen-tool" class="w-4 h-4"></i>
             <span>刷题</span><kbd class="uq-kbd-mini">⌥2</kbd>
           </button>
+          <button type="button" data-nav="concepts" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+            <i data-lucide="book-open" class="w-4 h-4"></i>
+            <span>概念</span><kbd class="uq-kbd-mini">⌥3</kbd>
+          </button>
           <button type="button" data-nav="wrongbook" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 relative">
             <i data-lucide="bookmark-x" class="w-4 h-4"></i>
             <span>错题本</span>
-            <span id="nav-wrong-badge" class="hidden ml-0.5 px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-rose-100 text-rose-700">0</span><kbd class="uq-kbd-mini">⌥3</kbd>
+            <span id="nav-wrong-badge" class="hidden ml-0.5 px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-rose-100 text-rose-700">0</span><kbd class="uq-kbd-mini">⌥4</kbd>
           </button>
           <button type="button" data-nav="bank" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
             <i data-lucide="database" class="w-4 h-4"></i>
-            <span>题库</span><kbd class="uq-kbd-mini">⌥4</kbd>
+            <span>题库</span><kbd class="uq-kbd-mini">⌥5</kbd>
           </button>
         </nav>
 
@@ -97,6 +102,10 @@
     <button type="button" data-nav="practice" class="mob-nav-btn flex-1 py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500">
       <i data-lucide="pen-tool" class="w-4 h-4"></i>
       <span>刷题</span>
+    </button>
+    <button type="button" data-nav="concepts" class="mob-nav-btn flex-1 py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500">
+      <i data-lucide="book-open" class="w-4 h-4"></i>
+      <span>概念</span>
     </button>
     <button type="button" data-nav="wrongbook" class="mob-nav-btn flex-1 py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 relative">
       <div class="relative">
@@ -146,6 +155,10 @@
 
   <!-- 苹果液态玻璃底部抽屉容器（按题型收纳与多选组合） -->
   <div id="sheet-root" class="fixed inset-0 z-40 hidden"></div>
+
+  <!-- V7.0 概念速查抽屉（手机底部抽屉 / iPad与PC右侧边栏）与划词浮窗 -->
+  <div id="concept-drawer-root" class="hidden"></div>
+  <button type="button" id="uq-selection-lookup-btn" class="uq-selection-pill hidden">🔍 查概念</button>
 
   <!-- 通用弹窗容器 -->
   <div id="modal-root" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-4 overflow-y-auto">

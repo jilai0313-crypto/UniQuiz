@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v6.3.2-aaa-contrast';
+const CACHE_NAME = 'uniquiz-pwa-v7.0-concepts';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const CORE_ASSETS = [
   './js/modals.js',
   './js/views-dashboard.js',
   './js/views-practice.js',
+  './js/concepts.js',
   './js/app.js'
 ];
 
@@ -46,7 +47,11 @@ const PRESET_DATA_ASSETS = [
   './data/c_math.json',
   './data/c_ds.json',
   './data/c_marx.json',
-  './data/c_phys.json'
+  './data/c_phys.json',
+  './data/concepts/c_python.json',
+  './data/concepts/c_cn.json',
+  './data/concepts/c_marx.json',
+  './data/concepts/c_ds.json'
 ];
 
 self.addEventListener('install', event => {

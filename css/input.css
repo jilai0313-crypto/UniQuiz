@@ -1299,3 +1299,152 @@ html.dark .border-slate-200\/70,
 html.dark .border-slate-200\/80,
 html.dark .border-slate-200\/90,
 html.dark .border-slate-300 { border-color: rgba(255, 255, 255, 0.13) !important; }
+
+
+/* ==================== UniQuiz Pro V7.0 概念速查引擎样式（AAA 护眼浅深双模式） ==================== */
+.uq-term-link {
+  border-bottom: 1.5px dashed rgba(79, 70, 229, 0.55);
+  color: inherit;
+  cursor: pointer;
+  padding-bottom: 0.5px;
+  border-radius: 2px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.uq-term-link:hover {
+  background-color: rgba(79, 70, 229, 0.10);
+  border-bottom-color: #4f46e5;
+}
+html.dark .uq-term-link {
+  border-bottom-color: rgba(129, 140, 248, 0.72);
+}
+html.dark .uq-term-link:hover {
+  background-color: rgba(129, 140, 248, 0.18);
+  border-bottom-color: #a5b4fc;
+}
+
+/* 挖空背诵遮罩 */
+.uq-cloze {
+  display: inline-block;
+  padding: 0 6px;
+  margin: 0 2px;
+  border-radius: 6px;
+  font-weight: 600;
+  background-color: #e2dfd5;
+  color: transparent !important;
+  border: 1px dashed #9ca3af;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.18s ease;
+  vertical-align: baseline;
+}
+.uq-cloze.revealed {
+  background-color: rgba(79, 70, 229, 0.12);
+  color: #3730a3 !important;
+  border-style: solid;
+  border-color: rgba(79, 70, 229, 0.35);
+}
+html.dark .uq-cloze {
+  background-color: #252c3e;
+  border-color: rgba(165, 180, 252, 0.45);
+}
+html.dark .uq-cloze.revealed {
+  background-color: rgba(99, 102, 241, 0.25);
+  color: #e0e7ff !important;
+  border-color: rgba(129, 140, 248, 0.6);
+}
+
+/* 前置/关联词下钻胶囊 */
+.uq-prereq-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: #fcfbf7;
+  color: #3730a3;
+  border: 1px solid rgba(79, 70, 229, 0.28);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.uq-prereq-pill:hover {
+  background-color: #eef2ff;
+  border-color: #4f46e5;
+}
+html.dark .uq-prereq-pill {
+  background-color: #1d2332;
+  color: #c7d2fe;
+  border-color: rgba(129, 140, 248, 0.35);
+}
+html.dark .uq-prereq-pill:hover {
+  background-color: #283147;
+  border-color: #818cf8;
+}
+
+/* 划词浮动查词按钮 */
+.uq-selection-pill {
+  position: fixed;
+  z-index: 60;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: #ffffff !important;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 8px 22px rgba(79, 70, 229, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.uq-selection-pill:active {
+  transform: scale(0.95);
+}
+
+/* 概念抽屉：手机端底部半屏抽屉，iPad/PC 宽屏右侧边栏 */
+.uq-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.uq-drawer-panel {
+  width: 100%;
+  max-height: 82vh;
+  background-color: #fcfbf7;
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 -10px 36px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.dark .uq-drawer-panel {
+  background-color: #161b26;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.55);
+}
+@media (min-width: 1024px) {
+  .uq-drawer-backdrop {
+    align-items: stretch;
+    justify-content: flex-end;
+  }
+  .uq-drawer-panel {
+    width: 460px;
+    max-width: 92vw;
+    max-height: 100vh;
+    height: 100%;
+    border-radius: 0;
+    border-top: none;
+    border-left: 1px solid rgba(0, 0, 0, 0.08);
+  }
+  html.dark .uq-drawer-panel {
+    border-left-color: rgba(255, 255, 255, 0.12);
+  }
+}

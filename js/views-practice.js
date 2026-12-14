@@ -326,6 +326,9 @@ function renderPractice() {
             <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
             <span>${aiExplainText ? (isAiOpen ? '收起 AI 助教讲解' : '查看 AI 助教讲解') : '✨ AI 深度剖析错因'}</span><kbd class="uq-kbd-mini">I</kbd>
           </button>
+          <button type="button" id="btn-practice-lookup-concept" title="遇到不懂的专业名词？点这里原地大白话秒查（也支持直接点虚线词或划词）" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition inline-flex items-center gap-1.5">
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i> 查概念
+          </button>
           <button type="button" id="btn-copy-ai-tutor-prompt" title="无需 API Key，一键复制本题与你的错选去任意大模型提问" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition inline-flex items-center gap-1">
             <i data-lucide="copy" class="w-3.5 h-3.5"></i> 复制答疑提问词<kbd class="uq-kbd-mini">Y</kbd>
           </button>
@@ -979,6 +982,13 @@ function bindPracticeEvents() {
   });
 
   // AI 助教深度讲解绑定
+  document.getElementById('btn-practice-lookup-concept')?.addEventListener('click', () => {
+    if (typeof openConceptDrawer === 'function') {
+      openConceptDrawer({ courseId: q.courseId, context: q.stem, resetStack: true });
+      setTimeout(() => document.getElementById('input-drawer-term')?.focus(), 60);
+    }
+  });
+
   document.getElementById('btn-ask-ai-tutor')?.addEventListener('click', () => {
     cancelAutoNext();
     if (state.aiTutor.openQid === q.id && state.aiTutor.contentByQid[q.id]) {

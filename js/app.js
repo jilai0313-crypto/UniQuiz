@@ -1308,6 +1308,9 @@ function render() {
     if (typeof ensurePracticeQueueReady === 'function') ensurePracticeQueueReady();
     root.innerHTML = renderPractice();
     bindPracticeEvents();
+  } else if (state.activeView === 'concepts') {
+    root.innerHTML = typeof renderConceptsView === 'function' ? renderConceptsView() : '';
+    if (typeof bindConceptsEvents === 'function') bindConceptsEvents();
   } else if (state.activeView === 'wrongbook') {
     root.innerHTML = renderWrongBook();
     bindWrongBookEvents();
@@ -1319,6 +1322,11 @@ function render() {
   else if (window.lucide) window.lucide.createIcons({ nodes: [root] });
   if (typeof renderMathSmart === 'function') renderMathSmart(root);
   else renderMathIn(root);
+  if (state.activeView === 'practice' && typeof annotateConceptsInElement === 'function') {
+    const curQid = state.session && state.session.queue ? state.session.queue[state.session.index] : null;
+    const curQ = curQid ? state.questions.find(item => item.id === curQid) : null;
+    annotateConceptsInElement(root, curQ ? curQ.courseId : null);
+  }
   if (state.activeView === 'practice' && !state.session.slideDir) {
     window.scrollTo(0, prevScrollY);
   }
@@ -1416,8 +1424,23 @@ document.addEventListener('keydown', e => {
     return;
   }
 
-  // 2. 全局 Esc：依次关闭底部抽屉 -> 弹窗 -> 悬浮草稿 -> 答题卡/设置 -> 暂停自动跳下题
+  // 1.5 全局 ⌘/Ctrl + K：随时呼出概念速查抽屉
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && lk === 'k') {
+    e.preventDefault();
+    if (typeof openConceptDrawer === 'function') {
+      openConceptDrawer({ resetStack: false });
+      setTimeout(() => document.getElementById('input-drawer-term')?.focus(), 50);
+    }
+    return;
+  }
+
+  // 2. 全局 Esc：依次关闭概念抽屉 -> 底部抽屉 -> 弹窗 -> 悬浮草稿 -> 答题卡/设置 -> 暂停自动跳下题
   if (e.key === 'Escape') {
+    if (typeof conceptState !== 'undefined' && conceptState.ui.drawerOpen && typeof closeConceptDrawer === 'function') {
+      e.preventDefault();
+      closeConceptDrawer();
+      return;
+    }
     const sheet = document.getElementById('uq-course-type-sheet');
     if (sheet && sheet.classList.contains('open')) {
       e.preventDefault();
@@ -1463,7 +1486,7 @@ document.addEventListener('keydown', e => {
 
   // 4. 全局页面与主题切换（Option/Alt 组合，使用 e.code 兼容 macOS/iPadOS 特殊字符）
   if (e.altKey && !e.metaKey && !e.ctrlKey) {
-    const navMap = { Digit1: 'dashboard', Digit2: 'practice', Digit3: 'wrongbook', Digit4: 'bank' };
+    const navMap = { Digit1: 'dashboard', Digit2: 'practice', Digit3: 'concepts', Digit4: 'wrongbook', Digit5: 'bank' };
     if (navMap[code]) {
       e.preventDefault();
       const targetBtn = document.querySelector(`[data-nav="${navMap[code]}"]`);
@@ -1707,6 +1730,7 @@ window.addEventListener('load', async () => {
   loadCloudConfig();
   loadAuthSession();
   loadState();
+  if (typeof initConceptsEngine === 'function') await initConceptsEngine();
   applyTheme();
   render();
   if (window.lucide) window.lucide.createIcons();

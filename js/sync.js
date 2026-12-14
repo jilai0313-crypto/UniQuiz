@@ -45,7 +45,9 @@ let state = {
     pencilOnly: false,
     examObjectiveOnly: true,
     displayName: '',
-    courseOrder: []
+    courseOrder: [],
+    customTutorPrompt: '',
+    customConceptPrompt: ''
   },
   activeView: 'dashboard',
   dashTab: 'quick', // 'quick' | 'exam'
@@ -823,6 +825,7 @@ async function pullFromCloud(retried = false) {
     saveProgressStorageOnly();
     state.syncStatus = 'synced';
     state.lastSyncError = '';
+    if (typeof pullConceptsFromCloud === 'function') pullConceptsFromCloud();
     if (sharedUpdates.length && typeof showToast === 'function') {
       showToast(`共享题库已同步更新：${sharedUpdates.join('、')}`, 'success');
     }

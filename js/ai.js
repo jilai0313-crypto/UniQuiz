@@ -1,4 +1,4 @@
-// ==================== 纯前端 AI 智能导题与错题深度答疑模块 ====================
+// ==================== 纯前端 AI 智能导题、错题深度答疑与零基础概念速查模块 ====================
 // 密钥仅保存在用户本机浏览器，直连用户自选的大模型 OpenAI 兼容接口（DeepSeek / 硅基流动 / Gemini / OpenAI）
 
 const AI_PRESETS = {
@@ -164,6 +164,27 @@ function extractJsonArrayFromText(raw) {
   }
 }
 
+function extractJsonObjectFromText(raw) {
+  const trimmed = String(raw || '').trim();
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
+  try {
+    const parsed = JSON.parse(candidate);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+  } catch (e) {}
+  const start = candidate.indexOf('{');
+  const end = candidate.lastIndexOf('}');
+  if (start !== -1 && end > start) {
+    return JSON.parse(candidate.slice(start, end + 1));
+  }
+  throw new Error('AI 返回的内容未能解析为合法 JSON 对象');
+}
+
+const DEFAULT_TUTOR_STYLE_RULE = `请用零基础也能立刻听懂的简洁中文（数学公式用 $...$ 包裹），严禁「用陌生术语解释陌生术语」：
+1. 核心概念（带大白话）：一针见血指出考点；凡提到专业名词（如不可变对象、哈希值、滑动窗口等），必须在旁边用括号补一句生活类比或直接列出具体清单；
+2. 踩坑分析：针对「我的作答」分析为什么容易选错（或干扰项错在哪）；
+3. 考场秒杀口诀：给出一句极简、好记的判断规则。`;
+
 function buildTutorPromptForQuestion(q, ans) {
   const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
   const tLabel = (TYPE_META[q.type] || TYPE_META.single_choice).label;
@@ -204,14 +225,62 @@ function buildTutorPromptForQuestion(q, ans) {
     }
   }
 
-  return `请作为大学课程助教，帮我深度剖析下面这道【${tLabel}】：
+  const customRule = (typeof state !== 'undefined' && state.prefs && state.prefs.customTutorPrompt && state.prefs.customTutorPrompt.trim())
+    ? state.prefs.customTutorPrompt.trim()
+    : DEFAULT_TUTOR_STYLE_RULE;
+
+  return `请作为耐心、擅长把复杂知识讲成大白话的大学课程助教，深度剖析下面这道【${tLabel}】：
 题干：${q.stem}${optLines}
 标准答案：${stdAns}
 我的作答：${myAns}
 原题解析：${q.analysis || '无'}
 
-请用简洁清晰的中文（数学公式请用 $...$ 包裹）：
-1. 一针见血指出本题考察的核心概念/公式；
-2. 针对「我的作答」分析我为什么容易踩这个坑（或为什么干扰项是错的）；
-3. 给出一个考场秒杀技巧或记忆口诀。`;
+${customRule}`;
+}
+
+function buildConceptLookupMessages(term, courseName = '', contextSnippet = '') {
+  const customConceptRule = (typeof state !== 'undefined' && state.prefs && state.prefs.customConceptPrompt && state.prefs.customConceptPrompt.trim())
+    ? `\n额外要求：${state.prefs.customConceptPrompt.trim()}`
+    : '';
+  const sys = `你是专为「基础薄弱大学生」服务的概念速查老师。你的任务是把任何专业名词彻底讲透，绝不用陌生术语解释陌生术语。
+请严格输出一个合法 JSON 对象（不要输出 Markdown 代码块之外的任何多余文字），字段如下：
+{
+  "title": "概念标准名称",
+  "aliases": ["常见别名或英文缩写"],
+  "chapter": "所属章节或模块名（如不确定可填「AI 查词沉淀」）",
+  "priority": "foundation 或 high",
+  "eli5": "1~2句零基础大白话+生活类比，完全不带晦涩黑话",
+  "formal_def": "教材/考纲标准定义，最关键的2~4个采分词用 {{关键词}} 包裹方便挖空背诵",
+  "examples": ["1~2条具体例子、清单或极简代码片段（如查不可变对象，必须直接列出哪些类型不可变、哪些可变）"],
+  "comparisons": [{"left": "易混概念A", "right": "核心区别"}],
+  "prereq_terms": ["学懂这个概念之前，零基础同学可能也不懂的2~4个前置/关联术语词，供点击继续下钻"],
+  "exam_tips": "考试常怎么考、易错坑或一句秒杀口诀"
+}${customConceptRule}`;
+
+  const user = `请为我零基础讲解概念：「${term}」${courseName ? `\n所属科目：${courseName}` : ''}${contextSnippet ? `\n出现上下文：${String(contextSnippet).slice(0, 260)}` : ''}`;
+  return [
+    { role: 'system', content: sys },
+    { role: 'user', content: user }
+  ];
+}
+
+function buildExtractConceptsMessages(courseName, termsAndStems) {
+  const sys = `你是大学期末与考研课程概念提炼助手。请根据提供的课程题目/考点样本，提炼出该课程最核心的 8~15 个必考概念及其零基础前置概念，严格输出合法 JSON 数组（不要输出多余解释文字）。
+数组每个对象包含字段：
+- "id": 唯一英文下划线 ID
+- "chapter": 所属章节名称
+- "title": 概念名称
+- "aliases": 别名/英文数组（用于原文自动识别高亮）
+- "priority": "high"（高频必考）或 "foundation"（基础前置）
+- "formal_def": 教材标准定义（关键采分词用 {{关键词}} 包裹）
+- "eli5": 零基础大白话+生活类比
+- "examples": 具体例子/清单/代码字符串数组
+- "comparisons": [{"left": "概念A", "right": "区别"}] 数组（可空）
+- "prereqs": 前置概念名称或 ID 数组（可空）
+- "exam_tips": 考试常考方式、避坑提示或秒杀口诀`;
+  const user = `课程名称：${courseName}\n请从以下题库抽样内容中提炼核心概念与零基础前置概念：\n${termsAndStems}`;
+  return [
+    { role: 'system', content: sys },
+    { role: 'user', content: user }
+  ];
 }
