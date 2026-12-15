@@ -1,15 +1,60 @@
 // ==================== 弹窗交互、打印排版与账号/AI配置管理 ====================
 
 let _modalCloseTimer = null;
+let _modalHistoryPushed = false;
+let _suppressPopClose = false;
+
+function _pushOverlayHistory() {
+  if (_modalHistoryPushed) return;
+  try {
+    if (window.history && window.history.pushState) {
+      window.history.pushState({ uqOverlay: 'modal' }, '');
+      _modalHistoryPushed = true;
+    }
+  } catch (_) {}
+}
+
+function _popOverlayHistoryIfNeeded() {
+  if (!_modalHistoryPushed) return;
+  _modalHistoryPushed = false;
+  try {
+    if (window.history && window.history.state && window.history.state.uqOverlay === 'modal') {
+      _suppressPopClose = true;
+      window.history.back();
+      setTimeout(() => { _suppressPopClose = false; }, 120);
+    }
+  } catch (_) {
+    _suppressPopClose = false;
+  }
+}
+
+if (typeof window !== 'undefined' && !window._uqBackHandlerBound) {
+  window._uqBackHandlerBound = true;
+  window.addEventListener('popstate', () => {
+    if (_suppressPopClose) return;
+    _modalHistoryPushed = false;
+    const modalRoot = document.getElementById('modal-root');
+    if (modalRoot && !modalRoot.classList.contains('hidden')) {
+      closeModal(true);
+      return;
+    }
+    const sheetRoot = document.getElementById('sheet-root');
+    if (sheetRoot && !sheetRoot.classList.contains('hidden') && typeof closeCourseTypeSheet === 'function') {
+      closeCourseTypeSheet();
+    }
+  });
+}
 
 function openModal(html) {
   const root = document.getElementById('modal-root');
   const panel = document.getElementById('modal-panel');
   if (!root || !panel) return;
   if (_modalCloseTimer) { clearTimeout(_modalCloseTimer); _modalCloseTimer = null; }
+  const wasHidden = root.classList.contains('hidden');
   panel.innerHTML = html;
   root.classList.remove('hidden', 'uq-modal-open');
   root.classList.add('flex');
+  if (wasHidden) _pushOverlayHistory();
   if (typeof renderIconsFast === 'function') renderIconsFast(panel);
   else if (window.lucide) window.lucide.createIcons({ nodes: [panel] });
   requestAnimationFrame(() => {
@@ -17,10 +62,11 @@ function openModal(html) {
   });
 }
 
-function closeModal() {
+function closeModal(fromPopState = false) {
   const root = document.getElementById('modal-root');
   if (!root || root.classList.contains('hidden')) return;
   root.classList.remove('uq-modal-open');
+  if (!fromPopState) _popOverlayHistoryIfNeeded();
   if (_modalCloseTimer) clearTimeout(_modalCloseTimer);
   _modalCloseTimer = setTimeout(() => {
     root.classList.add('hidden');

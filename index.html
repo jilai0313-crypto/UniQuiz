@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" id="meta-theme-color" content="#f4f2ec" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <title>UniQuiz Pro · 大学全课程智能刷题库</title>
 
-  <!-- V7.2.12 苹果 / 安卓双端独立识别与安卓动态可视视口锁高（零闪烁） -->
+  <!-- V7.3.1 苹果 / 国产安卓（vivo/OPPO/小米/华为）双端独立识别与动态可视视口锁高 -->
   <script>
     (function () {
       var ua = navigator.userAgent || '';
@@ -27,21 +28,45 @@
         var syncAndroidVh = function () {
           var vv = window.visualViewport;
           var h = Math.round((vv && vv.height) ? vv.height : window.innerHeight);
-          if (h > 200) root.style.setProperty('--uq-vh', h + 'px');
+          var vtop = Math.max(0, Math.round((vv && vv.offsetTop) ? vv.offsetTop : 0));
+          if (h > 180) root.style.setProperty('--uq-vh', h + 'px');
+          root.style.setProperty('--uq-vtop', vtop + 'px');
           var ae = document.activeElement;
           var isInput = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !/^(checkbox|radio|button|submit)$/i.test(ae.type || '');
-          var kbOpen = Boolean(isInput && window.screen && window.screen.height && h < window.screen.height * 0.72);
+          var baseH = Math.max(window.innerHeight || 0, (window.screen && window.screen.height) ? window.screen.height : 0);
+          var kbOpen = Boolean(isInput && baseH > 0 && h < baseH * 0.74);
           root.classList.toggle('uq-kb-open', kbOpen);
         };
         syncAndroidVh();
         window.addEventListener('resize', syncAndroidVh, { passive: true });
-        window.addEventListener('orientationchange', function () { setTimeout(syncAndroidVh, 120); }, { passive: true });
+        window.addEventListener('orientationchange', function () {
+          setTimeout(syncAndroidVh, 120);
+          setTimeout(syncAndroidVh, 340);
+        }, { passive: true });
         window.addEventListener('pageshow', syncAndroidVh, { passive: true });
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) syncAndroidVh(); });
-        document.addEventListener('focusin', function () { setTimeout(syncAndroidVh, 120); });
-        document.addEventListener('focusout', function () { setTimeout(syncAndroidVh, 120); });
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) {
+            syncAndroidVh();
+            setTimeout(syncAndroidVh, 180);
+          }
+        });
+        document.addEventListener('focusin', function (ev) {
+          setTimeout(syncAndroidVh, 120);
+          setTimeout(syncAndroidVh, 320);
+          var t = ev.target;
+          if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.closest && t.closest('#modal-panel')) {
+            setTimeout(function () {
+              try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
+            }, 260);
+          }
+        });
+        document.addEventListener('focusout', function () {
+          setTimeout(syncAndroidVh, 120);
+          setTimeout(syncAndroidVh, 320);
+        });
         if (window.visualViewport) {
           window.visualViewport.addEventListener('resize', syncAndroidVh, { passive: true });
+          window.visualViewport.addEventListener('scroll', syncAndroidVh, { passive: true });
         }
       } else if (isIOS) {
         root.classList.add('uq-ios');
@@ -50,7 +75,7 @@
   </script>
 
   <!-- 本地预编译样式与同源数学公式样式，国内校园网秒开、100% 离线可用 -->
-  <link rel="stylesheet" href="./css/tailwind.css?v=7.3.0" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=7.3.1" />
   <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
 
   <script defer src="./vendor/lucide.min.js"></script>
@@ -58,17 +83,17 @@
   <script defer src="./vendor/katex/contrib/auto-render.min.js"></script>
 
   <!-- 模块化核心脚本 -->
-  <script defer src="./js/utils.js?v=7.3.0"></script>
+  <script defer src="./js/utils.js?v=7.3.1"></script>
   <script defer src="./js/store-index.js"></script>
   <script defer src="./js/storage.js"></script>
   <script defer src="./js/scratchpad.js"></script>
-  <script defer src="./js/ai.js?v=7.3.0"></script>
-  <script defer src="./js/sync.js?v=7.3.0"></script>
-  <script defer src="./js/modals.js?v=7.3.0"></script>
-  <script defer src="./js/views-dashboard.js?v=7.3.0"></script>
-  <script defer src="./js/views-practice.js?v=7.3.0"></script>
-  <script defer src="./js/concepts.js?v=7.3.0"></script>
-  <script defer src="./js/app.js?v=7.3.0"></script>
+  <script defer src="./js/ai.js?v=7.3.1"></script>
+  <script defer src="./js/sync.js?v=7.3.1"></script>
+  <script defer src="./js/modals.js?v=7.3.1"></script>
+  <script defer src="./js/views-dashboard.js?v=7.3.1"></script>
+  <script defer src="./js/views-practice.js?v=7.3.1"></script>
+  <script defer src="./js/concepts.js?v=7.3.1"></script>
+  <script defer src="./js/app.js?v=7.3.1"></script>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
 

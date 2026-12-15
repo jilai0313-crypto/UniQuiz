@@ -2615,3 +2615,50 @@ html.dark .uq-action-sheet-btn {
 html.dark .uq-action-sheet-btn.danger {
   color: #fb7185;
 }
+
+/* ==================== V7.3.1 国产安卓（vivo/OPPO/小米/华为）专属深度优化 ==================== */
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+html.uq-android {
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+}
+/* 安卓顶栏与正文为上下 Flex 分离结构，禁用重模糊以保证 vivo/小米/OPPO 120Hz 满帧零掉帧 */
+html.uq-android #global-header {
+  background-color: #f4f2ec !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom: 0.5px solid rgba(60, 60, 67, 0.1) !important;
+}
+html.uq-android.dark #global-header {
+  background-color: #0d111a !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.08) !important;
+}
+/* 安卓弹窗绑定实时可视视口 --uq-vh / --uq-vtop，防止国产输入法弹出遮挡输入框与保存按钮 */
+html.uq-android #modal-root {
+  top: var(--uq-vtop, 0px) !important;
+  height: var(--uq-vh, 100dvh) !important;
+  bottom: auto !important;
+  padding: 12px !important;
+  background-color: rgba(15, 23, 42, 0.56) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.uq-android.uq-kb-open #modal-root {
+  padding: 8px 10px !important;
+  align-items: flex-start !important;
+}
+html.uq-android #modal-panel,
+html.uq-android .uq-ios-sheet {
+  max-height: calc(var(--uq-vh, 100dvh) - 24px) !important;
+}
+html.uq-android.uq-kb-open #modal-panel,
+html.uq-android.uq-kb-open .uq-ios-sheet {
+  max-height: calc(var(--uq-vh, 100dvh) - 16px) !important;
+}
