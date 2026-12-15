@@ -45,16 +45,89 @@ if (typeof window !== 'undefined' && !window._uqBackHandlerBound) {
   });
 }
 
+let _scrollLockCount = 0;
+let _lockedScrollY = 0;
+
+function lockPageScroll() {
+  _scrollLockCount += 1;
+  if (_scrollLockCount > 1) return;
+  const html = document.documentElement;
+  const body = document.body;
+  html.classList.add('uq-scroll-locked');
+  if (!html.classList.contains('uq-android')) {
+    _lockedScrollY = window.scrollY || window.pageYOffset || 0;
+    body.style.position = 'fixed';
+    body.style.top = `-${_lockedScrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
+  }
+}
+
+function unlockPageScroll() {
+  if (_scrollLockCount <= 0) return;
+  _scrollLockCount -= 1;
+  if (_scrollLockCount > 0) return;
+  const html = document.documentElement;
+  const body = document.body;
+  html.classList.remove('uq-scroll-locked');
+  if (!html.classList.contains('uq-android')) {
+    body.style.position = '';
+    body.style.top = '';
+    body.style.left = '';
+    body.style.right = '';
+    body.style.width = '';
+    body.style.overflow = '';
+    window.scrollTo(0, _lockedScrollY);
+  }
+}
+
+function bindOverlayTouchGuard(overlayEl) {
+  if (!overlayEl || overlayEl._uqTouchGuarded) return;
+  overlayEl._uqTouchGuarded = true;
+  let startY = 0;
+  overlayEl.addEventListener('touchstart', (e) => {
+    if (e.touches && e.touches.length === 1) startY = e.touches[0].clientY;
+  }, { passive: true });
+  overlayEl.addEventListener('touchmove', (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    let node = e.target;
+    let scrollable = null;
+    while (node && node !== overlayEl && node !== document.body) {
+      const cs = window.getComputedStyle(node);
+      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1) {
+        scrollable = node;
+        break;
+      }
+      node = node.parentElement;
+    }
+    if (!scrollable) {
+      e.preventDefault();
+      return;
+    }
+    const curY = e.touches[0].clientY;
+    const dy = curY - startY;
+    const atTop = scrollable.scrollTop <= 0 && dy > 0;
+    const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && dy < 0;
+    if (atTop || atBottom) e.preventDefault();
+  }, { passive: false });
+}
+
 function openModal(html) {
   const root = document.getElementById('modal-root');
   const panel = document.getElementById('modal-panel');
   if (!root || !panel) return;
+  bindOverlayTouchGuard(root);
   if (_modalCloseTimer) { clearTimeout(_modalCloseTimer); _modalCloseTimer = null; }
   const wasHidden = root.classList.contains('hidden');
   panel.innerHTML = html;
   root.classList.remove('hidden', 'uq-modal-open');
   root.classList.add('flex');
-  if (wasHidden) _pushOverlayHistory();
+  if (wasHidden) {
+    lockPageScroll();
+    _pushOverlayHistory();
+  }
   if (typeof renderIconsFast === 'function') renderIconsFast(panel);
   else if (window.lucide) window.lucide.createIcons({ nodes: [panel] });
   requestAnimationFrame(() => {
@@ -72,6 +145,7 @@ function closeModal(fromPopState = false) {
     root.classList.add('hidden');
     root.classList.remove('flex');
     _modalCloseTimer = null;
+    unlockPageScroll();
   }, 240);
 }
 
@@ -183,20 +257,25 @@ function openSubscribeModal() {
     return;
   }
   openModal(`
-    <div class="p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-slate-900 text-base">凭码加入共享题库 / 班级课</h3>
-        <button type="button" id="modal-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+    <div class="uq-ios-sheet">
+      <div class="uq-ios-header">
+        <div></div>
+        <div class="uq-ios-title">凭码加入课程</div>
+        <button type="button" id="modal-close-x" class="uq-ios-close-btn" aria-label="关闭"><i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i></button>
       </div>
-      <p class="text-xs text-slate-500 leading-relaxed">输入同学或班长分享的 <strong>6 位课程分享码</strong> 或 <strong>班级码</strong>（如 CS2401），即可按版本增量同步该题库。你的做题进度、错题和笔记完全独立私密。</p>
-      <div>
-        <label class="block text-xs font-semibold text-slate-700 mb-1">分享码 / 班级码</label>
-        <input type="text" id="sub-code-input" placeholder="例如：MARX26 或 CS2401" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono uppercase tracking-wider outline-none focus:border-indigo-400" />
+      <div class="uq-ios-body space-y-3">
+        <div class="uq-ios-group">
+          <div class="uq-ios-row">
+            <label for="sub-code-input" class="block text-[12px] text-slate-400">分享码 / 班级码</label>
+            <input type="text" id="sub-code-input" placeholder="如 MARX26 或 CS2401" autocomplete="off" class="uq-ios-input uq-ios-input-mono uppercase tracking-wider" />
+          </div>
+        </div>
+        <div id="sub-code-err" class="hidden px-3 py-2 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 text-[12.5px] font-medium"></div>
+        <p class="uq-ios-footnote">输入 6 位课程分享码或班级码即可同步题库，你的做题进度与错题完全独立。</p>
       </div>
-      <div id="sub-code-err" class="hidden p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium"></div>
-      <div class="flex justify-end gap-2">
-        <button type="button" id="sub-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">取消</button>
-        <button type="button" id="sub-submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">立即加入并同步</button>
+      <div class="uq-ios-footer">
+        <button type="button" id="sub-cancel" class="uq-ios-btn-secondary">取消</button>
+        <button type="button" id="sub-submit" class="uq-ios-btn-primary">立即加入并同步</button>
       </div>
     </div>
   `);
@@ -230,38 +309,47 @@ function openShareCourseModal(course) {
   }
   const meta = state.bankMetaMap[course.id] || { isOwner: true, visibility: 'private', shareCode: '', classCode: '', version: 1 };
   const initShare = meta.shareCode || genShareCode();
+  const chevSvg = `<svg class="uq-ios-select-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>`;
   openModal(`
-    <div class="p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-slate-900 text-base">共享设置 · ${escapeHtml(course.name)}</h3>
-        <button type="button" id="modal-close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+    <div class="uq-ios-sheet">
+      <div class="uq-ios-header">
+        <div></div>
+        <div class="uq-ios-title">共享设置</div>
+        <button type="button" id="modal-close-x" class="uq-ios-close-btn" aria-label="关闭"><i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i></button>
       </div>
-      <p class="text-xs text-slate-500">开启共享后，同学输入分享码或班级码即可只读订阅本课程；你以后修改或新增题目时，全班会自动增量拉取新版且不丢进度。</p>
-      <div class="space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">可见范围</label>
-          <select id="share-vis" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50">
-            <option value="private" ${meta.visibility === 'private' ? 'selected' : ''}>仅自己私密（他人无法订阅）</option>
-            <option value="code" ${meta.visibility === 'code' ? 'selected' : ''}>凭分享码 / 班级码共享（推荐）</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">本课程 6 位分享码</label>
-          <div class="flex gap-2">
-            <input type="text" id="share-code-val" value="${escapeHtml(initShare)}" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase" />
-            <button type="button" id="btn-regen-code" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">换一个</button>
-            <button type="button" id="btn-copy-share-code" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">复制码</button>
-            <button type="button" id="btn-copy-share-link" class="px-3 py-2 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold">复制链接</button>
+      <div class="uq-ios-body space-y-3.5">
+        <div class="uq-ios-group">
+          <div class="uq-ios-row uq-ios-field-row">
+            <label for="share-vis" class="uq-ios-field-label">可见范围</label>
+            <div class="uq-ios-select-wrap">
+              <select id="share-vis" class="uq-ios-select">
+                <option value="private" ${meta.visibility === 'private' ? 'selected' : ''}>仅自己私密</option>
+                <option value="code" ${meta.visibility === 'code' ? 'selected' : ''}>凭分享码共享</option>
+              </select>
+              ${chevSvg}
+            </div>
+          </div>
+          <div class="uq-ios-row">
+            <div class="flex items-center justify-between gap-2">
+              <label for="share-code-val" class="text-[12px] text-slate-400">6 位课程分享码</label>
+              <div class="flex items-center gap-2.5">
+                <button type="button" id="btn-regen-code" class="uq-ios-link-btn text-[12px]">换一个</button>
+                <button type="button" id="btn-copy-share-code" class="uq-ios-link-btn text-[12px]">复制码</button>
+                <button type="button" id="btn-copy-share-link" class="uq-ios-link-btn text-[12px]">复制链接</button>
+              </div>
+            </div>
+            <input type="text" id="share-code-val" value="${escapeHtml(initShare)}" class="uq-ios-input uq-ios-input-mono uppercase" />
+          </div>
+          <div class="uq-ios-row">
+            <label for="share-class-code" class="block text-[12px] text-slate-400">统一班级码（可选）</label>
+            <input type="text" id="share-class-code" value="${escapeHtml(meta.classCode || '')}" placeholder="如 CS2401（多门课填同码一键加入）" class="uq-ios-input uq-ios-input-mono uppercase" />
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">统一班级码（可选，多门必修课填同一个码即可一键全班加入）</label>
-          <input type="text" id="share-class-code" value="${escapeHtml(meta.classCode || '')}" placeholder="例如：CS2401（留空表示不绑定班级码）" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase" />
-        </div>
+        <p class="uq-ios-footnote">开启后同学可凭码只读订阅《${escapeHtml(course.name)}》，你更新题目时全班自动同步。</p>
       </div>
-      <div class="flex justify-end gap-2 pt-1">
-        <button type="button" id="share-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">取消</button>
-        <button type="button" id="share-save" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">保存并同步云端</button>
+      <div class="uq-ios-footer">
+        <button type="button" id="share-cancel" class="uq-ios-btn-secondary">取消</button>
+        <button type="button" id="share-save" class="uq-ios-btn-primary">保存并同步</button>
       </div>
     </div>
   `);
@@ -1454,78 +1542,113 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
       const displayKey = (adminMode || !isUsingBuiltInDefault) ? (state.cloudConfig.anonKey || '') : '';
 
       const adminMonitorHtml = adminMode ? `
-          <!-- 管理员系统监控概览 -->
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-900 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4 text-indigo-600"></i> 管理员监控面板</span>
-              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">${isOnline ? '在线 · ' + (state.cloudSchema || 'v5').toUpperCase() : '离线模式'}</span>
+          <!-- 管理员概览（苹果 3 列指标卡） -->
+          <div>
+            <div class="uq-ios-section-head">
+              <span class="uq-ios-section-label">管理员监控</span>
+              <span class="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+                <span style="width:7px;height:7px;border-radius:9999px;background:${isOnline ? '#10b981' : '#f59e0b'};display:inline-block;"></span>
+                <span>${isOnline ? '在线 · ' + (state.cloudSchema || 'v5').toUpperCase() : '离线模式'}</span>
+              </span>
             </div>
-            <div class="grid grid-cols-3 gap-2 text-center">
-              <div class="p-2 rounded-lg bg-white border border-slate-200">
-                <div class="text-base font-bold text-slate-900">${ownCourses.length}</div>
-                <div class="text-[10px] text-slate-500">自有课程</div>
-              </div>
-              <div class="p-2 rounded-lg bg-white border border-slate-200">
-                <div class="text-base font-bold text-indigo-600">${sharedOwn.length}</div>
-                <div class="text-[10px] text-slate-500">共享中课程</div>
-              </div>
-              <div class="p-2 rounded-lg bg-white border border-slate-200">
-                <div class="text-base font-bold ${pendingCnt ? 'text-amber-600' : 'text-emerald-600'}">${pendingCnt}</div>
-                <div class="text-[10px] text-slate-500">待同步队列</div>
-              </div>
-            </div>
-            ${sharedOwn.length ? `
-              <div class="space-y-1 pt-1">
-                <div class="text-[11px] font-semibold text-slate-500">已开启共享的题库（点击复制分享码）：</div>
-                <div class="flex flex-wrap gap-1.5">
-                  ${sharedOwn.map(c => {
-                    const meta = state.bankMetaMap[c.id] || {};
-                    const code = meta.shareCode || meta.classCode || '';
-                    return `<button type="button" data-admin-copy-code="${escapeHtml(code)}" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-medium">${escapeHtml(c.name)} · <span class="font-mono font-bold">${escapeHtml(code)}</span></button>`;
-                  }).join('')}
+            <div class="uq-ios-group">
+              <div class="uq-ios-row">
+                <div class="uq-stat-grid">
+                  <div class="uq-stat-cell">
+                    <span class="uq-stat-label">自有课程</span>
+                    <div class="uq-stat-val">${ownCourses.length}</div>
+                  </div>
+                  <div class="uq-stat-cell">
+                    <span class="uq-stat-label">共享中</span>
+                    <div class="uq-stat-val text-indigo-600 dark:text-indigo-400">${sharedOwn.length}</div>
+                  </div>
+                  <div class="uq-stat-cell">
+                    <span class="uq-stat-label">待同步</span>
+                    <div class="uq-stat-val ${pendingCnt ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}">${pendingCnt}</div>
+                  </div>
                 </div>
               </div>
-            ` : ''}
-            <div class="flex flex-wrap gap-1.5 pt-1">
-              <button type="button" id="btn-admin-force-push" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">强制全量推送</button>
-              <button type="button" id="btn-admin-pull-now" class="px-3 py-1.5 rounded-lg bg-slate-200/70 hover:bg-slate-200 text-slate-700 font-semibold">立即拉取云端</button>
-              <button type="button" id="btn-copy-sql" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-semibold">复制 V5 建表 SQL</button>
+            </div>
+          </div>
+
+          ${sharedOwn.length ? `
+            <div>
+              <div class="uq-ios-section-head">
+                <span class="uq-ios-section-label">已共享题库（点选复制分享码）</span>
+              </div>
+              <div class="uq-ios-group">
+                ${sharedOwn.map(c => {
+                  const meta = state.bankMetaMap[c.id] || {};
+                  const code = meta.shareCode || meta.classCode || '';
+                  return `
+                    <button type="button" data-admin-copy-code="${escapeHtml(code)}" class="uq-ios-row w-full flex items-center justify-between gap-3 text-left">
+                      <span class="text-[14px] font-medium truncate">${escapeHtml(c.name)}</span>
+                      <span class="inline-flex items-center gap-1.5 shrink-0 font-mono text-[12.5px] font-semibold text-indigo-600 dark:text-indigo-400">
+                        <span>${escapeHtml(code)}</span>
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-400"></i>
+                      </span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div>
+            <div class="uq-ios-section-head">
+              <span class="uq-ios-section-label">云端维护</span>
+            </div>
+            <div class="uq-ios-group">
+              <button type="button" id="btn-admin-force-push" class="uq-ios-row w-full flex items-center justify-between gap-3 text-left">
+                <span class="text-[14px] font-medium text-indigo-600 dark:text-indigo-400">强制全量推送到云端</span>
+                <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+              </button>
+              <button type="button" id="btn-admin-pull-now" class="uq-ios-row w-full flex items-center justify-between gap-3 text-left">
+                <span class="text-[14px] font-medium">立即拉取云端最新数据</span>
+                <i data-lucide="download-cloud" class="w-4 h-4 text-slate-400 shrink-0"></i>
+              </button>
+              <button type="button" id="btn-copy-sql" class="uq-ios-row w-full flex items-center justify-between gap-3 text-left">
+                <span class="text-[14px] font-medium">复制 V5 建表 SQL</span>
+                <i data-lucide="code-2" class="w-4 h-4 text-slate-400 shrink-0"></i>
+              </button>
             </div>
           </div>
       ` : '';
 
       body = `
-        <div class="space-y-4 text-xs text-slate-600">
+        <div class="space-y-4">
           ${adminMonitorHtml}
 
-          <!-- 受保护的个人云端配置（默认锁定+密码掩码，可解锁编辑并用小眼睛核对） -->
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-bold text-slate-900">${adminMode ? '云端接口配置（默认锁定隐藏）' : '个人云端配置'}</span>
-              <button type="button" id="btn-toggle-cloud-unlock" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">解锁修改</button>
+          <!-- 受保护的云端接口配置 -->
+          <div>
+            <div class="uq-ios-section-head">
+              <span class="uq-ios-section-label">${adminMode ? '云端接口配置（默认锁定）' : '个人云端配置'}</span>
+              <button type="button" id="btn-toggle-cloud-unlock" class="uq-ios-link-btn text-[12.5px]">解锁修改</button>
             </div>
-            ${(!adminMode && isUsingBuiltInDefault) ? `<div class="text-[11px] text-slate-500 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">当前已接入默认云端服务（密钥已受保护隐藏）。如需改连你自己的 Supabase，点右上角「解锁修改」填写即可。</div>` : ''}
-            <div>
-              <label class="block font-medium text-slate-700 mb-1">Supabase Project URL</label>
-              <div class="relative flex items-center">
-                <input type="password" id="cloud-url" value="${escapeHtml(displayUrl)}" readonly placeholder="${(!adminMode && isUsingBuiltInDefault) ? '已使用受保护的默认云端（可解锁替换为自定义地址）' : 'https://xxxxxxxx.supabase.co'}" class="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 text-xs font-mono opacity-80" />
-                <button type="button" id="btn-eye-cloud-url" title="显示 / 隐藏" class="hidden absolute right-2 p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="eye" class="w-4 h-4"></i></button>
+            <div class="uq-ios-group">
+              <div class="uq-ios-row">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="cloud-url" class="text-[12px] text-slate-400">Project URL</label>
+                  <button type="button" id="btn-eye-cloud-url" title="显示 / 隐藏" class="hidden text-slate-400 hover:text-indigo-500 p-0.5"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                </div>
+                <input type="password" id="cloud-url" value="${escapeHtml(displayUrl)}" readonly placeholder="${(!adminMode && isUsingBuiltInDefault) ? '已使用默认云端（可解锁替换）' : 'https://xxxxxxxx.supabase.co'}" class="uq-ios-input uq-ios-input-mono opacity-80" />
+              </div>
+              <div class="uq-ios-row">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="cloud-key" class="text-[12px] text-slate-400">Anon Public Key</label>
+                  <button type="button" id="btn-eye-cloud-key" title="显示 / 隐藏" class="hidden text-slate-400 hover:text-indigo-500 p-0.5"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                </div>
+                <input type="password" id="cloud-key" value="${escapeHtml(displayKey)}" readonly placeholder="${(!adminMode && isUsingBuiltInDefault) ? '已隐藏保护（可解锁替换）' : 'sb_publishable_...'}" class="uq-ios-input uq-ios-input-mono opacity-80" />
               </div>
             </div>
-            <div>
-              <label class="block font-medium text-slate-700 mb-1">Supabase Anon Public Key</label>
-              <div class="relative flex items-center">
-                <input type="password" id="cloud-key" value="${escapeHtml(displayKey)}" readonly placeholder="${(!adminMode && isUsingBuiltInDefault) ? '已隐藏保护（可解锁填写你自己的 Anon Key）' : 'sb_publishable_...'}" class="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 text-xs font-mono opacity-80" />
-                <button type="button" id="btn-eye-cloud-key" title="显示 / 隐藏" class="hidden absolute right-2 p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="eye" class="w-4 h-4"></i></button>
-              </div>
-            </div>
-            <div id="admin-cloud-actions" class="hidden flex-wrap items-center justify-between gap-2 pt-1">
+
+            <div id="admin-cloud-actions" class="hidden flex-wrap items-center justify-between gap-2 pt-3">
               ${adminMode
-                ? `<button type="button" id="btn-copy-cfg-link" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">复制新设备配置链接</button>`
-                : `<button type="button" id="btn-copy-sql" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-semibold">复制建表 SQL</button>`}
-              <div class="flex gap-1.5">
-                <button type="button" id="btn-clear-cloud" class="px-2.5 py-1.5 rounded-lg text-slate-500">恢复默认</button>
-                <button type="button" id="btn-save-cloud" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold">保存配置</button>
+                ? `<button type="button" id="btn-copy-cfg-link" class="uq-ios-link-btn text-[12.5px]">复制新设备配置链接</button>`
+                : `<button type="button" id="btn-copy-sql" class="uq-ios-link-btn text-[12.5px]">复制建表 SQL</button>`}
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-clear-cloud" class="uq-ios-btn-secondary !h-9 !px-3 !text-[12.5px]">恢复默认</button>
+                <button type="button" id="btn-save-cloud" class="uq-ios-btn-primary !h-9 !px-4 !text-[12.5px]">保存配置</button>
               </div>
             </div>
           </div>

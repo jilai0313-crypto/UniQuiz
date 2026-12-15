@@ -561,12 +561,22 @@ function bindDashboardEvents() {
 
   document.getElementById('btn-set-goal')?.addEventListener('click', () => {
     openModal(`
-      <div class="p-6 space-y-4">
-        <h3 class="font-bold text-slate-900 text-base">设置每日刷题目标</h3>
-        <input type="number" id="goal-num-input" min="5" max="300" value="${state.prefs.dailyGoal || 30}" class="w-full px-3 py-2 apple-inner border border-slate-200 text-sm" />
-        <div class="flex justify-end gap-2">
-          <button type="button" id="modal-cancel" class="px-4 py-2 apple-pill bg-slate-100 text-slate-700 text-xs font-medium">取消</button>
-          <button type="button" id="modal-save-goal" class="px-4 py-2 apple-pill bg-indigo-600 text-white text-xs font-semibold">保存</button>
+      <div class="uq-ios-sheet">
+        <div class="uq-ios-header">
+          <div></div>
+          <div class="uq-ios-title">每日目标</div>
+          <button type="button" id="modal-cancel" class="uq-ios-close-btn" aria-label="关闭"><i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i></button>
+        </div>
+        <div class="uq-ios-body">
+          <div class="uq-ios-group">
+            <div class="uq-ios-row">
+              <label for="goal-num-input" class="block text-[12px] text-slate-400">每天计划刷题数量（5 – 300 题）</label>
+              <input type="number" id="goal-num-input" min="5" max="300" value="${state.prefs.dailyGoal || 30}" class="uq-ios-input uq-ios-input-mono" />
+            </div>
+          </div>
+        </div>
+        <div class="uq-ios-footer">
+          <button type="button" id="modal-save-goal" class="uq-ios-btn-primary">保存目标</button>
         </div>
       </div>
     `);
@@ -1043,6 +1053,7 @@ function bindDashboardEvents() {
 // ==================== v6.0 苹果液态玻璃底部抽屉：按细分题型智能收纳与多选组合 ====================
 function closeCourseTypeSheet() {
   const root = document.getElementById('sheet-root');
+  if (typeof unlockPageScroll === 'function' && root && !root.classList.contains('hidden')) unlockPageScroll();
   if (!root || root.classList.contains('hidden')) return;
   const backdrop = root.querySelector('.uq-sheet-backdrop');
   const panel = root.querySelector('.uq-sheet-panel');

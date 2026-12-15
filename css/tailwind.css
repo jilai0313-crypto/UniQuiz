@@ -1950,8 +1950,8 @@ html.dark .rich-content .uq-md-num {
 }
 
 .uq-ios-sheet {
-  background: #f2f2f7;
-  color: #1c1c1e;
+  background: #f2efe8;
+  color: #262420;
   display: flex;
   flex-direction: column;
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 34px);
@@ -1967,8 +1967,8 @@ html.dark .uq-ios-sheet {
   grid-template-columns: 72px 1fr 72px;
   align-items: center;
   padding: 14px 16px 12px;
-  background: #f2f2f7;
-  border-bottom: 0.5px solid rgba(60, 60, 67, 0.14);
+  background: #f2efe8;
+  border-bottom: 0.5px solid rgba(100, 92, 78, 0.15);
   flex-shrink: 0;
 }
 html.dark .uq-ios-header {
@@ -2050,10 +2050,10 @@ html.dark .uq-ios-link-btn {
 }
 
 .uq-ios-group {
-  background: #ffffff;
+  background: #faf8f3;
   border-radius: 14px;
   overflow: hidden;
-  border: 0.5px solid rgba(60, 60, 67, 0.08);
+  border: 0.5px solid rgba(100, 92, 78, 0.12);
 }
 html.dark .uq-ios-group {
   background: #2c2c2e !important;
@@ -2071,7 +2071,7 @@ html.dark .uq-ios-group {
   left: 14px;
   right: 0;
   height: 0.5px;
-  background: rgba(60, 60, 67, 0.14);
+  background: rgba(100, 92, 78, 0.13);
 }
 html.dark .uq-ios-row + .uq-ios-row::before {
   background: rgba(255, 255, 255, 0.1) !important;
@@ -2221,8 +2221,8 @@ html.dark .uq-ios-badge.active {
 
 .uq-ios-footer {
   padding: 12px 16px 16px;
-  background: #f2f2f7;
-  border-top: 0.5px solid rgba(60, 60, 67, 0.12);
+  background: #f2efe8;
+  border-top: 0.5px solid rgba(100, 92, 78, 0.14);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2251,8 +2251,8 @@ html.dark .uq-ios-btn-primary {
   height: 44px;
   padding: 0 16px;
   border-radius: 12px;
-  background: rgba(118, 118, 128, 0.12);
-  color: #1c1c1e !important;
+  background: rgba(100, 92, 78, 0.11);
+  color: #262420 !important;
   font-size: 14px;
   font-weight: 600;
   display: inline-flex;
@@ -2318,7 +2318,7 @@ html.dark #global-header {
   top: 4px;
   bottom: 4px;
   width: 0.5px;
-  background: rgba(60, 60, 67, 0.14);
+  background: rgba(100, 92, 78, 0.13);
 }
 html.dark .uq-stat-cell + .uq-stat-cell::before {
   background: rgba(255, 255, 255, 0.1);
@@ -2351,7 +2351,7 @@ html.dark .uq-stat-val {
 .uq-ios-seg {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  background: rgba(118, 118, 128, 0.12);
+  background: rgba(100, 92, 78, 0.1);
   padding: 2.5px;
   border-radius: 10px;
   gap: 2px;
@@ -2371,9 +2371,9 @@ html.dark .uq-ios-seg-btn {
   color: #aeaeb2;
 }
 .uq-ios-seg-btn.active {
-  background: #ffffff;
-  color: #1c1c1e;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  background: #faf8f3;
+  color: #262420;
+  box-shadow: 0 1px 3px rgba(60, 52, 40, 0.1);
 }
 html.dark .uq-ios-seg-btn.active {
   background: #3a3a3c !important;
@@ -2452,4 +2452,22 @@ html.uq-android .uq-ios-sheet {
 html.uq-android.uq-kb-open #modal-panel,
 html.uq-android.uq-kb-open .uq-ios-sheet {
   max-height: calc(var(--uq-vh, 100dvh) - 16px) !important;
+}
+
+/* ==================== V7.3.3 全局弹窗防滚动穿透（iOS + 安卓双端彻底锁死背景） ==================== */
+html.uq-scroll-locked #app-root {
+  overflow-y: hidden !important;
+  touch-action: none !important;
+}
+#modal-root,
+#sheet-root {
+  overscroll-behavior: contain !important;
+}
+.uq-ios-body,
+.uq-sheet-panel,
+#modal-panel {
+  overscroll-behavior: contain !important;
+}
+.uq-sheet-backdrop {
+  touch-action: none !important;
 }

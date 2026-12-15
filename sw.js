@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v7.3.2-apple-account';
+const CACHE_NAME = 'uniquiz-pwa-v7.3.3-scroll-lock-hig';
 const CORE_ASSETS = [
   './',
   './index.html',
