@@ -600,15 +600,34 @@ function renderPractice() {
 }
 
 function scrollToSolutionPanel() {
+  window.__uqPendingSolutionScroll = true;
   setTimeout(() => {
+    window.__uqPendingSolutionScroll = false;
     const el = document.getElementById('solution-panel');
     if (!el) return;
+    if (typeof isAppShellScrollActive === 'function' && isAppShellScrollActive()) {
+      const root = document.getElementById('app-root');
+      if (!root) return;
+      const rootRect = root.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const visibleBottom = rootRect.bottom - 12;
+      if (elRect.bottom > visibleBottom || elRect.top > rootRect.top + rootRect.height * 0.58) {
+        const desiredTop = rootRect.top + Math.min(rootRect.height * 0.25, 160);
+        const delta = elRect.top - desiredTop;
+        if (delta > 8) {
+          root.scrollTo({ top: root.scrollTop + delta, behavior: 'smooth' });
+        }
+      }
+      return;
+    }
     const rect = el.getBoundingClientRect();
     const vh = window.innerHeight || 800;
-    if (rect.top < vh * 0.78) return;
-    const delta = Math.min(rect.top - vh * 0.56, 220);
-    if (delta > 16) window.scrollBy({ top: delta, behavior: 'smooth' });
-  }, 60);
+    if (rect.bottom > vh - 20 || rect.top > vh * 0.58) {
+      const desiredTop = Math.min(vh * 0.25, 160);
+      const delta = rect.top - desiredTop;
+      if (delta > 8) window.scrollBy({ top: delta, behavior: 'smooth' });
+    }
+  }, 80);
 }
 
 function goQuestion(delta) {
@@ -616,27 +635,15 @@ function goQuestion(delta) {
   if (typeof flushPendingSave === 'function') flushPendingSave();
   const nextIdx = state.session.index + delta;
   if (nextIdx >= 0 && nextIdx < state.session.queue.length) {
-    const prevY = window.scrollY;
-    const oldCard = document.getElementById('question-swipe-card');
-    const oldCardTop = oldCard ? (oldCard.getBoundingClientRect().top + prevY) : 0;
+    window.__uqPendingSolutionScroll = false;
     state.session.index = nextIdx;
     state.session.slideDir = delta > 0 ? 'next' : 'prev';
     questionShownAt = Date.now();
     lastPracticeRenderAt = Date.now();
     saveState();
     render();
-    const newCard = document.getElementById('question-swipe-card');
-    const newCardTop = newCard ? (newCard.getBoundingClientRect().top + window.scrollY) : oldCardTop;
-    const headerEl = document.getElementById('global-header');
-    const headerH = (headerEl && !headerEl.classList.contains('hidden')) ? headerEl.getBoundingClientRect().height : 0;
-    const idealCardY = Math.max(0, Math.round(newCardTop - headerH - 10));
-    // 关键：如果用户把页面稍微往下滑了（藏掉顶栏或在题卡舒适区刷题），切题时保持当前滚动位置，不再硬扯回页面顶部 0px！
-    // 只有之前往下滑得很深（例如看完了长解析），才回到新题卡顶部。
-    const targetY = prevY > idealCardY + 48 ? idealCardY : prevY;
-    if (Math.abs(window.scrollY - targetY) > 2) window.scrollTo(0, targetY);
-    requestAnimationFrame(() => {
-      if (Math.abs(window.scrollY - targetY) > 2) window.scrollTo(0, targetY);
-    });
+    if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false);
+    else if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo(0, 0);
   }
 }
 
@@ -670,6 +677,7 @@ function submitCurrentQuestion() {
       state.session.autoNextPending = true;
       render();
       ans.justGraded = false;
+      scrollToSolutionPanel();
       if (autoNextTimer) clearTimeout(autoNextTimer);
       autoNextTimer = setTimeout(() => {
         if (state.activeView === 'practice' && state.session.autoNextPending && state.session.index < state.session.queue.length - 1) {
@@ -879,7 +887,7 @@ function bindPracticeEvents() {
       tapState.btn = targetBtn || null;
       tapState.x = e.clientX;
       tapState.y = e.clientY;
-      tapState.scrollY = window.scrollY;
+      tapState.scrollY = typeof getAppScrollTop === 'function' ? getAppScrollTop() : window.scrollY;
       tapState.moved = false;
       tapState.multiTouch = false;
       tapState.pointerId = e.pointerId;
@@ -888,7 +896,7 @@ function bindPracticeEvents() {
 
     swipeCardEl.addEventListener('pointermove', e => {
       if (!tapState.hasPointer || e.pointerId !== tapState.pointerId) return;
-      if (Math.hypot(e.clientX - tapState.x, e.clientY - tapState.y) > 12 || Math.abs(window.scrollY - tapState.scrollY) > 8) {
+      if (Math.hypot(e.clientX - tapState.x, e.clientY - tapState.y) > 12 || Math.abs((typeof getAppScrollTop === 'function' ? getAppScrollTop() : window.scrollY) - tapState.scrollY) > 8) {
         tapState.moved = true;
       }
     }, { passive: true });
@@ -913,7 +921,7 @@ function bindPracticeEvents() {
     if (tapState.hasPointer) {
       if (tapState.btn !== btn) return false;
       if (tapState.moved) return false;
-      if (Math.abs(window.scrollY - tapState.scrollY) > 8) return false;
+      if (Math.abs((typeof getAppScrollTop === 'function' ? getAppScrollTop() : window.scrollY) - tapState.scrollY) > 8) return false;
       if (typeof e.clientX === 'number' && typeof e.clientY === 'number' && (e.clientX !== 0 || e.clientY !== 0)) {
         if (Math.hypot(e.clientX - tapState.x, e.clientY - tapState.y) > 14) return false;
       }
@@ -1098,7 +1106,7 @@ function bindPracticeEvents() {
   document.getElementById('btn-open-shortcuts-footer')?.addEventListener('click', () => { if (typeof openShortcutsModal === 'function') openShortcutsModal(); });
   document.getElementById('btn-prev-q')?.addEventListener('click', () => goQuestion(-1));
   document.getElementById('btn-next-q')?.addEventListener('click', () => goQuestion(1));
-  document.getElementById('btn-complete-session')?.addEventListener('click', () => { cancelAutoNext(); if (typeof flushPendingSave === 'function') flushPendingSave(); state.session.sessionCompleted = true; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  document.getElementById('btn-complete-session')?.addEventListener('click', () => { cancelAutoNext(); if (typeof flushPendingSave === 'function') flushPendingSave(); state.session.sessionCompleted = true; render(); if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
   document.querySelectorAll('[data-practice-switch-type]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1124,7 +1132,7 @@ function bindPracticeEvents() {
       state.session.showNav = false;
       questionShownAt = Date.now();
       lastPracticeRenderAt = Date.now();
-      saveState(); window.scrollTo(0, 0); render(); window.scrollTo(0, 0);
+      saveState(); if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo(0, 0); render(); if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo(0, 0);
     });
   });
 

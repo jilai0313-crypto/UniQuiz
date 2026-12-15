@@ -206,14 +206,14 @@ function initConceptMultiPlatformNav() {
           e.preventDefault();
           ui.readerIndex--;
           render();
-          window.scrollTo({ top: 0, behavior: 'instant' });
+          if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo({ top: 0, behavior: 'instant' });
         }
       } else if (e.key === 'ArrowRight') {
         if (ui.readerIndex < q.length - 1) {
           e.preventDefault();
           ui.readerIndex++;
           render();
-          window.scrollTo({ top: 0, behavior: 'instant' });
+          if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo({ top: 0, behavior: 'instant' });
         }
       } else if (e.key === 'c' || e.key === 'C') {
         e.preventDefault();
@@ -746,8 +746,14 @@ let __uqLockedScrollY = 0;
 let __uqScrollLocked = false;
 function lockBodyScrollForDrawer() {
   if (__uqScrollLocked) return;
-  __uqLockedScrollY = window.scrollY || window.pageYOffset || 0;
   __uqScrollLocked = true;
+  if (typeof isAppShellScrollActive === 'function' && isAppShellScrollActive()) {
+    const root = document.getElementById('app-root');
+    __uqLockedScrollY = root ? root.scrollTop : 0;
+    if (root) root.style.overflowY = 'hidden';
+    return;
+  }
+  __uqLockedScrollY = window.scrollY || window.pageYOffset || 0;
   document.documentElement.classList.add('uq-drawer-lock');
   document.body.classList.add('uq-drawer-lock');
   document.body.style.top = `-${__uqLockedScrollY}px`;
@@ -755,6 +761,12 @@ function lockBodyScrollForDrawer() {
 function unlockBodyScrollForDrawer() {
   if (!__uqScrollLocked) return;
   __uqScrollLocked = false;
+  const root = document.getElementById('app-root');
+  if (root && root.style.overflowY === 'hidden') {
+    root.style.overflowY = '';
+    root.scrollTop = __uqLockedScrollY;
+    return;
+  }
   document.documentElement.classList.remove('uq-drawer-lock');
   document.body.classList.remove('uq-drawer-lock');
   document.body.style.top = '';
@@ -1362,7 +1374,7 @@ function openConceptBook(bookId) {
   conceptState.ui.readerIndex = 0;
   conceptState.ui.readerOnlyUnmastered = false;
   render();
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function openConceptReader(bookId, chapterName, startIndex = 0, onlyUnmastered = false) {
@@ -1372,7 +1384,7 @@ function openConceptReader(bookId, chapterName, startIndex = 0, onlyUnmastered =
   conceptState.ui.readerOnlyUnmastered = Boolean(onlyUnmastered);
   conceptState.ui.readerIndex = Math.max(0, Number(startIndex) || 0);
   render();
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function openConceptManageModal() {
@@ -1855,11 +1867,11 @@ function bindConceptsEvents() {
     render();
   });
   document.getElementById('btn-reader-prev')?.addEventListener('click', () => {
-    if (ui.readerIndex > 0) { ui.readerIndex--; render(); window.scrollTo({ top: 0, behavior: 'instant' }); }
+    if (ui.readerIndex > 0) { ui.readerIndex--; render(); if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo({ top: 0, behavior: 'instant' }); }
   });
   document.getElementById('btn-reader-next')?.addEventListener('click', () => {
     const q = getBookReaderQueue();
-    if (ui.readerIndex < q.length - 1) { ui.readerIndex++; render(); window.scrollTo({ top: 0, behavior: 'instant' }); }
+    if (ui.readerIndex < q.length - 1) { ui.readerIndex++; render(); if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo({ top: 0, behavior: 'instant' }); }
   });
 
   document.querySelectorAll('[data-reader-mastery]').forEach(btn => {

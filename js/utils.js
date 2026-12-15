@@ -618,3 +618,54 @@ async function runCCodeOnline(code, onUpdate) {
     onUpdate({ running: false, output: 'C 语言在线编译失败（请检查网络）：' + (err && err.message ? err.message : String(err)) });
   }
 }
+
+// ==================== V7.2.11 跨端统一滚动容器助手（移动端 #app-root 内滚 / 平板桌面 window 滚） ====================
+function isAppShellScrollActive() {
+  const root = document.getElementById('app-root');
+  if (!root) return false;
+  const oy = window.getComputedStyle(root).overflowY;
+  return oy === 'auto' || oy === 'scroll';
+}
+
+function getAppScrollTop() {
+  if (isAppShellScrollActive()) {
+    const root = document.getElementById('app-root');
+    return root ? root.scrollTop : 0;
+  }
+  return window.scrollY || window.pageYOffset || 0;
+}
+
+function setAppScrollTop(y, smooth = false) {
+  const target = Math.max(0, Number(y) || 0);
+  if (isAppShellScrollActive()) {
+    const root = document.getElementById('app-root');
+    if (root) {
+      if (smooth && typeof root.scrollTo === 'function') {
+        root.scrollTo({ top: target, behavior: 'smooth' });
+      } else {
+        root.scrollTop = target;
+      }
+    }
+    return;
+  }
+  if (smooth) window.scrollTo({ top: target, behavior: 'smooth' });
+  else window.scrollTo(0, target);
+}
+
+function scrollAppBy(delta, smooth = false) {
+  const d = Number(delta) || 0;
+  if (!d) return;
+  if (isAppShellScrollActive()) {
+    const root = document.getElementById('app-root');
+    if (root) {
+      if (smooth && typeof root.scrollBy === 'function') {
+        root.scrollBy({ top: d, behavior: 'smooth' });
+      } else {
+        root.scrollTop += d;
+      }
+    }
+    return;
+  }
+  if (smooth) window.scrollBy({ top: d, behavior: 'smooth' });
+  else window.scrollBy(0, d);
+}

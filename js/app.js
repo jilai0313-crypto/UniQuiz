@@ -862,12 +862,12 @@ function bindBankResultsInnerEvents() {
   document.getElementById('btn-bank-prev-page')?.addEventListener('click', () => {
     state.bankPage = Math.max(1, state.bankPage - 1);
     refreshBankResultsRegionOnly();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   document.getElementById('btn-bank-next-page')?.addEventListener('click', () => {
     state.bankPage += 1;
     refreshBankResultsRegionOnly();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   document.querySelectorAll('[data-q-edit]').forEach(btn => btn.addEventListener('click', () => {
@@ -1284,7 +1284,7 @@ function initScratchpadEvents() {
 }
 
 function render() {
-  const prevScrollY = window.scrollY;
+  const prevScrollY = typeof getAppScrollTop === 'function' ? getAppScrollTop() : window.scrollY;
   applyTheme();
   updateNavBadges();
   const root = document.getElementById('app-root');
@@ -1317,7 +1317,13 @@ function render() {
     if (lockH) {
       requestAnimationFrame(() => {
         root.style.minHeight = '';
-        if (Math.abs(window.scrollY - prevScrollY) > 2) window.scrollTo(0, prevScrollY);
+        if (!window.__uqPendingSolutionScroll) {
+          const curY = typeof getAppScrollTop === 'function' ? getAppScrollTop() : window.scrollY;
+          if (Math.abs(curY - prevScrollY) > 2) {
+            if (typeof setAppScrollTop === 'function') setAppScrollTop(prevScrollY, false);
+            else window.scrollTo(0, prevScrollY);
+          }
+        }
       });
     }
   } else if (state.activeView === 'concepts') {
@@ -1339,13 +1345,12 @@ function render() {
     const curQ = curQid ? state.questions.find(item => item.id === curQid) : null;
     annotateConceptsInElement(root, curQ ? curQ.courseId : null);
   }
-  if (state.activeView === 'practice' && !state.session.slideDir) {
-    if (Math.abs(window.scrollY - prevScrollY) > 2) window.scrollTo(0, prevScrollY);
-    setTimeout(() => {
-      if (state.activeView === 'practice' && Math.abs(window.scrollY - prevScrollY) > 2 && !state.session.slideDir) {
-        window.scrollTo(0, prevScrollY);
-      }
-    }, 0);
+  if (state.activeView === 'practice' && !state.session.slideDir && !window.__uqPendingSolutionScroll) {
+    const curY = typeof getAppScrollTop === 'function' ? getAppScrollTop() : window.scrollY;
+    if (Math.abs(curY - prevScrollY) > 2) {
+      if (typeof setAppScrollTop === 'function') setAppScrollTop(prevScrollY, false);
+      else window.scrollTo(0, prevScrollY);
+    }
   }
   state.session.slideDir = '';
 }
@@ -1659,7 +1664,7 @@ document.querySelectorAll('[data-nav]').forEach(btn => {
     if (typeof flushPendingSave === 'function') flushPendingSave();
     state.activeView = btn.dataset.nav;
     render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 });
 
