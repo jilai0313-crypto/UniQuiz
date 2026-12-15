@@ -31,15 +31,25 @@ function closeModal() {
 
 function openConfirmModal(title, desc, onConfirm) {
   openModal(`
-    <div class="p-6 space-y-4">
-      <h3 class="font-bold text-slate-900 text-base">${escapeHtml(title)}</h3>
-      <p class="text-sm text-slate-600 leading-relaxed">${escapeHtml(desc)}</p>
-      <div class="flex justify-end gap-2 pt-2">
-        <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">取消</button>
-        <button type="button" id="modal-ok" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold">确认</button>
+    <div class="uq-ios-sheet">
+      <div class="uq-ios-header">
+        <div></div>
+        <div class="uq-ios-title">确认操作</div>
+        <button type="button" id="modal-cancel-x" class="uq-ios-close-btn" aria-label="关闭">
+          <i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="uq-ios-body space-y-2 text-center py-5">
+        <h3 class="font-semibold text-[16px] leading-snug">${escapeHtml(title)}</h3>
+        <p class="text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed">${escapeHtml(desc)}</p>
+      </div>
+      <div class="uq-ios-footer">
+        <button type="button" id="modal-cancel" class="uq-ios-btn-secondary flex-1">取消</button>
+        <button type="button" id="modal-ok" class="uq-ios-btn-primary !bg-rose-600">确认</button>
       </div>
     </div>
   `);
+  document.getElementById('modal-cancel-x')?.addEventListener('click', closeModal);
   document.getElementById('modal-cancel').addEventListener('click', closeModal);
   document.getElementById('modal-ok').addEventListener('click', () => { closeModal(); onConfirm(); });
 }
@@ -613,8 +623,8 @@ function openQuestionModal(existing) {
 // AI 助教配置弹窗（支持多组自定义 API 方案、多协议、拉取模型与自定义请求头）
 function openAiConfigModal(onSaved) {
   const cur = loadAiConfig();
-  // 自动将当前正在使用的有效配置纳入本地已保存配置库，避免老用户首次升级丢失原有配置
-  if (cur.baseUrl && cur.model && (cur.apiKey || isLocalAiUrl(cur.baseUrl) || cur.customHeaders)) {
+  // 自动迁移老版本已填配置到本地配置库
+  if (cur.baseUrl && cur.model && typeof saveAiCustomProfile === 'function') {
     const ensured = saveAiCustomProfile({
       id: cur.profileId || '',
       provider: cur.provider,
@@ -629,10 +639,20 @@ function openAiConfigModal(onSaved) {
       saveAiConfig(cur);
     }
   }
-  const profiles = typeof loadAiCustomProfiles === 'function' ? loadAiCustomProfiles() : [];
-  const isCustomInit = cur.provider === 'custom' || Boolean(cur.customHeaders) || cur.apiFormat !== 'openai';
+
   let activeProfileId = cur.profileId || '';
   let pendingDeleteId = '';
+  let editingProfileId = '';
+  let viewMode = (typeof loadAiCustomProfiles === 'function' && loadAiCustomProfiles().length > 0) ? 'list' : 'edit';
+  let draft = {
+    name: '',
+    provider: 'custom',
+    apiFormat: 'openai',
+    baseUrl: '',
+    model: '',
+    apiKey: '',
+    customHeaders: ''
+  };
 
   const fmtTag = (fmt) => {
     if (fmt === 'anthropic') return 'Claude';
@@ -648,43 +668,96 @@ function openAiConfigModal(onSaved) {
     }
   };
 
-  const renderProfilesBar = (list, activeId) => {
-    if (!list.length) {
-      return `
-        <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2.5 text-[11px] text-slate-500">
-          暂无已保存配置。填写下方信息并点击「保存配置」后，会自动留存在此处方便随时一键切换，仅由你手动删除。
-        </div>
-      `;
+  const isAutoName = (pr) => {
+    const n = String(pr.name || '').trim();
+    if (!n) return true;
+    const h = shortHost(pr.baseUrl);
+    return n === pr.model || n === `${pr.model} · ${h}` || n === `${pr.model}·${h}`;
+  };
+
+  const chevronSvg = `<svg class="uq-ios-select-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>`;
+  const checkSvg = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg>`;
+
+  const openEditorFor = (profileObj) => {
+    pendingDeleteId = '';
+    if (profileObj) {
+      editingProfileId = profileObj.id;
+      draft = {
+        name: isAutoName(profileObj) ? '' : (profileObj.name || ''),
+        provider: profileObj.provider || 'custom',
+        apiFormat: profileObj.apiFormat || 'openai',
+        baseUrl: profileObj.baseUrl || '',
+        model: profileObj.model || '',
+        apiKey: profileObj.apiKey || '',
+        customHeaders: profileObj.customHeaders || ''
+      };
+    } else {
+      editingProfileId = '';
+      draft = {
+        name: '',
+        provider: 'custom',
+        apiFormat: 'openai',
+        baseUrl: '',
+        model: '',
+        apiKey: '',
+        customHeaders: ''
+      };
     }
-    return `
-      <div class="space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <div class="text-[11px] font-semibold text-slate-600">已保存的配置（${list.length} 个 · 点选即切换，仅手动删除）</div>
-          <button type="button" id="btn-ai-new-blank" class="text-[11px] font-semibold text-indigo-600 hover:underline shrink-0">+ 新增空白配置</button>
+    viewMode = 'edit';
+    renderSheet();
+  };
+
+  const buildListHtml = (list) => `
+    <div class="uq-ios-sheet" id="ai-config-sheet">
+      <div class="uq-ios-header">
+        <div></div>
+        <div class="uq-ios-title">AI 助教</div>
+        <button type="button" id="modal-close-x" class="uq-ios-close-btn" aria-label="关闭">
+          <i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="uq-ios-body">
+        <div class="uq-ios-section-head">
+          <span class="uq-ios-section-label">已保存的模型（${list.length}）</span>
+          <button type="button" id="btn-ai-add-top" class="uq-ios-link-btn">
+            <i data-lucide="plus" stroke-width="2.2" class="w-3.5 h-3.5"></i><span>添加</span>
+          </button>
         </div>
-        <div class="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+
+        <div class="uq-ios-group">
           ${list.map(pr => {
-            const isAct = activeId === pr.id;
-            const isConfirmDel = pendingDeleteId === pr.id;
+            const isAct = activeProfileId === pr.id;
+            const isDel = pendingDeleteId === pr.id;
             const host = shortHost(pr.baseUrl);
             const maskedKey = typeof maskAiKeyPreview === 'function' ? maskAiKeyPreview(pr.apiKey) : (pr.apiKey ? '已存密钥' : '无密钥');
+            const customAlias = !isAutoName(pr);
+            const primaryTitle = customAlias ? pr.name : (pr.model || pr.name);
+            const subLine = customAlias
+              ? `${pr.model} · ${host} · ${maskedKey}`
+              : `${host} · ${maskedKey}`;
             return `
-              <div class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition ${isAct ? 'border-indigo-500 bg-indigo-50/70' : 'border-slate-200 bg-slate-50/70 hover:border-indigo-300'}">
-                <button type="button" data-ai-profile-load="${escapeHtml(pr.id)}" class="flex-1 min-w-0 text-left">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="font-semibold text-xs text-slate-800 truncate">${escapeHtml(pr.name || pr.model)}</span>
-                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold shrink-0 ${isAct ? 'bg-indigo-600 text-white' : 'bg-slate-200/80 text-slate-600'}">${fmtTag(pr.apiFormat)}</span>
-                    ${isAct ? '<span class="text-[10px] font-semibold text-indigo-600 shrink-0">当前使用</span>' : ''}
+              <div class="uq-ios-row flex items-center gap-3">
+                <button type="button" data-ai-profile-load="${escapeHtml(pr.id)}" class="flex-1 min-w-0 flex items-center gap-3 text-left">
+                  <span class="uq-ios-check ${isAct ? 'active' : ''}">${isAct ? checkSvg : ''}</span>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-[14.5px] font-semibold truncate">${escapeHtml(primaryTitle)}</span>
+                      <span class="uq-ios-badge ${isAct ? 'active' : ''}">${fmtTag(pr.apiFormat)}</span>
+                    </div>
+                    <div class="text-[11.5px] text-slate-400 truncate mt-0.5 tabular-nums">${escapeHtml(subLine)}</div>
                   </div>
-                  <div class="text-[10px] text-slate-500 font-mono truncate mt-0.5">${escapeHtml(pr.model)} · ${escapeHtml(host)} · ${escapeHtml(maskedKey)}</div>
                 </button>
                 <div class="flex items-center gap-1 shrink-0">
-                  ${isConfirmDel ? `
-                    <button type="button" data-ai-profile-del-ok="${escapeHtml(pr.id)}" class="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-semibold">确认删</button>
-                    <button type="button" data-ai-profile-del-cancel="${escapeHtml(pr.id)}" class="px-1.5 py-1 rounded-lg bg-slate-200 text-slate-600 text-[10px]">取消</button>
+                  ${isDel ? `
+                    <button type="button" data-ai-profile-del-ok="${escapeHtml(pr.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-semibold">删除</button>
+                    <button type="button" data-ai-profile-del-cancel="${escapeHtml(pr.id)}" class="px-2 py-1 rounded-lg bg-slate-200/70 text-slate-600 text-[11px] font-medium">取消</button>
                   ` : `
-                    <button type="button" data-ai-profile-del="${escapeHtml(pr.id)}" title="删除该配置" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
-                      <i data-lucide="trash-2" stroke-width="1.75" class="w-3.5 h-3.5"></i>
+                    <button type="button" data-ai-profile-edit="${escapeHtml(pr.id)}" title="编辑" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 transition">
+                      <i data-lucide="pencil" stroke-width="1.8" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" data-ai-profile-del="${escapeHtml(pr.id)}" title="删除" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 transition">
+                      <i data-lucide="trash-2" stroke-width="1.8" class="w-3.5 h-3.5"></i>
                     </button>
                   `}
                 </div>
@@ -692,101 +765,121 @@ function openAiConfigModal(onSaved) {
             `;
           }).join('')}
         </div>
+
+        <div class="uq-ios-group mt-3.5">
+          <button type="button" id="btn-ai-new-blank" class="uq-ios-row w-full flex items-center justify-center gap-1.5 text-[14.5px] font-medium text-indigo-600 dark:text-indigo-400">
+            <i data-lucide="plus-circle" stroke-width="1.9" class="w-4 h-4"></i>
+            <span>添加新模型 / 中转站</span>
+          </button>
+        </div>
+
+        <p class="uq-ios-footnote">配置与密钥仅存本机，点选即切换，仅手动删除。</p>
+      </div>
+    </div>
+  `;
+
+  const buildEditHtml = (hasList) => {
+    const showAdvanced = Boolean(draft.name || draft.customHeaders);
+    return `
+      <div class="uq-ios-sheet" id="ai-config-sheet">
+        <div class="uq-ios-header">
+          ${hasList ? `
+            <button type="button" id="btn-ai-back" class="uq-ios-back-btn">
+              <i data-lucide="chevron-left" stroke-width="2.2" class="w-4 h-4 -ml-1"></i><span>返回</span>
+            </button>
+          ` : `<div></div>`}
+          <div class="uq-ios-title">${editingProfileId ? '编辑模型' : '添加模型'}</div>
+          <button type="button" id="modal-close-x" class="uq-ios-close-btn" aria-label="关闭">
+            <i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="uq-ios-body">
+          <div class="uq-ios-section-head">
+            <span class="uq-ios-section-label">接口与协议</span>
+            <button type="button" id="btn-ai-clear" class="uq-ios-link-btn text-[12px]" title="仅清空当前表单，不删除已保存配置">重置表单</button>
+          </div>
+          <div class="uq-ios-group">
+            <div class="uq-ios-row uq-ios-field-row">
+              <label for="ai-provider-select" class="uq-ios-field-label">服务商</label>
+              <div class="uq-ios-select-wrap">
+                <select id="ai-provider-select" class="uq-ios-select">
+                  ${Object.entries(AI_PRESETS).map(([k, v]) => `<option value="${k}" ${draft.provider === k ? 'selected' : ''}>${escapeHtml(v.label)}</option>`).join('')}
+                </select>
+                ${chevronSvg}
+              </div>
+            </div>
+            <div class="uq-ios-row uq-ios-field-row">
+              <label for="ai-format-select" class="uq-ios-field-label">协议格式</label>
+              <div class="uq-ios-select-wrap">
+                <select id="ai-format-select" class="uq-ios-select">
+                  <option value="openai" ${(draft.apiFormat || 'openai') === 'openai' ? 'selected' : ''}>OpenAI 兼容</option>
+                  <option value="anthropic" ${draft.apiFormat === 'anthropic' ? 'selected' : ''}>Anthropic Claude</option>
+                  <option value="gemini" ${draft.apiFormat === 'gemini' ? 'selected' : ''}>Google Gemini</option>
+                </select>
+                ${chevronSvg}
+              </div>
+            </div>
+          </div>
+
+          <div class="uq-ios-section-head mt-4">
+            <span class="uq-ios-section-label">连接信息</span>
+            <span class="text-[11px] text-slate-400">地址末尾加 # 可锁定完整路径</span>
+          </div>
+          <div class="uq-ios-group">
+            <div class="uq-ios-row">
+              <label for="ai-base-url" class="block text-[12px] text-slate-400">接口地址 (Base URL)</label>
+              <input type="text" id="ai-base-url" value="${escapeHtml(draft.baseUrl)}" placeholder="https://你的域名/v1" autocomplete="off" spellcheck="false" class="uq-ios-input uq-ios-input-mono" />
+            </div>
+            <div class="uq-ios-row">
+              <div class="flex items-center justify-between gap-2">
+                <label for="ai-model" class="text-[12px] text-slate-400">模型名称 (Model)</label>
+                <button type="button" id="btn-ai-fetch-models" class="uq-ios-link-btn text-[12px]">
+                  <i data-lucide="refresh-cw" stroke-width="2" class="w-3 h-3"></i><span>拉取模型</span>
+                </button>
+              </div>
+              <input type="text" id="ai-model" value="${escapeHtml(draft.model)}" placeholder="如 claude-sonnet-4 / deepseek-chat" autocomplete="off" spellcheck="false" class="uq-ios-input uq-ios-input-mono" />
+              <div id="ai-models-picker" class="hidden mt-2.5 pt-2 border-t border-slate-200/60 dark:border-white/10 max-h-28 overflow-y-auto flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="uq-ios-row">
+              <div class="flex items-center justify-between gap-2">
+                <label for="ai-api-key" class="text-[12px] text-slate-400">API Key</label>
+                <button type="button" id="btn-ai-toggle-key" title="显示或隐藏密钥" class="text-slate-400 hover:text-indigo-500 p-0.5">
+                  <i data-lucide="eye" stroke-width="1.9" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <input type="password" id="ai-api-key" value="${escapeHtml(draft.apiKey)}" placeholder="sk-...（本地 Ollama 可留空）" autocomplete="off" spellcheck="false" class="uq-ios-input uq-ios-input-mono" />
+            </div>
+          </div>
+
+          <div class="uq-ios-group mt-3.5">
+            <details ${showAdvanced ? 'open' : ''}>
+              <summary class="uq-ios-row cursor-pointer list-none flex items-center justify-between text-[13.5px] font-medium select-none">
+                <span>备注名与自定义请求头（可选）</span>
+                <i data-lucide="chevron-down" stroke-width="2" class="w-4 h-4 text-slate-400"></i>
+              </summary>
+              <div class="uq-ios-row">
+                <label for="ai-profile-name" class="block text-[12px] text-slate-400">自定义备注名（留空自动显示模型名）</label>
+                <input type="text" id="ai-profile-name" value="${escapeHtml(draft.name)}" placeholder="如：主力 Claude / 备用 DeepSeek" class="uq-ios-input" />
+              </div>
+              <div class="uq-ios-row">
+                <label for="ai-custom-headers" class="block text-[12px] text-slate-400">自定义请求头 JSON</label>
+                <textarea id="ai-custom-headers" rows="2" placeholder='{"HTTP-Referer":"https://quiz.656206.xyz"}' class="uq-ios-input uq-ios-input-mono resize-none">${escapeHtml(draft.customHeaders || '')}</textarea>
+              </div>
+            </details>
+          </div>
+
+          <div id="ai-test-msg" class="hidden mt-3 px-3.5 py-2.5 rounded-xl text-[12.5px] font-medium"></div>
+          <p class="uq-ios-footnote">保存后自动留存本机，不会覆盖其他已保存模型。</p>
+        </div>
+
+        <div class="uq-ios-footer">
+          <button type="button" id="btn-ai-test" class="uq-ios-btn-secondary">测试连接</button>
+          <button type="button" id="btn-ai-save" class="uq-ios-btn-primary">保存并启用</button>
+        </div>
       </div>
     `;
   };
-
-  const activeProfileObj = profiles.find(x => x.id === activeProfileId);
-
-  openModal(`
-    <div class="p-5 sm:p-6 space-y-4 overflow-y-auto max-h-[86dvh]">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <i data-lucide="sparkles" class="w-5 h-5 text-indigo-600 shrink-0"></i>
-          <h3 class="font-bold text-slate-900 text-base truncate">配置 AI 智能助教（导题 + 答疑）</h3>
-        </div>
-        <button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600 shrink-0"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <div class="ai-privacy-box p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-900 leading-relaxed">
-        <strong>隐私与持久化：</strong>每次保存的接口、模型与 API Key 都会自动留存在本机配置库中，换模型直接点选秒切，不会覆盖旧配置，除非你主动删除。
-      </div>
-
-      <div id="ai-profiles-wrap">${renderProfilesBar(profiles, activeProfileId)}</div>
-
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">配置备注名（可选，留空自动按「模型 · 域名」命名）</label>
-          <input type="text" id="ai-profile-name" value="${escapeHtml(activeProfileObj ? activeProfileObj.name : '')}" placeholder="如：Claude 主力 / DeepSeek 便宜备用" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">服务商预设</label>
-            <select id="ai-provider-select" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
-              ${Object.entries(AI_PRESETS).map(([k, v]) => `<option value="${k}" ${cur.provider === k ? 'selected' : ''}>${escapeHtml(v.label)}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">接口协议格式</label>
-            <select id="ai-format-select" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
-              <option value="openai" ${(cur.apiFormat || 'openai') === 'openai' ? 'selected' : ''}>OpenAI 兼容 (/chat/completions)</option>
-              <option value="gemini" ${cur.apiFormat === 'gemini' ? 'selected' : ''}>Google Gemini 原生</option>
-              <option value="anthropic" ${cur.apiFormat === 'anthropic' ? 'selected' : ''}>Anthropic Claude 原生</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="font-semibold text-slate-700">接口地址 (Base URL)</label>
-            <span class="text-[10px] text-slate-400">末尾加 # 可锁定完整地址</span>
-          </div>
-          <input type="text" id="ai-base-url" value="${escapeHtml(cur.baseUrl)}" placeholder="https://你的域名/v1（如中转站、Ollama 等）" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="font-semibold text-slate-700">模型名称 (Model)</label>
-            <button type="button" id="btn-ai-fetch-models" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:underline">
-              <i data-lucide="refresh-cw" stroke-width="1.75" class="w-3 h-3"></i><span>拉取可用模型</span>
-            </button>
-          </div>
-          <input type="text" id="ai-model" value="${escapeHtml(cur.model)}" placeholder="如 claude-sonnet-4 / deepseek-chat / gemini-2.5-flash" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
-          <div id="ai-models-picker" class="hidden mt-2 p-2 rounded-xl bg-slate-50 border border-slate-200 max-h-32 overflow-y-auto flex flex-wrap gap-1.5"></div>
-        </div>
-
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">API Key</label>
-          <div class="flex items-center gap-1.5">
-            <input type="password" id="ai-api-key" value="${escapeHtml(cur.apiKey)}" placeholder="sk-...（本地 Ollama 可留空）" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 font-mono" />
-            <button type="button" id="btn-ai-toggle-key" title="显示或隐藏密钥" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 shrink-0">
-              <i data-lucide="eye" stroke-width="1.75" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-
-        <details class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2" ${isCustomInit && cur.customHeaders ? 'open' : ''}>
-          <summary class="cursor-pointer font-semibold text-slate-600 select-none">高级自定义请求头（可选，适合 OpenRouter / 特殊中转站）</summary>
-          <div class="pt-2.5">
-            <textarea id="ai-custom-headers" rows="2" placeholder='{"HTTP-Referer":"https://quiz.656206.xyz","X-Title":"UniQuiz"}' class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-mono text-[11px]">${escapeHtml(cur.customHeaders || '')}</textarea>
-          </div>
-        </details>
-
-        <div id="ai-test-msg" class="hidden p-2.5 rounded-xl text-xs font-medium"></div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-        <div class="flex gap-1.5">
-          <button type="button" id="btn-ai-test" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">测试连通性</button>
-          <button type="button" id="btn-ai-clear" title="仅清空当前输入框，不删除已保存配置" class="px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100 text-xs font-medium">清空表单</button>
-        </div>
-        <div class="flex gap-2">
-          <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">取消</button>
-          <button type="button" id="btn-ai-save" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">保存并启用</button>
-        </div>
-      </div>
-    </div>
-  `);
 
   const collectForm = () => ({
     name: (document.getElementById('ai-profile-name')?.value || '').trim(),
@@ -796,75 +889,53 @@ function openAiConfigModal(onSaved) {
     model: document.getElementById('ai-model').value,
     apiKey: document.getElementById('ai-api-key').value,
     customHeaders: document.getElementById('ai-custom-headers')?.value || '',
-    profileId: activeProfileId
+    profileId: editingProfileId
   });
 
-  const refreshProfilesUI = () => {
-    const wrap = document.getElementById('ai-profiles-wrap');
-    if (!wrap) return;
-    wrap.innerHTML = renderProfilesBar(loadAiCustomProfiles(), activeProfileId);
-    if (window.lucide) lucide.createIcons({ nodes: [wrap] });
-    bindProfileEvents();
-  };
+  const bindListEvents = () => {
+    document.getElementById('modal-close-x')?.addEventListener('click', closeModal);
+    document.getElementById('btn-ai-add-top')?.addEventListener('click', () => openEditorFor(null));
+    document.getElementById('btn-ai-new-blank')?.addEventListener('click', () => openEditorFor(null));
 
-  const resetFormBlank = () => {
-    activeProfileId = '';
-    pendingDeleteId = '';
-    const nameEl = document.getElementById('ai-profile-name');
-    if (nameEl) nameEl.value = '';
-    document.getElementById('ai-provider-select').value = 'custom';
-    document.getElementById('ai-format-select').value = 'openai';
-    document.getElementById('ai-base-url').value = '';
-    document.getElementById('ai-model').value = '';
-    document.getElementById('ai-api-key').value = '';
-    if (document.getElementById('ai-custom-headers')) document.getElementById('ai-custom-headers').value = '';
-    refreshProfilesUI();
-    document.getElementById('ai-base-url').focus();
-  };
+    const rootEl = document.getElementById('ai-config-sheet');
+    if (!rootEl) return;
 
-  const bindProfileEvents = () => {
-    const wrap = document.getElementById('ai-profiles-wrap');
-    if (!wrap) return;
-    wrap.querySelector('#btn-ai-new-blank')?.addEventListener('click', () => {
-      resetFormBlank();
-      showToast('已切换为空白表单，填完保存后会新增一条配置', 'info');
-    });
-    wrap.querySelectorAll('[data-ai-profile-load]').forEach(btn => {
+    rootEl.querySelectorAll('[data-ai-profile-load]').forEach(btn => {
       btn.addEventListener('click', () => {
         const list = loadAiCustomProfiles();
         const found = list.find(x => x.id === btn.dataset.aiProfileLoad);
         if (!found) return;
         activeProfileId = found.id;
         pendingDeleteId = '';
-        const nameEl = document.getElementById('ai-profile-name');
-        if (nameEl) nameEl.value = found.name || '';
-        document.getElementById('ai-provider-select').value = found.provider || 'custom';
-        document.getElementById('ai-format-select').value = found.apiFormat || 'openai';
-        document.getElementById('ai-base-url').value = found.baseUrl || '';
-        document.getElementById('ai-model').value = found.model || '';
-        document.getElementById('ai-api-key').value = found.apiKey || '';
-        if (document.getElementById('ai-custom-headers')) {
-          document.getElementById('ai-custom-headers').value = found.customHeaders || '';
-        }
-        // 点选即刻生效为当前配置，同时保留在列表里
         saveAiConfig({ ...found, profileId: found.id });
-        refreshProfilesUI();
-        showToast(`已切换并启用「${found.name || found.model}」`, 'success');
+        renderSheet();
+        showToast(`已切换至「${isAutoName(found) ? found.model : found.name}」`, 'success');
       });
     });
-    wrap.querySelectorAll('[data-ai-profile-del]').forEach(btn => {
+
+    rootEl.querySelectorAll('[data-ai-profile-edit]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const list = loadAiCustomProfiles();
+        const found = list.find(x => x.id === btn.dataset.aiProfileEdit);
+        if (found) openEditorFor(found);
+      });
+    });
+
+    rootEl.querySelectorAll('[data-ai-profile-del]').forEach(btn => {
       btn.addEventListener('click', () => {
         pendingDeleteId = btn.dataset.aiProfileDel;
-        refreshProfilesUI();
+        renderSheet();
       });
     });
-    wrap.querySelectorAll('[data-ai-profile-del-cancel]').forEach(btn => {
+
+    rootEl.querySelectorAll('[data-ai-profile-del-cancel]').forEach(btn => {
       btn.addEventListener('click', () => {
         pendingDeleteId = '';
-        refreshProfilesUI();
+        renderSheet();
       });
     });
-    wrap.querySelectorAll('[data-ai-profile-del-ok]').forEach(btn => {
+
+    rootEl.querySelectorAll('[data-ai-profile-del-ok]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.aiProfileDelOk;
         const next = deleteAiCustomProfile(id);
@@ -879,21 +950,28 @@ function openAiConfigModal(onSaved) {
             clearAiConfig();
           }
         }
-        refreshProfilesUI();
+        if (!next.length) {
+          openEditorFor(null);
+        } else {
+          renderSheet();
+        }
         showToast('已删除该配置', 'info');
       });
     });
   };
-  bindProfileEvents();
 
-  document.getElementById('modal-close-x').addEventListener('click', closeModal);
-  document.getElementById('modal-cancel').addEventListener('click', closeModal);
+  const bindEditEvents = () => {
+    document.getElementById('modal-close-x')?.addEventListener('click', closeModal);
+    document.getElementById('btn-ai-back')?.addEventListener('click', () => {
+      viewMode = 'list';
+      pendingDeleteId = '';
+      renderSheet();
+    });
 
-  document.getElementById('ai-provider-select').addEventListener('change', e => {
-    const key = e.target.value;
-    const p = AI_PRESETS[key];
-    activeProfileId = '';
-    if (p) {
+    document.getElementById('ai-provider-select')?.addEventListener('change', e => {
+      const key = e.target.value;
+      const p = AI_PRESETS[key];
+      if (!p) return;
       document.getElementById('ai-format-select').value = p.apiFormat || 'openai';
       if (key === 'custom') {
         const curUrl = document.getElementById('ai-base-url').value.trim();
@@ -902,121 +980,146 @@ function openAiConfigModal(onSaved) {
           document.getElementById('ai-base-url').value = '';
           document.getElementById('ai-model').value = '';
         }
-        document.getElementById('ai-base-url').focus();
       } else {
         document.getElementById('ai-base-url').value = p.baseUrl;
         document.getElementById('ai-model').value = p.model;
       }
-    }
-  });
+    });
 
-  document.getElementById('btn-ai-toggle-key')?.addEventListener('click', () => {
-    const inp = document.getElementById('ai-api-key');
-    const btn = document.getElementById('btn-ai-toggle-key');
-    if (!inp || !btn) return;
-    const show = inp.type === 'password';
-    inp.type = show ? 'text' : 'password';
-    btn.innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}" stroke-width="1.75" class="w-4 h-4"></i>`;
-    if (window.lucide) lucide.createIcons();
-  });
+    document.getElementById('btn-ai-clear')?.addEventListener('click', () => {
+      editingProfileId = '';
+      document.getElementById('ai-provider-select').value = 'custom';
+      document.getElementById('ai-format-select').value = 'openai';
+      document.getElementById('ai-base-url').value = '';
+      document.getElementById('ai-model').value = '';
+      document.getElementById('ai-api-key').value = '';
+      if (document.getElementById('ai-profile-name')) document.getElementById('ai-profile-name').value = '';
+      if (document.getElementById('ai-custom-headers')) document.getElementById('ai-custom-headers').value = '';
+      showToast('已重置表单（已保存配置不受影响）', 'info');
+    });
 
-  document.getElementById('btn-ai-fetch-models')?.addEventListener('click', async () => {
-    const btn = document.getElementById('btn-ai-fetch-models');
-    const picker = document.getElementById('ai-models-picker');
-    const msgEl = document.getElementById('ai-test-msg');
-    btn.disabled = true;
-    btn.innerHTML = '<span>拉取中...</span>';
-    try {
-      const models = await fetchAiModels(collectForm());
-      picker.innerHTML = models.slice(0, 60).map(m => `
-        <button type="button" data-pick-model="${escapeHtml(m)}" class="px-2 py-1 rounded-md bg-white border border-slate-200 hover:border-indigo-500 hover:text-indigo-600 font-mono text-[11px] text-slate-700">${escapeHtml(m)}</button>
-      `).join('');
-      picker.classList.remove('hidden');
-      picker.querySelectorAll('[data-pick-model]').forEach(b => {
-        b.addEventListener('click', () => {
-          document.getElementById('ai-model').value = b.dataset.pickModel;
-          picker.classList.add('hidden');
+    document.getElementById('btn-ai-toggle-key')?.addEventListener('click', () => {
+      const inp = document.getElementById('ai-api-key');
+      const btn = document.getElementById('btn-ai-toggle-key');
+      if (!inp || !btn) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}" stroke-width="1.9" class="w-4 h-4"></i>`;
+      if (window.lucide) lucide.createIcons({ nodes: [btn] });
+    });
+
+    document.getElementById('btn-ai-fetch-models')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-ai-fetch-models');
+      const picker = document.getElementById('ai-models-picker');
+      const msgEl = document.getElementById('ai-test-msg');
+      btn.disabled = true;
+      btn.innerHTML = '<span>拉取中...</span>';
+      try {
+        const models = await fetchAiModels(collectForm());
+        picker.innerHTML = models.slice(0, 60).map(m => `
+          <button type="button" data-pick-model="${escapeHtml(m)}" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-indigo-500 hover:text-white font-mono text-[11px] transition">${escapeHtml(m)}</button>
+        `).join('');
+        picker.classList.remove('hidden');
+        picker.querySelectorAll('[data-pick-model]').forEach(b => {
+          b.addEventListener('click', () => {
+            document.getElementById('ai-model').value = b.dataset.pickModel;
+            picker.classList.add('hidden');
+          });
         });
-      });
-      msgEl.className = 'p-2.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-medium';
-      msgEl.textContent = `已拉取 ${models.length} 个模型，点击上方标签即可填入`;
-      msgEl.classList.remove('hidden');
-    } catch (e) {
-      msgEl.className = 'p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium';
-      msgEl.textContent = '拉取模型失败：' + e.message;
-      msgEl.classList.remove('hidden');
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = '<i data-lucide="refresh-cw" stroke-width="1.75" class="w-3 h-3"></i><span>拉取可用模型</span>';
-      if (window.lucide) lucide.createIcons();
-    }
-  });
+        msgEl.className = 'mt-3 px-3.5 py-2.5 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 text-[12.5px] font-medium';
+        msgEl.textContent = `已拉取 ${models.length} 个模型，点选即可填入`;
+        msgEl.classList.remove('hidden');
+      } catch (e) {
+        msgEl.className = 'mt-3 px-3.5 py-2.5 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 text-[12.5px] font-medium';
+        msgEl.textContent = '拉取模型失败：' + e.message;
+        msgEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="refresh-cw" stroke-width="2" class="w-3 h-3"></i><span>拉取模型</span>';
+        if (window.lucide) lucide.createIcons({ nodes: [btn] });
+      }
+    });
 
-  document.getElementById('btn-ai-clear')?.addEventListener('click', () => {
-    resetFormBlank();
-    showToast('已清空当前表单（已保存配置不受影响）', 'info');
-  });
+    document.getElementById('btn-ai-test')?.addEventListener('click', async () => {
+      const msgEl = document.getElementById('ai-test-msg');
+      const btn = document.getElementById('btn-ai-test');
+      const prevCfg = loadAiConfig();
+      try {
+        const form = collectForm();
+        if (form.customHeaders) parseCustomHeaders(form.customHeaders);
+        saveAiConfig(form);
+      } catch (e) {
+        msgEl.className = 'mt-3 px-3.5 py-2.5 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 text-[12.5px] font-medium';
+        msgEl.textContent = e.message;
+        msgEl.classList.remove('hidden');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = '测试中...';
+      msgEl.classList.add('hidden');
+      try {
+        const reply = await callAiChat([{ role: 'user', content: '请只回复 OK 两个字母' }], 0);
+        msgEl.className = 'mt-3 px-3.5 py-2.5 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 text-[12.5px] font-medium';
+        msgEl.textContent = '连接成功：' + reply.slice(0, 40);
+        msgEl.classList.remove('hidden');
+      } catch (e) {
+        saveAiConfig(prevCfg);
+        msgEl.className = 'mt-3 px-3.5 py-2.5 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 text-[12.5px] font-medium';
+        msgEl.textContent = '连接失败：' + e.message;
+        msgEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '测试连接';
+      }
+    });
 
-  document.getElementById('btn-ai-test').addEventListener('click', async () => {
-    const msgEl = document.getElementById('ai-test-msg');
-    const btn = document.getElementById('btn-ai-test');
-    const prevCfg = loadAiConfig();
-    try {
+    document.getElementById('btn-ai-save')?.addEventListener('click', () => {
       const form = collectForm();
-      if (form.customHeaders) parseCustomHeaders(form.customHeaders);
-      saveAiConfig(form);
-    } catch (e) {
-      msgEl.className = 'p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium';
-      msgEl.textContent = e.message;
-      msgEl.classList.remove('hidden');
-      return;
-    }
-    btn.disabled = true;
-    btn.textContent = '连接测试中...';
-    msgEl.classList.add('hidden');
-    try {
-      const reply = await callAiChat([{ role: 'user', content: '请只回复 OK 两个字母' }], 0);
-      msgEl.className = 'p-2.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-medium';
-      msgEl.textContent = '连通成功！模型响应：' + reply.slice(0, 40);
-      msgEl.classList.remove('hidden');
-    } catch (e) {
-      saveAiConfig(prevCfg);
-      msgEl.className = 'p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium';
-      msgEl.textContent = '连接失败：' + e.message;
-      msgEl.classList.remove('hidden');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '测试连通性';
-    }
-  });
+      if (!form.baseUrl.trim() || !form.model.trim()) {
+        showToast('请填写完整的接口地址和模型名称', 'error');
+        return;
+      }
+      try {
+        if (form.customHeaders) parseCustomHeaders(form.customHeaders);
+      } catch (e) {
+        showToast(e.message, 'error');
+        return;
+      }
+      if (!form.apiKey.trim() && !isLocalAiUrl(form.baseUrl) && !form.customHeaders.trim()) {
+        showToast('请填写有效的 API Key（本地 Ollama 可留空）', 'error');
+        return;
+      }
+      const savedProfile = saveAiCustomProfile({ ...form, id: editingProfileId });
+      activeProfileId = savedProfile.id;
+      saveAiConfig({ ...form, profileId: savedProfile.id });
+      closeModal();
+      showToast(`已保存并启用「${isAutoName(savedProfile) ? savedProfile.model : savedProfile.name}」✓`, 'success');
+      render();
+      if (typeof onSaved === 'function') onSaved();
+    });
+  };
 
-  document.getElementById('btn-ai-save').addEventListener('click', () => {
-    const form = collectForm();
-    if (!form.baseUrl.trim() || !form.model.trim()) {
-      showToast('请填写完整的接口地址和模型名称', 'error');
-      return;
+  const renderSheet = () => {
+    const list = typeof loadAiCustomProfiles === 'function' ? loadAiCustomProfiles() : [];
+    const html = (viewMode === 'list' && list.length > 0)
+      ? buildListHtml(list)
+      : buildEditHtml(list.length > 0);
+    const panel = document.getElementById('modal-panel');
+    const root = document.getElementById('modal-root');
+    if (root && !root.classList.contains('hidden') && panel && panel.querySelector('#ai-config-sheet')) {
+      panel.innerHTML = html;
+      if (typeof renderIconsFast === 'function') renderIconsFast(panel);
+      else if (window.lucide) window.lucide.createIcons({ nodes: [panel] });
+    } else {
+      openModal(html);
     }
-    try {
-      if (form.customHeaders) parseCustomHeaders(form.customHeaders);
-    } catch (e) {
-      showToast(e.message, 'error');
-      return;
-    }
-    if (!form.apiKey.trim() && !isLocalAiUrl(form.baseUrl) && !form.customHeaders.trim()) {
-      showToast('请填写有效的 API Key（本地 Ollama 可留空）', 'error');
-      return;
-    }
-    const savedProfile = saveAiCustomProfile({ ...form, id: activeProfileId });
-    activeProfileId = savedProfile.id;
-    saveAiConfig({ ...form, profileId: savedProfile.id });
-    closeModal();
-    showToast(`已保存并启用「${savedProfile.name}」✓`, 'success');
-    render();
-    if (typeof onSaved === 'function') onSaved();
-  });
+    if (viewMode === 'list' && list.length > 0) bindListEvents();
+    else bindEditEvents();
+  };
+
+  renderSheet();
 }
 
-// 本地账号存取
 function getLocalAccounts() {
   try { return JSON.parse(kvGet(LOCAL_ACCOUNTS_KEY) || '{}'); } catch (e) { return {}; }
 }
@@ -1139,13 +1242,13 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
       tab = 'login';
     }
     const tabsHtml = isLoggedIn
-      ? `<div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-           <button type="button" data-auth-tab="profile" class="px-3 py-1.5 rounded-lg ${tab === 'profile' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">当前账号</button>
-           <button type="button" data-auth-tab="cloud" class="px-3 py-1.5 rounded-lg ${tab === 'cloud' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">${adminMode ? '管理与监控' : '云端配置'}</button>
+      ? `<div class="uq-ios-seg">
+           <button type="button" data-auth-tab="profile" class="uq-ios-seg-btn ${tab === 'profile' ? 'active' : ''}">当前账号</button>
+           <button type="button" data-auth-tab="cloud" class="uq-ios-seg-btn ${tab === 'cloud' ? 'active' : ''}">${adminMode ? '管理与监控' : '云端配置'}</button>
          </div>`
-      : `<div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-           <button type="button" data-auth-tab="login" class="px-3 py-1.5 rounded-lg ${tab === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">邮箱登录</button>
-           <button type="button" data-auth-tab="register" class="px-3 py-1.5 rounded-lg ${tab === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">注册账号</button>
+      : `<div class="uq-ios-seg">
+           <button type="button" data-auth-tab="login" class="uq-ios-seg-btn ${tab === 'login' ? 'active' : ''}">邮箱登录</button>
+           <button type="button" data-auth-tab="register" class="uq-ios-seg-btn ${tab === 'register' ? 'active' : ''}">注册账号</button>
          </div>`;
 
     let body = '';
@@ -1156,7 +1259,7 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs text-slate-500">当前登录邮箱</span>
             <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${state.auth.mode === 'cloud' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}">
-              ${state.auth.mode === 'cloud' ? 'Supabase V5 增量云同步' : '本机独立账号缓存'}
+              ${state.auth.mode === 'cloud' ? '云端已同步' : '本机独立账号缓存'}
             </span>
           </div>
           <div class="font-bold text-slate-900 text-base">${escapeHtml(state.auth.email)}</div>
@@ -1211,16 +1314,20 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
         ? `<div class="flex flex-wrap gap-1.5">${savedAccEmails.map(em => `<button type="button" data-pick-email="${escapeHtml(em)}" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-medium border border-indigo-200">${escapeHtml(em)}</button>`).join('')}</div>`
         : '';
       body = `
-        <div class="text-xs px-3 py-2 rounded-xl ${cloudReady ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600'}">
-          ${cloudReady ? '已连接 Supabase 云端：登录/注册将自动按版本增量合并多设备数据。' : '当前为本机多账号模式；如需跨设备同步，点上方「云端配置」填入 Supabase 即可。'}
-        </div>
         ${quickAccHtml}
-        <div class="space-y-3">
-          <input type="email" id="auth-email" placeholder="邮箱地址（如 12345678@qq.com）" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none" />
-          <input type="password" id="auth-password" placeholder="密码（至少 6 位）" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none" />
-          <div id="auth-error-msg" class="hidden text-xs text-rose-600 font-medium"></div>
-          <button type="button" id="btn-auth-submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">${isReg ? '注册并登录' : '登录账号'}</button>
+        <div class="uq-ios-group">
+          <div class="uq-ios-row">
+            <label for="auth-email" class="block text-[12px] text-slate-400">邮箱地址</label>
+            <input type="email" id="auth-email" placeholder="name@example.com" autocomplete="email" class="uq-ios-input" />
+          </div>
+          <div class="uq-ios-row">
+            <label for="auth-password" class="block text-[12px] text-slate-400">密码（至少 6 位）</label>
+            <input type="password" id="auth-password" placeholder="输入密码" autocomplete="${isReg ? 'new-password' : 'current-password'}" class="uq-ios-input" />
+          </div>
         </div>
+        <div id="auth-error-msg" class="hidden px-3 py-2 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 text-[12.5px] font-medium"></div>
+        <button type="button" id="btn-auth-submit" class="uq-ios-btn-primary w-full">${isReg ? '注册并登录' : '登录账号'}</button>
+        <p class="uq-ios-footnote">${cloudReady ? '题库与刷题进度将在多设备间自动云端同步。' : '当前为本机独立账号模式，数据保存在本机。'}</p>
       `;
     } else if (isLoggedIn) {
       const ownCourses = state.courses.filter(c => isCourseOwner(c.id));
@@ -1315,7 +1422,21 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
       `;
     }
 
-    openModal(`<div class="p-6 space-y-4 overflow-y-auto"><div class="flex items-center justify-between gap-2">${tabsHtml}<button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button></div>${body}</div>`);
+    openModal(`
+      <div class="uq-ios-sheet">
+        <div class="uq-ios-header">
+          <div></div>
+          <div class="uq-ios-title">${isLoggedIn ? '账号与同步' : (tab === 'register' ? '注册账号' : '登录 UniQuiz')}</div>
+          <button type="button" id="modal-close-x" class="uq-ios-close-btn" aria-label="关闭">
+            <i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="uq-ios-body space-y-4">
+          ${tabsHtml}
+          ${body}
+        </div>
+      </div>
+    `);
     document.getElementById('modal-close-x').addEventListener('click', closeModal);
     document.querySelectorAll('[data-auth-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.authTab; renderAuthContent(); }));
 

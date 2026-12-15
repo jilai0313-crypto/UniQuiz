@@ -2148,3 +2148,470 @@ html.dark .rich-content .uq-md-num {
   flex: 1;
   min-width: 0;
 }
+
+/* ==================== V7.2.16 Apple HIG Modal & AI Config Sheet ==================== */
+#modal-root {
+  padding-top: max(16px, calc(env(safe-area-inset-top, 0px) + 18px)) !important;
+  padding-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px)) !important;
+}
+#modal-panel {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 34px) !important;
+}
+
+.uq-ios-sheet {
+  background: #f2f2f7;
+  color: #1c1c1e;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 34px);
+  overflow: hidden;
+}
+html.dark .uq-ios-sheet {
+  background: #1c1c1e !important;
+  color: #f2f2f7 !important;
+}
+
+.uq-ios-header {
+  display: grid;
+  grid-template-columns: 72px 1fr 72px;
+  align-items: center;
+  padding: 14px 16px 12px;
+  background: #f2f2f7;
+  border-bottom: 0.5px solid rgba(60, 60, 67, 0.14);
+  flex-shrink: 0;
+}
+html.dark .uq-ios-header {
+  background: #1c1c1e !important;
+  border-bottom-color: rgba(255, 255, 255, 0.1) !important;
+}
+.uq-ios-title {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #1c1c1e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.dark .uq-ios-title {
+  color: #ffffff !important;
+}
+.uq-ios-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(118, 118, 128, 0.14);
+  color: #636366;
+  justify-self: end;
+}
+html.dark .uq-ios-close-btn {
+  background: rgba(118, 118, 128, 0.28) !important;
+  color: #aeaeb2 !important;
+}
+.uq-ios-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #4f46e5;
+  justify-self: start;
+}
+html.dark .uq-ios-back-btn {
+  color: #818cf8 !important;
+}
+
+.uq-ios-body {
+  padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto;
+}
+.uq-ios-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 7px;
+}
+.uq-ios-section-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #6e6e73;
+  letter-spacing: 0.01em;
+}
+html.dark .uq-ios-section-label {
+  color: #8e8e93 !important;
+}
+.uq-ios-link-btn {
+  font-size: 13px;
+  font-weight: 500;
+  color: #4f46e5;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+html.dark .uq-ios-link-btn {
+  color: #818cf8 !important;
+}
+
+.uq-ios-group {
+  background: #ffffff;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 0.5px solid rgba(60, 60, 67, 0.08);
+}
+html.dark .uq-ios-group {
+  background: #2c2c2e !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+.uq-ios-row {
+  position: relative;
+  padding: 12px 14px;
+}
+.uq-ios-row + .uq-ios-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 0;
+  height: 0.5px;
+  background: rgba(60, 60, 67, 0.14);
+}
+html.dark .uq-ios-row + .uq-ios-row::before {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+.uq-ios-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.uq-ios-field-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #1c1c1e;
+  flex-shrink: 0;
+}
+html.dark .uq-ios-field-label {
+  color: #f2f2f7 !important;
+}
+
+.uq-ios-select-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.uq-ios-select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  padding: 4px 20px 4px 4px !important;
+  font-size: 14px !important;
+  color: #636366 !important;
+  text-align: right;
+  text-align-last: right;
+  width: 100%;
+  cursor: pointer;
+}
+html.dark .uq-ios-select {
+  color: #aeaeb2 !important;
+  background: transparent !important;
+}
+html.dark .uq-ios-select option {
+  background: #2c2c2e;
+  color: #f2f2f7;
+}
+.uq-ios-select-chevron {
+  position: absolute;
+  right: 0;
+  pointer-events: none;
+  color: #8e8e93;
+  width: 14px;
+  height: 14px;
+}
+
+.uq-ios-input {
+  width: 100%;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  padding: 4px 0 0 !important;
+  font-size: 14px !important;
+  line-height: 1.45 !important;
+  color: #1c1c1e !important;
+}
+html.dark .uq-ios-sheet input.uq-ios-input,
+html.dark .uq-ios-sheet textarea.uq-ios-input,
+html.dark .uq-ios-input {
+  color: #ffffff !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html.dark .uq-ios-sheet select.uq-ios-select {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.uq-ios-input::placeholder {
+  color: #aeaeb2 !important;
+}
+html.dark .uq-ios-input::placeholder {
+  color: #636366 !important;
+}
+.uq-ios-input-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-size: 13.5px !important;
+  letter-spacing: 0.01em;
+}
+
+.uq-ios-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 1.5px solid #c7c7cc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+html.dark .uq-ios-check {
+  border-color: #48484a;
+}
+.uq-ios-check.active {
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+html.dark .uq-ios-check.active {
+  background: #6366f1;
+  border-color: #6366f1;
+}
+
+.uq-ios-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1.5px 6px;
+  border-radius: 6px;
+  background: rgba(118, 118, 128, 0.12);
+  color: #636366;
+  flex-shrink: 0;
+}
+html.dark .uq-ios-badge {
+  background: rgba(118, 118, 128, 0.28) !important;
+  color: #d1d1d6 !important;
+}
+.uq-ios-badge.active {
+  background: rgba(79, 70, 229, 0.12);
+  color: #4f46e5;
+}
+html.dark .uq-ios-badge.active {
+  background: rgba(99, 102, 241, 0.24) !important;
+  color: #a5b4fc !important;
+}
+
+.uq-ios-footer {
+  padding: 12px 16px 16px;
+  background: #f2f2f7;
+  border-top: 0.5px solid rgba(60, 60, 67, 0.12);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+html.dark .uq-ios-footer {
+  background: #1c1c1e !important;
+  border-top-color: rgba(255, 255, 255, 0.1) !important;
+}
+.uq-ios-btn-primary {
+  height: 44px;
+  border-radius: 12px;
+  background: #4f46e5;
+  color: #ffffff !important;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+}
+html.dark .uq-ios-btn-primary {
+  background: #6366f1 !important;
+}
+.uq-ios-btn-secondary {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: rgba(118, 118, 128, 0.12);
+  color: #1c1c1e !important;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+html.dark .uq-ios-btn-secondary {
+  background: #2c2c2e !important;
+  color: #f2f2f7 !important;
+}
+.uq-ios-footnote {
+  font-size: 12px;
+  color: #8e8e93;
+  text-align: center;
+  line-height: 1.5;
+  padding: 10px 8px 2px;
+}
+
+/* ==================== V7.3.0 Full-App Apple HIG Refinement ==================== */
+/* 1. Native iOS Frosted Glass Top Navigation Bar (prevents scrolled text bleeding behind pills) */
+#global-header {
+  top: 0 !important;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 2px) !important;
+  background-color: rgba(244, 242, 236, 0.86) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+  backdrop-filter: saturate(180%) blur(20px) !important;
+  border-bottom: 0.5px solid rgba(60, 60, 67, 0.1) !important;
+  box-shadow: none !important;
+}
+html.dark #global-header {
+  background-color: rgba(13, 17, 26, 0.84) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+  backdrop-filter: saturate(180%) blur(20px) !important;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+@media (display-mode: standalone) {
+  #global-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 14px) !important;
+  }
+}
+
+/* 2. Apple Health-Style 3-Column Metric Grid on Dashboard */
+.uq-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.uq-stat-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px;
+}
+.uq-stat-cell + .uq-stat-cell::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 4px;
+  bottom: 4px;
+  width: 0.5px;
+  background: rgba(60, 60, 67, 0.14);
+}
+html.dark .uq-stat-cell + .uq-stat-cell::before {
+  background: rgba(255, 255, 255, 0.1);
+}
+.uq-stat-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #8e8e93;
+  letter-spacing: 0.01em;
+}
+.uq-stat-val {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #1c1c1e;
+}
+html.dark .uq-stat-val {
+  color: #ffffff;
+}
+.uq-stat-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: #8e8e93;
+  margin-left: 1px;
+}
+
+/* 3. Apple Segmented Control (Modals) */
+.uq-ios-seg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: rgba(118, 118, 128, 0.12);
+  padding: 2.5px;
+  border-radius: 10px;
+  gap: 2px;
+}
+html.dark .uq-ios-seg {
+  background: rgba(118, 118, 128, 0.24) !important;
+}
+.uq-ios-seg-btn {
+  height: 30px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #636366;
+  transition: all 0.18s ease;
+}
+html.dark .uq-ios-seg-btn {
+  color: #aeaeb2;
+}
+.uq-ios-seg-btn.active {
+  background: #ffffff;
+  color: #1c1c1e;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+html.dark .uq-ios-seg-btn.active {
+  background: #3a3a3c !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* 4. Native Apple Action Sheet Row */
+.uq-action-sheet-btn {
+  width: 100%;
+  padding: 13px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #1c1c1e;
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+html.dark .uq-action-sheet-btn {
+  color: #f2f2f7;
+}
+.uq-action-sheet-btn:active {
+  background: rgba(118, 118, 128, 0.14);
+}
+.uq-action-sheet-btn.danger {
+  color: #e11d48;
+}
+html.dark .uq-action-sheet-btn.danger {
+  color: #fb7185;
+}
