@@ -643,7 +643,7 @@ function goQuestion(delta) {
     saveState();
     render();
     if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false);
-    else if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo(0, 0);
+    else window.scrollTo(0, 0);
   }
 }
 

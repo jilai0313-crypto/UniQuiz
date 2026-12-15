@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
+  "background_color": "#f4f2ec",
+  "theme_color": "#f4f2ec",
   "description": "大学全课程刷题、错题本、艾宾浩斯复习、Retina 演草板、AI 助教与多端增量云同步学习应用",
   "icons": [
     {

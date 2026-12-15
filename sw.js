@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v7.2.11-android-shell-fix';
+const CACHE_NAME = 'uniquiz-pwa-v7.2.13-full-audit';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -83,13 +83,20 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // 云端 API 与大模型 API 请求绝不走静态缓存
+  // 云端 API、自定义中转大模型接口与带鉴权头的请求绝不走静态缓存
   if (
+    req.headers.has('authorization') ||
+    req.headers.has('x-api-key') ||
     url.hostname.includes('supabase.co') ||
     url.hostname.includes('deepseek.com') ||
     url.hostname.includes('siliconflow.cn') ||
     url.hostname.includes('googleapis.com') ||
-    url.pathname.includes('/chat/completions')
+    url.hostname.includes('anthropic.com') ||
+    url.hostname.includes('openai.com') ||
+    url.pathname.includes('/chat/completions') ||
+    url.pathname.includes('/v1/models') ||
+    url.pathname.includes('/v1/messages') ||
+    url.pathname.includes('/generateContent')
   ) {
     return;
   }
@@ -128,7 +135,10 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 跨域静态资源（如按需加载的 Pyodide 运行时）
+  // 跨域静态资源（仅限 Pyodide / 公共静态 CDN，避免误缓存未知 API）
+  if (!/(jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|pyodide)/i.test(url.hostname + url.pathname)) {
+    return;
+  }
   event.respondWith(
     caches.match(req).then(cached => cached || fetch(req).then(res => {
       if (res && (res.ok || res.type === 'opaque')) {

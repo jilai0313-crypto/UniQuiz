@@ -1803,31 +1803,32 @@ button, a, label, [role="button"], .opt-btn, .uq-elim-btn, .mob-nav-btn, .nav-bt
   }
 }
 
-/* ==================== V7.2.11 移动端原生 App-Shell 锁框架构（彻底根治安卓 APK/TWA/WebView 上下导航栏消失与弹出） ==================== */
+/* ==================== V7.2.12 安卓专属 App-Shell 锁框架构（严格隔离 iOS，动态适配三键/手势/隐藏导航栏） ==================== */
 @media (max-width: 639px) {
-  html, body {
-    height: 100% !important;
-    height: 100dvh !important;
+  html.uq-android,
+  html.uq-android body {
+    height: var(--uq-vh, 100%) !important;
+    max-height: var(--uq-vh, 100%) !important;
     min-height: 0 !important;
-    max-height: 100dvh !important;
     overflow: hidden !important;
     overscroll-behavior: none !important;
   }
-  body {
+  html.uq-android body {
     display: flex !important;
     flex-direction: column !important;
     padding-bottom: 0 !important;
   }
-  #global-header {
+  html.uq-android #global-header {
     position: relative !important;
     top: auto !important;
     flex-shrink: 0 !important;
     width: 100% !important;
     z-index: 30 !important;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 2px) !important;
     -webkit-transform: none !important;
     transform: none !important;
   }
-  #app-root {
+  html.uq-android #app-root {
     flex: 1 1 0% !important;
     min-height: 0 !important;
     overflow-y: auto !important;
@@ -1837,7 +1838,7 @@ button, a, label, [role="button"], .opt-btn, .uq-elim-btn, .mob-nav-btn, .nav-bt
     overflow-anchor: none !important;
     padding-bottom: 2.25rem !important;
   }
-  #mobile-bottom-nav {
+  html.uq-android #mobile-bottom-nav {
     position: relative !important;
     left: auto !important;
     right: auto !important;
@@ -1845,7 +1846,7 @@ button, a, label, [role="button"], .opt-btn, .uq-elim-btn, .mob-nav-btn, .nav-bt
     flex-shrink: 0 !important;
     width: 100% !important;
     z-index: 30 !important;
-    padding: 6px 10px max(10px, env(safe-area-inset-bottom, 0px)) 10px !important;
+    padding: 6px 10px max(8px, env(safe-area-inset-bottom, 0px)) 10px !important;
     border-radius: 18px 18px 0 0 !important;
     background-color: #faf8f3 !important;
     -webkit-backdrop-filter: none !important;
@@ -1856,12 +1857,15 @@ button, a, label, [role="button"], .opt-btn, .uq-elim-btn, .mob-nav-btn, .nav-bt
     border-top: 1px solid rgba(15, 23, 42, 0.09) !important;
     box-shadow: 0 -4px 16px -4px rgba(15, 23, 42, 0.07) !important;
   }
-  html.dark #mobile-bottom-nav {
+  html.uq-android.dark #mobile-bottom-nav {
     background-color: #141926 !important;
     border-top-color: rgba(255, 255, 255, 0.1) !important;
     box-shadow: 0 -6px 20px -6px rgba(0, 0, 0, 0.5) !important;
   }
-  #toast-container {
+  html.uq-android.uq-kb-open #mobile-bottom-nav {
+    display: none !important;
+  }
+  html.uq-android #toast-container {
     bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 }

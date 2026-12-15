@@ -717,6 +717,7 @@ function initConceptSelectionLookup() {
     selectionDebounceTimer = setTimeout(checkSelection, 220);
   });
   window.addEventListener('scroll', hideBtn, { passive: true });
+  document.getElementById('app-root')?.addEventListener('scroll', hideBtn, { passive: true });
 
   document.getElementById('uq-selection-lookup-btn')?.addEventListener('click', (e) => {
     e.preventDefault();

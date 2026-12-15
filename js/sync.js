@@ -1428,7 +1428,7 @@ function startSession(questionIds, title, studyMode = false, sessionKey = null, 
     saveState();
     state.activeView = 'practice';
     if (typeof render === 'function') render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
 
@@ -1447,7 +1447,7 @@ function startSession(questionIds, title, studyMode = false, sessionKey = null, 
   saveState();
   state.activeView = 'practice';
   if (typeof render === 'function') render();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function getOptionOrder(q, ansState) {
@@ -1624,7 +1624,7 @@ function startMockExam(courseId, count = 30, minutes = 40, objectiveOnly = true)
   state.activeView = 'practice';
   resumeExamTimerIfNeeded();
   if (typeof render === 'function') render();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // 客观题精确判分；简答题不再“随便填个 1 就判满分”污染正确率！
@@ -1668,5 +1668,5 @@ function finishMockExam() {
   });
   saveState();
   if (typeof render === 'function') render();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
 }

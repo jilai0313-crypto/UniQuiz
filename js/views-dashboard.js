@@ -530,7 +530,7 @@ function bindDashboardEvents() {
       state.activeView = 'practice';
       resumeExamTimerIfNeeded();
       render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   });
 
@@ -846,7 +846,7 @@ function bindDashboardEvents() {
           if (lastClientY < edge) delta = -Math.max(4, Math.round((edge - lastClientY) / 7));
           else if (lastClientY > window.innerHeight - edge) delta = Math.max(4, Math.round((lastClientY - (window.innerHeight - edge)) / 7));
           if (delta !== 0) {
-            window.scrollBy(0, delta);
+            if (typeof scrollAppBy === 'function') scrollAppBy(delta, false); else window.scrollBy(0, delta);
             updatePlaceholderPosition();
           }
           scrollRaf = requestAnimationFrame(autoScrollLoop);
