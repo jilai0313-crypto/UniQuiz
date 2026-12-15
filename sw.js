@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v7.3.1-cn-android';
+const CACHE_NAME = 'uniquiz-pwa-v7.3.2-apple-account';
 const CORE_ASSETS = [
   './',
   './index.html',

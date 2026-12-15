@@ -1300,57 +1300,122 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
     let body = '';
     if (tab === 'profile' && isLoggedIn) {
       const pendingSyncCnt = dirtyBankIds.size + deletedBankIds.size;
+      const dispName = (state.prefs && state.prefs.displayName) ? String(state.prefs.displayName).trim() : '';
+      const avatarChar = (dispName || state.auth.email || 'U').slice(0, 1).toUpperCase();
+      const aiCur = typeof loadAiConfig === 'function' ? loadAiConfig() : { model: '' };
+      const aiSummary = (aiCur && aiCur.model) ? aiCur.model : '未配置';
+      const syncLabel = state.auth.mode === 'cloud'
+        ? (state.lastSyncError ? '同步异常' : (pendingSyncCnt ? `待同步 ${pendingSyncCnt} 项` : '已同步'))
+        : '本机模式';
+      const syncDotColor = state.auth.mode === 'cloud'
+        ? (state.lastSyncError ? '#f43f5e' : (pendingSyncCnt ? '#f59e0b' : '#10b981'))
+        : '#94a3b8';
+
       body = `
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs text-slate-500">当前登录邮箱</span>
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${state.auth.mode === 'cloud' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}">
-              ${state.auth.mode === 'cloud' ? '云端已同步' : '本机独立账号缓存'}
-            </span>
+        <!-- 1. 苹果 ID 风格顶部个人名片卡 -->
+        <div class="uq-ios-group">
+          <div class="uq-ios-row flex items-center gap-3.5 py-3.5">
+            <div style="width:44px;height:44px;min-width:44px;" class="rounded-full bg-indigo-600 text-white font-semibold text-base flex items-center justify-center shrink-0 shadow-sm">
+              ${escapeHtml(avatarChar)}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-[16px] font-semibold truncate">${escapeHtml(dispName || '未设置昵称')}</div>
+              <div class="text-[12.5px] text-slate-400 truncate mt-0.5">${escapeHtml(state.auth.email)}</div>
+            </div>
+            <div class="inline-flex items-center gap-1.5 text-[12px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+              <span style="width:7px;height:7px;border-radius:9999px;background:${syncDotColor};display:inline-block;flex-shrink:0;"></span>
+              <span>${syncLabel}</span>
+            </div>
           </div>
-          <div class="font-bold text-slate-900 text-base">${escapeHtml(state.auth.email)}</div>
-          ${state.syncStatus === 'synced' ? `<div class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">云端已同步 ✓${pendingSyncCnt ? `（待推送变更 ${pendingSyncCnt} 项）` : ''}</div>` : ''}
-          ${state.lastSyncError ? `<div class="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 break-all">最近同步报错：${escapeHtml(state.lastSyncError)}</div>` : ''}
+          ${state.lastSyncError ? `
+            <div class="uq-ios-row text-[12px] text-rose-500 break-all">最近同步报错：${escapeHtml(state.lastSyncError)}</div>
+          ` : ''}
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div class="flex flex-wrap gap-2">
-            ${state.auth.mode === 'cloud'
-              ? `<button type="button" id="btn-sync-now" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">立即同步云端</button>`
-              : (adminMode ? `<button type="button" id="btn-goto-cloud" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">管理与云端配置</button>` : '')}
-            <button type="button" id="btn-open-ai-cfg" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i> AI 助教配置</button>
-          </div>
-          <button type="button" id="btn-logout" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">退出 / 切换账号</button>
+
+        <!-- 2. 常用功能分组 -->
+        <div class="uq-ios-group">
+          <button type="button" id="btn-open-ai-cfg" class="uq-ios-row w-full flex items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="sparkles" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+              <span class="text-[14.5px] font-medium">AI 助教配置</span>
+            </div>
+            <div class="flex items-center gap-1 min-w-0">
+              <span class="text-[13px] text-slate-400 truncate max-w-[140px]">${escapeHtml(aiSummary)}</span>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0"></i>
+            </div>
+          </button>
+          ${state.auth.mode === 'cloud' ? `
+            <button type="button" id="btn-sync-now" class="uq-ios-row w-full flex items-center justify-between gap-3 text-left">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="refresh-cw" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+                <span class="text-[14.5px] font-medium">立即同步云端</span>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0"></i>
+            </button>
+          ` : ''}
         </div>
-        ${hasAiConfig() ? `
-          <label class="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer select-none">
-            <input type="checkbox" id="chk-clear-ai-on-logout" class="rounded text-rose-600" />
-            <span>退出时同时清除本机保存的 AI API Key（公用电脑推荐）</span>
-          </label>
-        ` : ''}
-        <div class="pt-3 border-t border-slate-100 space-y-2">
-          <div class="text-xs font-semibold text-slate-600">显示姓名 / 昵称（将显示在右上角胶囊中）</div>
-          <div class="flex gap-2">
-            <input type="text" id="profile-display-name" maxlength="12" value="${escapeHtml((state.prefs && state.prefs.displayName) || '')}" placeholder="输入姓名或昵称，如：小明" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none" />
-            <button type="button" id="btn-save-display-name" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0">保存姓名</button>
-          </div>
+
+        <!-- 3. 账号与安全（低频设置默认折叠，点开再输入） -->
+        <div class="uq-ios-group">
+          <details>
+            <summary class="uq-ios-row cursor-pointer list-none flex items-center justify-between gap-3 select-none">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="user-pen" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                <span class="text-[14.5px] font-medium">修改显示昵称</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <span class="text-[13px] text-slate-400">${escapeHtml(dispName || '未设置')}</span>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0"></i>
+              </div>
+            </summary>
+            <div class="uq-ios-row flex items-center gap-2">
+              <input type="text" id="profile-display-name" maxlength="12" value="${escapeHtml(dispName)}" placeholder="输入姓名或昵称" class="uq-ios-input flex-1" />
+              <button type="button" id="btn-save-display-name" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[12.5px] font-semibold shrink-0">保存</button>
+            </div>
+          </details>
+
+          <details class="uq-ios-row !p-0">
+            <summary class="px-[14px] py-[12px] cursor-pointer list-none flex items-center justify-between gap-3 select-none">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="key-round" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                <span class="text-[14.5px] font-medium">修改登录密码</span>
+              </div>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0"></i>
+            </summary>
+            <div class="px-[14px] pb-[12px] pt-1 flex items-center gap-2">
+              <input type="password" id="new-pw-input" placeholder="输入新密码（至少 6 位）" class="uq-ios-input flex-1" />
+              <button type="button" id="btn-change-pw" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[12.5px] font-semibold shrink-0">更新</button>
+            </div>
+          </details>
+
+          <details class="uq-ios-row !p-0">
+            <summary class="px-[14px] py-[12px] cursor-pointer list-none flex items-center justify-between gap-3 select-none">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="smartphone" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                <span class="text-[14.5px] font-medium">添加到手机桌面</span>
+              </div>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0"></i>
+            </summary>
+            <div class="px-[14px] pb-[12px] pt-1 text-[12px] text-slate-500 dark:text-slate-400 leading-relaxed space-y-1.5">
+              <div><strong>iPhone / iPad：</strong>Safari「分享 → 添加到主屏幕」或安装 <a href="./UniQuiz.mobileconfig" class="text-indigo-600 dark:text-indigo-400 font-semibold underline">桌面描述文件</a>。</div>
+              <div><strong>安卓手机：</strong>直接安装独立版 APK，或在浏览器菜单选择「添加到主屏幕」。</div>
+            </div>
+          </details>
         </div>
-        ${adminMode ? `
-          <div class="pt-1">
-            <button type="button" id="btn-enter-admin-panel" class="w-full py-2 px-3.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold flex items-center justify-center gap-1.5">
-              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> 打开管理员监控与云端配置
+
+        <!-- 4. 独立底部危险操作卡 -->
+        <div class="space-y-2">
+          <div class="uq-ios-group">
+            <button type="button" id="btn-logout" class="uq-ios-row w-full text-center text-[15px] font-medium text-rose-600 dark:text-rose-400">
+              退出登录
             </button>
           </div>
-        ` : ''}
-        <div class="pt-3 border-t border-slate-100 space-y-2">
-          <div class="text-xs font-semibold text-slate-600">修改当前账号密码</div>
-          <div class="flex gap-2">
-            <input type="password" id="new-pw-input" placeholder="输入新密码（至少 6 位）" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none" />
-            <button type="button" id="btn-change-pw" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0">更新密码</button>
-          </div>
-        </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed space-y-1.5">
-          <div><strong>iPhone / iPad 全屏安装：</strong>用 Safari「分享 → 添加到主屏幕」或直接下载 <a href="./UniQuiz.mobileconfig" class="text-indigo-600 underline font-semibold">iOS 桌面描述文件</a>。</div>
-          <div><strong>安卓（vivo / 小米等）无角标安装：</strong>推荐使用 Chrome / Firefox / Via 添加到主屏幕，或通过 PWABuilder 打包成独立 APK 安装以彻底去掉浏览器角标。</div>
+          ${hasAiConfig() ? `
+            <label class="flex items-center justify-center gap-1.5 text-[11.5px] text-slate-400 cursor-pointer select-none pt-0.5">
+              <input type="checkbox" id="chk-clear-ai-on-logout" class="rounded text-rose-600" />
+              <span>退出时同时清除本机保存的 AI 密钥</span>
+            </label>
+          ` : ''}
         </div>
       `;
     } else if (tab === 'login' || tab === 'register') {
