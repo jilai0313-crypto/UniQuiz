@@ -2078,3 +2078,73 @@ button, a, label, [role="button"], .opt-btn, .uq-elim-btn, .mob-nav-btn, .nav-bt
     bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+/* ==================== V7.2.14 AI 助教与解析紧凑 Markdown 排版（消除空行过大与裸符号） ==================== */
+.rich-content .uq-md-p {
+  margin: 0;
+  line-height: 1.65;
+}
+.rich-content .uq-md-p + .uq-md-p {
+  margin-top: 4px;
+}
+.rich-content .uq-md-gap {
+  height: 6px;
+}
+.rich-content .uq-md-h {
+  font-weight: 700;
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: #1e293b;
+  margin: 12px 0 4px;
+}
+.rich-content .uq-md-h:first-child {
+  margin-top: 0;
+}
+html.dark .rich-content .uq-md-h {
+  color: #f1f5f9 !important;
+}
+.rich-content .uq-md-hr {
+  height: 1px;
+  background: rgba(148, 163, 184, 0.25);
+  margin: 10px 0;
+}
+html.dark .rich-content .uq-md-hr {
+  background: rgba(148, 163, 184, 0.2);
+}
+.rich-content .uq-md-quote {
+  margin: 7px 0;
+  padding: 6px 10px;
+  border-left: 3px solid rgba(99, 102, 241, 0.65);
+  background: rgba(99, 102, 241, 0.06);
+  border-radius: 0 8px 8px 0;
+  color: #3730a3;
+  font-weight: 500;
+  line-height: 1.6;
+}
+html.dark .rich-content .uq-md-quote {
+  border-left-color: rgba(129, 140, 248, 0.75);
+  background: rgba(99, 102, 241, 0.14);
+  color: #e0e7ff !important;
+}
+.rich-content .uq-md-li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 3px 0;
+  line-height: 1.62;
+}
+.rich-content .uq-md-dot,
+.rich-content .uq-md-num {
+  flex-shrink: 0;
+  color: #6366f1;
+  font-weight: 700;
+  min-width: 14px;
+}
+html.dark .rich-content .uq-md-dot,
+html.dark .rich-content .uq-md-num {
+  color: #a5b4fc !important;
+}
+.rich-content .uq-md-li-body {
+  flex: 1;
+  min-width: 0;
+}

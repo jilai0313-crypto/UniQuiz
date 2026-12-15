@@ -4,6 +4,12 @@
 const AI_PROFILES_KEY = 'uniquiz_ai_custom_profiles_v1';
 
 const AI_PRESETS = {
+  custom: {
+    label: '自定义 API / 中转站（默认）',
+    apiFormat: 'openai',
+    baseUrl: '',
+    model: ''
+  },
   deepseek: {
     label: 'DeepSeek 官方',
     apiFormat: 'openai',
@@ -39,12 +45,6 @@ const AI_PRESETS = {
     apiFormat: 'openai',
     baseUrl: 'https://openrouter.ai/api/v1',
     model: 'deepseek/deepseek-chat'
-  },
-  custom: {
-    label: '自定义 API（支持任意中转/协议/请求头）',
-    apiFormat: 'openai',
-    baseUrl: '',
-    model: ''
   }
 };
 
@@ -58,23 +58,75 @@ function loadAiCustomProfiles() {
   }
 }
 
+function formatAiProfileDefaultName(profile) {
+  const model = String(profile.model || '').trim();
+  let host = '';
+  try {
+    const raw = String(profile.baseUrl || '').trim().replace(/#$/, '');
+    if (raw) host = new URL(raw).hostname.replace(/^www\./i, '');
+  } catch (_) {}
+  if (model && host) return `${model} · ${host}`.slice(0, 42);
+  return (model || host || '自定义接口').slice(0, 42);
+}
+
+function maskAiKeyPreview(key) {
+  const s = String(key || '').trim();
+  if (!s) return '无密钥';
+  if (s.length <= 10) return s.slice(0, 3) + '···';
+  return s.slice(0, 5) + '···' + s.slice(-4);
+}
+
 function saveAiCustomProfile(profile) {
   const list = loadAiCustomProfiles();
-  const id = profile.id || ('cp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  const rawBase = String(profile.baseUrl || '').trim();
+  const cleanBase = rawBase.endsWith('#') ? rawBase : rawBase.replace(/\/+$/, '');
+  const cleanModel = String(profile.model || '').trim();
+  const cleanFmt = profile.apiFormat || 'openai';
+  const cleanProvider = profile.provider || 'custom';
+  const cleanKey = String(profile.apiKey || '').trim();
+  const cleanHeaders = String(profile.customHeaders || '').trim();
+
+  // 优先按 id 匹配；若换了模型或地址则作为新方案保留旧方案，若同地址+同模型+同协议则原地更新避免重复
+  let matchIdx = -1;
+  if (profile.id) {
+    const byId = list.findIndex(x => x.id === profile.id);
+    if (byId >= 0) {
+      const ex = list[byId];
+      if (ex.baseUrl === cleanBase && ex.model === cleanModel && (ex.apiFormat || 'openai') === cleanFmt) {
+        matchIdx = byId;
+      }
+    }
+  }
+  if (matchIdx < 0) {
+    matchIdx = list.findIndex(x =>
+      x.baseUrl === cleanBase &&
+      x.model === cleanModel &&
+      (x.apiFormat || 'openai') === cleanFmt
+    );
+  }
+
+  const existing = matchIdx >= 0 ? list[matchIdx] : null;
+  const id = (existing && existing.id) || ('aip_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+  const explicitName = String(profile.name || '').trim();
+  const name = (explicitName || (existing && existing.name) || formatAiProfileDefaultName({ baseUrl: cleanBase, model: cleanModel })).slice(0, 42);
+
   const clean = {
     id,
-    name: String(profile.name || '自定义接口').trim().slice(0, 32),
-    provider: profile.provider || 'custom',
-    apiFormat: profile.apiFormat || 'openai',
-    baseUrl: String(profile.baseUrl || '').trim(),
-    model: String(profile.model || '').trim(),
-    apiKey: String(profile.apiKey || '').trim(),
-    customHeaders: String(profile.customHeaders || '').trim()
+    name,
+    provider: cleanProvider,
+    apiFormat: cleanFmt,
+    baseUrl: cleanBase,
+    model: cleanModel,
+    apiKey: cleanKey,
+    customHeaders: cleanHeaders,
+    updatedAt: Date.now()
   };
-  const idx = list.findIndex(x => x.id === id);
-  if (idx >= 0) list[idx] = clean;
-  else list.unshift(clean);
-  try { localStorage.setItem(AI_PROFILES_KEY, JSON.stringify(list.slice(0, 20))); } catch (e) {}
+
+  if (matchIdx >= 0) {
+    list.splice(matchIdx, 1);
+  }
+  list.unshift(clean);
+  try { localStorage.setItem(AI_PROFILES_KEY, JSON.stringify(list.slice(0, 30))); } catch (e) {}
   return clean;
 }
 
@@ -120,11 +172,11 @@ function loadAiConfig() {
     }
   } catch (e) {}
   return {
-    provider: 'deepseek',
+    provider: 'custom',
     apiFormat: 'openai',
-    baseUrl: AI_PRESETS.deepseek.baseUrl,
+    baseUrl: '',
     apiKey: '',
-    model: AI_PRESETS.deepseek.model,
+    model: '',
     customHeaders: '',
     profileId: ''
   };
@@ -283,7 +335,7 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
     }
     const body = {
       contents,
-      generationConfig: { temperature }
+      generationConfig: { temperature, maxOutputTokens: 8192 }
     };
     if (sysText) body.systemInstruction = { parts: [{ text: sysText }] };
 
@@ -325,6 +377,17 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
           } catch (_) {}
         }
       }
+      if (buffer.trim().startsWith('data:')) {
+        const tailPayload = buffer.trim().slice(5).trim();
+        if (tailPayload && tailPayload !== '[DONE]') {
+          try {
+            const parsed = JSON.parse(tailPayload);
+            const parts = parsed.candidates && parsed.candidates[0] && parsed.candidates[0].content && parsed.candidates[0].content.parts;
+            const delta = Array.isArray(parts) ? parts.map(p => p.text || '').join('') : '';
+            if (delta) { fullText += delta; onChunk(fullText); }
+          } catch (_) {}
+        }
+      }
       if (!fullText) throw new Error('Gemini 流式返回内容为空');
       return fullText;
     }
@@ -356,7 +419,7 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
     if (cfg.apiKey && !headers['x-api-key']) headers['x-api-key'] = cfg.apiKey;
     const body = {
       model: cfg.model,
-      max_tokens: 4096,
+      max_tokens: 8192,
       temperature,
       messages: antMsgs,
       ...(sysText ? { system: sysText } : {}),
@@ -395,6 +458,16 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
           } catch (_) {}
         }
       }
+      if (buffer.trim().startsWith('data:')) {
+        const tailPayload = buffer.trim().slice(5).trim();
+        if (tailPayload && tailPayload !== '[DONE]') {
+          try {
+            const parsed = JSON.parse(tailPayload);
+            const delta = parsed.delta && parsed.delta.text;
+            if (delta) { fullText += delta; onChunk(fullText); }
+          } catch (_) {}
+        }
+      }
       if (!fullText) throw new Error('Claude 流式返回内容为空');
       return fullText;
     }
@@ -421,21 +494,34 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
     headers['Authorization'] = `Bearer ${cfg.apiKey}`;
   }
 
-  const res = await fetch(endpoint, {
+  const oaiPayload = {
+    model: cfg.model,
+    messages,
+    temperature,
+    max_tokens: 8192,
+    ...(wantStream ? { stream: true } : {})
+  };
+  let res = await fetch(endpoint, {
     method: 'POST',
     headers,
-    body: JSON.stringify({
-      model: cfg.model,
-      messages,
-      temperature,
-      ...(wantStream ? { stream: true } : {})
-    })
+    body: JSON.stringify(oaiPayload)
   });
 
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    const msg = (data.error && (data.error.message || data.error)) || data.message || `HTTP ${res.status}`;
-    throw new Error(String(msg));
+    const msg = String((data.error && (data.error.message || data.error)) || data.message || `HTTP ${res.status}`);
+    // 兼容少数老模型不支持 max_tokens: 8192 的情况，自动降级去掉该字段重试一次
+    if (res.status === 400 && /max_tokens|max_completion_tokens|token/i.test(msg)) {
+      delete oaiPayload.max_tokens;
+      res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(oaiPayload) });
+      if (!res.ok) {
+        const data2 = await res.json().catch(() => ({}));
+        const msg2 = (data2.error && (data2.error.message || data2.error)) || data2.message || `HTTP ${res.status}`;
+        throw new Error(String(msg2));
+      }
+    } else {
+      throw new Error(msg);
+    }
   }
 
   const contentType = (res.headers.get('content-type') || '').toLowerCase();
@@ -462,6 +548,16 @@ async function callAiChat(messages, temperature = 0.2, onChunk = null) {
             fullText += delta;
             onChunk(fullText);
           }
+        } catch (_) {}
+      }
+    }
+    if (buffer.trim().startsWith('data:')) {
+      const tailPayload = buffer.trim().slice(5).trim();
+      if (tailPayload && tailPayload !== '[DONE]') {
+        try {
+          const parsed = JSON.parse(tailPayload);
+          const delta = parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content;
+          if (delta) { fullText += delta; onChunk(fullText); }
         } catch (_) {}
       }
     }
@@ -523,9 +619,9 @@ function extractJsonObjectFromText(raw) {
   throw new Error('AI 返回的内容未能解析为合法 JSON 对象');
 }
 
-const DEFAULT_TUTOR_STYLE_RULE = `请用零基础也能立刻听懂的简洁中文（数学公式用 $...$ 包裹），严禁「用陌生术语解释陌生术语」：
-1. 核心概念（带大白话）：一针见血指出考点；凡提到专业名词（如不可变对象、哈希值、滑动窗口等），必须在旁边用括号补一句生活类比或直接列出具体清单；
-2. 踩坑分析：针对「我的作答」分析为什么容易选错（或干扰项错在哪）；
+const DEFAULT_TUTOR_STYLE_RULE = `请用零基础也能立刻听懂的中文把这道题彻底讲透（数学公式用 $...$ 包裹，代码/符号用反引号包裹，不要输出多余的 --- 分割线或大段空行），严禁「用陌生术语解释陌生术语」：
+1. 核心概念（带大白话）：讲清本题考点；凡提到专业名词，必须在旁边用括号补一句生活类比或直接列出具体清单；
+2. 逐项拆解与踩坑分析：结合「我的作答」讲清为什么错/为什么对，并把其余干扰项逐一说明；
 3. 考场秒杀口诀：给出一句极简、好记的判断规则。`;
 
 function buildTutorPromptForQuestion(q, ans) {

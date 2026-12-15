@@ -613,25 +613,90 @@ function openQuestionModal(existing) {
 // AI 助教配置弹窗（支持多组自定义 API 方案、多协议、拉取模型与自定义请求头）
 function openAiConfigModal(onSaved) {
   const cur = loadAiConfig();
+  // 自动将当前正在使用的有效配置纳入本地已保存配置库，避免老用户首次升级丢失原有配置
+  if (cur.baseUrl && cur.model && (cur.apiKey || isLocalAiUrl(cur.baseUrl) || cur.customHeaders)) {
+    const ensured = saveAiCustomProfile({
+      id: cur.profileId || '',
+      provider: cur.provider,
+      apiFormat: cur.apiFormat,
+      baseUrl: cur.baseUrl,
+      model: cur.model,
+      apiKey: cur.apiKey,
+      customHeaders: cur.customHeaders
+    });
+    if (cur.profileId !== ensured.id) {
+      cur.profileId = ensured.id;
+      saveAiConfig(cur);
+    }
+  }
   const profiles = typeof loadAiCustomProfiles === 'function' ? loadAiCustomProfiles() : [];
   const isCustomInit = cur.provider === 'custom' || Boolean(cur.customHeaders) || cur.apiFormat !== 'openai';
+  let activeProfileId = cur.profileId || '';
+  let pendingDeleteId = '';
+
+  const fmtTag = (fmt) => {
+    if (fmt === 'anthropic') return 'Claude';
+    if (fmt === 'gemini') return 'Gemini';
+    return 'OpenAI';
+  };
+
+  const shortHost = (url) => {
+    try {
+      return new URL(String(url || '').replace(/#$/, '')).hostname.replace(/^www\./i, '');
+    } catch (_) {
+      return String(url || '').slice(0, 24);
+    }
+  };
 
   const renderProfilesBar = (list, activeId) => {
-    if (!list.length) return '';
+    if (!list.length) {
+      return `
+        <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2.5 text-[11px] text-slate-500">
+          暂无已保存配置。填写下方信息并点击「保存配置」后，会自动留存在此处方便随时一键切换，仅由你手动删除。
+        </div>
+      `;
+    }
     return `
-      <div class="space-y-1.5">
-        <div class="text-[11px] font-semibold text-slate-500">已保存的自定义 API 方案（点选秒切）</div>
-        <div class="flex flex-wrap gap-1.5">
-          ${list.map(pr => `
-            <div class="inline-flex items-center rounded-lg border ${activeId === pr.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'} text-[11px] font-medium overflow-hidden">
-              <button type="button" data-ai-profile-load="${escapeHtml(pr.id)}" class="px-2.5 py-1 hover:opacity-85">${escapeHtml(pr.name)}</button>
-              <button type="button" data-ai-profile-del="${escapeHtml(pr.id)}" title="删除该方案" class="px-1.5 py-1 border-l ${activeId === pr.id ? 'border-white/25 hover:bg-white/15' : 'border-slate-200 hover:bg-rose-50 hover:text-rose-600'}">×</button>
-            </div>
-          `).join('')}
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-[11px] font-semibold text-slate-600">已保存的配置（${list.length} 个 · 点选即切换，仅手动删除）</div>
+          <button type="button" id="btn-ai-new-blank" class="text-[11px] font-semibold text-indigo-600 hover:underline shrink-0">+ 新增空白配置</button>
+        </div>
+        <div class="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+          ${list.map(pr => {
+            const isAct = activeId === pr.id;
+            const isConfirmDel = pendingDeleteId === pr.id;
+            const host = shortHost(pr.baseUrl);
+            const maskedKey = typeof maskAiKeyPreview === 'function' ? maskAiKeyPreview(pr.apiKey) : (pr.apiKey ? '已存密钥' : '无密钥');
+            return `
+              <div class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition ${isAct ? 'border-indigo-500 bg-indigo-50/70' : 'border-slate-200 bg-slate-50/70 hover:border-indigo-300'}">
+                <button type="button" data-ai-profile-load="${escapeHtml(pr.id)}" class="flex-1 min-w-0 text-left">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-semibold text-xs text-slate-800 truncate">${escapeHtml(pr.name || pr.model)}</span>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold shrink-0 ${isAct ? 'bg-indigo-600 text-white' : 'bg-slate-200/80 text-slate-600'}">${fmtTag(pr.apiFormat)}</span>
+                    ${isAct ? '<span class="text-[10px] font-semibold text-indigo-600 shrink-0">当前使用</span>' : ''}
+                  </div>
+                  <div class="text-[10px] text-slate-500 font-mono truncate mt-0.5">${escapeHtml(pr.model)} · ${escapeHtml(host)} · ${escapeHtml(maskedKey)}</div>
+                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${isConfirmDel ? `
+                    <button type="button" data-ai-profile-del-ok="${escapeHtml(pr.id)}" class="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-semibold">确认删</button>
+                    <button type="button" data-ai-profile-del-cancel="${escapeHtml(pr.id)}" class="px-1.5 py-1 rounded-lg bg-slate-200 text-slate-600 text-[10px]">取消</button>
+                  ` : `
+                    <button type="button" data-ai-profile-del="${escapeHtml(pr.id)}" title="删除该配置" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                      <i data-lucide="trash-2" stroke-width="1.75" class="w-3.5 h-3.5"></i>
+                    </button>
+                  `}
+                </div>
+              </div>
+            `;
+          }).join('')}
         </div>
       </div>
     `;
   };
+
+  const activeProfileObj = profiles.find(x => x.id === activeProfileId);
 
   openModal(`
     <div class="p-5 sm:p-6 space-y-4 overflow-y-auto max-h-[86dvh]">
@@ -643,12 +708,17 @@ function openAiConfigModal(onSaved) {
         <button type="button" id="modal-close-x" class="text-slate-400 hover:text-slate-600 shrink-0"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div class="ai-privacy-box p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-900 leading-relaxed">
-        <strong>隐私说明：</strong>API Key 与自定义方案仅保存在本机浏览器，前端直连你填写的接口，不上传至任何第三方服务器。
+        <strong>隐私与持久化：</strong>每次保存的接口、模型与 API Key 都会自动留存在本机配置库中，换模型直接点选秒切，不会覆盖旧配置，除非你主动删除。
       </div>
 
-      <div id="ai-profiles-wrap">${renderProfilesBar(profiles, cur.profileId)}</div>
+      <div id="ai-profiles-wrap">${renderProfilesBar(profiles, activeProfileId)}</div>
 
       <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">配置备注名（可选，留空自动按「模型 · 域名」命名）</label>
+          <input type="text" id="ai-profile-name" value="${escapeHtml(activeProfileObj ? activeProfileObj.name : '')}" placeholder="如：Claude 主力 / DeepSeek 便宜备用" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">服务商预设</label>
@@ -681,7 +751,7 @@ function openAiConfigModal(onSaved) {
               <i data-lucide="refresh-cw" stroke-width="1.75" class="w-3 h-3"></i><span>拉取可用模型</span>
             </button>
           </div>
-          <input type="text" id="ai-model" value="${escapeHtml(cur.model)}" placeholder="如 gpt-4o-mini / deepseek-chat / gemini-2.5-flash" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+          <input type="text" id="ai-model" value="${escapeHtml(cur.model)}" placeholder="如 claude-sonnet-4 / deepseek-chat / gemini-2.5-flash" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
           <div id="ai-models-picker" class="hidden mt-2 p-2 rounded-xl bg-slate-50 border border-slate-200 max-h-32 overflow-y-auto flex flex-wrap gap-1.5"></div>
         </div>
 
@@ -696,16 +766,9 @@ function openAiConfigModal(onSaved) {
         </div>
 
         <details class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2" ${isCustomInit && cur.customHeaders ? 'open' : ''}>
-          <summary class="cursor-pointer font-semibold text-slate-600 select-none">高级自定义（自定义请求头 / 存为常用方案）</summary>
-          <div class="pt-2.5 space-y-2.5">
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">自定义请求头 JSON（可选，适合中转站/OpenRouter）</label>
-              <textarea id="ai-custom-headers" rows="2" placeholder='{"HTTP-Referer":"https://quiz.656206.xyz","X-Title":"UniQuiz"}' class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-mono text-[11px]">${escapeHtml(cur.customHeaders || '')}</textarea>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <input type="text" id="ai-profile-name" placeholder="给当前配置起个名字（如：我的中转站）" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
-              <button type="button" id="btn-ai-save-profile" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold shrink-0">+ 存为方案</button>
-            </div>
+          <summary class="cursor-pointer font-semibold text-slate-600 select-none">高级自定义请求头（可选，适合 OpenRouter / 特殊中转站）</summary>
+          <div class="pt-2.5">
+            <textarea id="ai-custom-headers" rows="2" placeholder='{"HTTP-Referer":"https://quiz.656206.xyz","X-Title":"UniQuiz"}' class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-mono text-[11px]">${escapeHtml(cur.customHeaders || '')}</textarea>
           </div>
         </details>
 
@@ -715,19 +778,18 @@ function openAiConfigModal(onSaved) {
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
         <div class="flex gap-1.5">
           <button type="button" id="btn-ai-test" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">测试连通性</button>
-          ${cur.apiKey ? `<button type="button" id="btn-ai-clear" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-medium">清除密钥</button>` : ''}
+          <button type="button" id="btn-ai-clear" title="仅清空当前输入框，不删除已保存配置" class="px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100 text-xs font-medium">清空表单</button>
         </div>
         <div class="flex gap-2">
           <button type="button" id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">取消</button>
-          <button type="button" id="btn-ai-save" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">保存配置</button>
+          <button type="button" id="btn-ai-save" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">保存并启用</button>
         </div>
       </div>
     </div>
   `);
 
-  let activeProfileId = cur.profileId || '';
-
   const collectForm = () => ({
+    name: (document.getElementById('ai-profile-name')?.value || '').trim(),
     provider: document.getElementById('ai-provider-select').value,
     apiFormat: document.getElementById('ai-format-select').value,
     baseUrl: document.getElementById('ai-base-url').value,
@@ -737,15 +799,45 @@ function openAiConfigModal(onSaved) {
     profileId: activeProfileId
   });
 
+  const refreshProfilesUI = () => {
+    const wrap = document.getElementById('ai-profiles-wrap');
+    if (!wrap) return;
+    wrap.innerHTML = renderProfilesBar(loadAiCustomProfiles(), activeProfileId);
+    if (window.lucide) lucide.createIcons({ nodes: [wrap] });
+    bindProfileEvents();
+  };
+
+  const resetFormBlank = () => {
+    activeProfileId = '';
+    pendingDeleteId = '';
+    const nameEl = document.getElementById('ai-profile-name');
+    if (nameEl) nameEl.value = '';
+    document.getElementById('ai-provider-select').value = 'custom';
+    document.getElementById('ai-format-select').value = 'openai';
+    document.getElementById('ai-base-url').value = '';
+    document.getElementById('ai-model').value = '';
+    document.getElementById('ai-api-key').value = '';
+    if (document.getElementById('ai-custom-headers')) document.getElementById('ai-custom-headers').value = '';
+    refreshProfilesUI();
+    document.getElementById('ai-base-url').focus();
+  };
+
   const bindProfileEvents = () => {
     const wrap = document.getElementById('ai-profiles-wrap');
     if (!wrap) return;
+    wrap.querySelector('#btn-ai-new-blank')?.addEventListener('click', () => {
+      resetFormBlank();
+      showToast('已切换为空白表单，填完保存后会新增一条配置', 'info');
+    });
     wrap.querySelectorAll('[data-ai-profile-load]').forEach(btn => {
       btn.addEventListener('click', () => {
         const list = loadAiCustomProfiles();
         const found = list.find(x => x.id === btn.dataset.aiProfileLoad);
         if (!found) return;
         activeProfileId = found.id;
+        pendingDeleteId = '';
+        const nameEl = document.getElementById('ai-profile-name');
+        if (nameEl) nameEl.value = found.name || '';
         document.getElementById('ai-provider-select').value = found.provider || 'custom';
         document.getElementById('ai-format-select').value = found.apiFormat || 'openai';
         document.getElementById('ai-base-url').value = found.baseUrl || '';
@@ -754,19 +846,41 @@ function openAiConfigModal(onSaved) {
         if (document.getElementById('ai-custom-headers')) {
           document.getElementById('ai-custom-headers').value = found.customHeaders || '';
         }
-        wrap.innerHTML = renderProfilesBar(list, activeProfileId);
-        bindProfileEvents();
-        showToast(`已切换到「${found.name}」`, 'info');
+        // 点选即刻生效为当前配置，同时保留在列表里
+        saveAiConfig({ ...found, profileId: found.id });
+        refreshProfilesUI();
+        showToast(`已切换并启用「${found.name || found.model}」`, 'success');
       });
     });
     wrap.querySelectorAll('[data-ai-profile-del]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const id = btn.dataset.aiProfileDel;
+        pendingDeleteId = btn.dataset.aiProfileDel;
+        refreshProfilesUI();
+      });
+    });
+    wrap.querySelectorAll('[data-ai-profile-del-cancel]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pendingDeleteId = '';
+        refreshProfilesUI();
+      });
+    });
+    wrap.querySelectorAll('[data-ai-profile-del-ok]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.aiProfileDelOk;
         const next = deleteAiCustomProfile(id);
-        if (activeProfileId === id) activeProfileId = '';
-        wrap.innerHTML = renderProfilesBar(next, activeProfileId);
-        bindProfileEvents();
-        showToast('已删除该自定义方案', 'info');
+        pendingDeleteId = '';
+        if (activeProfileId === id) {
+          activeProfileId = '';
+          if (next.length) {
+            const first = next[0];
+            activeProfileId = first.id;
+            saveAiConfig({ ...first, profileId: first.id });
+          } else {
+            clearAiConfig();
+          }
+        }
+        refreshProfilesUI();
+        showToast('已删除该配置', 'info');
       });
     });
   };
@@ -838,38 +952,15 @@ function openAiConfigModal(onSaved) {
     }
   });
 
-  document.getElementById('btn-ai-save-profile')?.addEventListener('click', () => {
-    const form = collectForm();
-    const nameInput = document.getElementById('ai-profile-name');
-    const name = (nameInput?.value || '').trim() || form.model || '自定义接口';
-    if (!form.baseUrl || !form.model) {
-      showToast('请先填写接口地址和模型名称', 'error');
-      return;
-    }
-    const saved = saveAiCustomProfile({ ...form, id: '', name });
-    activeProfileId = saved.id;
-    if (nameInput) nameInput.value = '';
-    const wrap = document.getElementById('ai-profiles-wrap');
-    if (wrap) {
-      wrap.innerHTML = renderProfilesBar(loadAiCustomProfiles(), activeProfileId);
-      bindProfileEvents();
-    }
-    showToast(`已存为自定义方案「${saved.name}」`, 'success');
+  document.getElementById('btn-ai-clear')?.addEventListener('click', () => {
+    resetFormBlank();
+    showToast('已清空当前表单（已保存配置不受影响）', 'info');
   });
-
-  const clrBtn = document.getElementById('btn-ai-clear');
-  if (clrBtn) {
-    clrBtn.addEventListener('click', () => {
-      saveAiConfig({ provider: 'deepseek', apiFormat: 'openai', baseUrl: AI_PRESETS.deepseek.baseUrl, apiKey: '', model: AI_PRESETS.deepseek.model, customHeaders: '', profileId: '' });
-      closeModal();
-      showToast('已清除本机 AI 密钥', 'info');
-      render();
-    });
-  }
 
   document.getElementById('btn-ai-test').addEventListener('click', async () => {
     const msgEl = document.getElementById('ai-test-msg');
     const btn = document.getElementById('btn-ai-test');
+    const prevCfg = loadAiConfig();
     try {
       const form = collectForm();
       if (form.customHeaders) parseCustomHeaders(form.customHeaders);
@@ -889,6 +980,7 @@ function openAiConfigModal(onSaved) {
       msgEl.textContent = '连通成功！模型响应：' + reply.slice(0, 40);
       msgEl.classList.remove('hidden');
     } catch (e) {
+      saveAiConfig(prevCfg);
       msgEl.className = 'p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium';
       msgEl.textContent = '连接失败：' + e.message;
       msgEl.classList.remove('hidden');
@@ -910,13 +1002,15 @@ function openAiConfigModal(onSaved) {
       showToast(e.message, 'error');
       return;
     }
-    const saved = saveAiConfig(form);
-    if (!saved.apiKey && !isLocalAiUrl(saved.baseUrl) && !saved.customHeaders) {
+    if (!form.apiKey.trim() && !isLocalAiUrl(form.baseUrl) && !form.customHeaders.trim()) {
       showToast('请填写有效的 API Key（本地 Ollama 可留空）', 'error');
       return;
     }
+    const savedProfile = saveAiCustomProfile({ ...form, id: activeProfileId });
+    activeProfileId = savedProfile.id;
+    saveAiConfig({ ...form, profileId: savedProfile.id });
     closeModal();
-    showToast('AI 助教配置已保存在本机 ✓', 'success');
+    showToast(`已保存并启用「${savedProfile.name}」✓`, 'success');
     render();
     if (typeof onSaved === 'function') onSaved();
   });

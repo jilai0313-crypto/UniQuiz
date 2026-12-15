@@ -122,13 +122,14 @@ function sanitizeImageUrl(rawUrl) {
  */
 function renderRichText(text, highlightNegatives = false, blankReplacer = null) {
   if (!text) return '';
-  let s = String(text);
+  let s = String(text).replace(/\r\n?/g, '\n').trim();
+  if (!s) return '';
 
   const codeBlocks = [];
-  s = s.replace(/```(\w*)\r?\n([\s\S]*?)```/g, (_, lang, code) => {
+  s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
     const idx = codeBlocks.length;
     codeBlocks.push(`<pre><code>${escapeHtml(code.trimEnd())}</code></pre>`);
-    return `@@UQ_CB_${idx}@@`;
+    return `\n@@UQ_CB_${idx}@@\n`;
   });
 
   const inlineCodes = [];
@@ -139,16 +140,14 @@ function renderRichText(text, highlightNegatives = false, blankReplacer = null) 
   });
 
   const displayMaths = [];
-  // 同时保护 $$...$$ 与 \[...\] 多行块级公式，防止后续 \n -> <br> 拆断定界符导致 KaTeX 渲染失败
   s = s.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, (_, m1, m2) => {
     const math = (m1 !== undefined ? m1 : m2).trim();
     const idx = displayMaths.length;
     displayMaths.push(`$$${escapeHtml(math)}$$`);
-    return `@@UQ_DM_${idx}@@`;
+    return `\n@@UQ_DM_${idx}@@\n`;
   });
 
   const inlineMaths = [];
-  // 同时保护 $...$ 与 \(...\) 行内公式
   s = s.replace(/\\\(([\s\S]+?)\\\)|\$(?!\$)((?:\\\$|[^$\n])+?)\$/g, (_, m1, m2) => {
     const math = (m1 !== undefined ? m1 : m2).trim();
     const idx = inlineMaths.length;
@@ -166,20 +165,104 @@ function renderRichText(text, highlightNegatives = false, blankReplacer = null) 
     });
   }
 
-  s = escapeHtml(s);
-  s = s.replace(/\*\*(?!\s)([^*\n]+?)(?<!\s)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>');
-  if (highlightNegatives) {
-    s = s.replace(/(错误的是|不正确的是|说法不正确|描述错误|不可能|不属于|不能正确|不是有效|无法|不能够)/g, '<span class="neg-kw">$1</span>');
-  }
-  s = s.replace(/(^|\r?\n)&gt;\s?([^\r\n]+)/g, '$1<span class="block my-1.5 pl-3 border-l-2 border-indigo-400/70 text-indigo-700 dark:text-indigo-200 font-medium">$2</span>');
-  s = s.replace(/\r?\n/g, '<br>');
+  const formatInline = (line) => {
+    let out = escapeHtml(line);
+    out = out.replace(/\*\*(?!\s)([^*\n]+?)(?<!\s)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>');
+    if (highlightNegatives) {
+      out = out.replace(/(错误的是|不正确的是|说法不正确|描述错误|不可能|不属于|不能正确|不是有效|无法|不能够)/g, '<span class="neg-kw">$1</span>');
+    }
+    return out;
+  };
 
-  s = s.replace(/@@UQ_BL_(\d+)@@/g, (_, i) => blankInputs[Number(i)]);
-  s = s.replace(/@@UQ_IM_(\d+)@@/g, (_, i) => inlineMaths[Number(i)]);
-  s = s.replace(/@@UQ_DM_(\d+)@@/g, (_, i) => displayMaths[Number(i)]);
-  s = s.replace(/@@UQ_IC_(\d+)@@/g, (_, i) => inlineCodes[Number(i)]);
-  s = s.replace(/@@UQ_CB_(\d+)@@/g, (_, i) => codeBlocks[Number(i)]);
-  return s;
+  const hasMultilineOrBlock = /\n|^\s*(?:#{1,4}\s+|(?:-{3,}|_{3,}|\*{3,})\s*$|>\s?|[-*•]\s+)/m.test(s);
+
+  let html = '';
+  if (!hasMultilineOrBlock) {
+    html = formatInline(s);
+  } else {
+    const rawLines = s.split('\n');
+    const tokens = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      const trimmed = rawLines[i].trim();
+      if (!trimmed) {
+        if (tokens.length && tokens[tokens.length - 1].type !== 'blank') {
+          tokens.push({ type: 'blank' });
+        }
+        continue;
+      }
+      if (/^@@UQ_(?:CB|DM)_\d+@@$/.test(trimmed)) {
+        tokens.push({ type: 'block_placeholder', raw: trimmed });
+        continue;
+      }
+      if (/^(?:-{3,}|_{3,}|\*{3,})$/.test(trimmed)) {
+        tokens.push({ type: 'hr' });
+        continue;
+      }
+      const hMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+      if (hMatch) {
+        tokens.push({ type: 'heading', text: hMatch[1].replace(/\s*#+\s*$/, '') });
+        continue;
+      }
+      const qMatch = trimmed.match(/^>\s?(.*)$/);
+      if (qMatch) {
+        if (tokens.length && tokens[tokens.length - 1].type === 'quote') {
+          tokens[tokens.length - 1].lines.push(qMatch[1]);
+        } else {
+          tokens.push({ type: 'quote', lines: [qMatch[1]] });
+        }
+        continue;
+      }
+      const liMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+      if (liMatch) {
+        tokens.push({ type: 'li', text: liMatch[1] });
+        continue;
+      }
+      const olMatch = trimmed.match(/^(\d+)[.、]\s+(.+)$/);
+      if (olMatch && trimmed.length > 4) {
+        tokens.push({ type: 'ol', num: olMatch[1], text: olMatch[2] });
+        continue;
+      }
+      tokens.push({ type: 'p', text: trimmed });
+    }
+
+    const parts = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tk = tokens[i];
+      if (tk.type === 'blank') {
+        const prev = tokens[i - 1];
+        const next = tokens[i + 1];
+        if (!prev || !next) continue;
+        if (prev.type === 'p' && next.type === 'p') {
+          parts.push('<div class="uq-md-gap"></div>');
+        }
+        continue;
+      }
+      if (tk.type === 'hr') {
+        if (parts.length && i < tokens.length - 1) parts.push('<div class="uq-md-hr"></div>');
+      } else if (tk.type === 'heading') {
+        parts.push(`<div class="uq-md-h">${formatInline(tk.text)}</div>`);
+      } else if (tk.type === 'quote') {
+        const inner = tk.lines.filter(Boolean).map(l => formatInline(l)).join('<br>');
+        if (inner) parts.push(`<div class="uq-md-quote">${inner}</div>`);
+      } else if (tk.type === 'li') {
+        parts.push(`<div class="uq-md-li"><span class="uq-md-dot">•</span><span class="uq-md-li-body">${formatInline(tk.text)}</span></div>`);
+      } else if (tk.type === 'ol') {
+        parts.push(`<div class="uq-md-li"><span class="uq-md-num">${escapeHtml(tk.num)}.</span><span class="uq-md-li-body">${formatInline(tk.text)}</span></div>`);
+      } else if (tk.type === 'block_placeholder') {
+        parts.push(tk.raw);
+      } else {
+        parts.push(`<div class="uq-md-p">${formatInline(tk.text)}</div>`);
+      }
+    }
+    html = parts.join('');
+  }
+
+  html = html.replace(/@@UQ_BL_(\d+)@@/g, (_, i) => blankInputs[Number(i)]);
+  html = html.replace(/@@UQ_IM_(\d+)@@/g, (_, i) => inlineMaths[Number(i)]);
+  html = html.replace(/@@UQ_DM_(\d+)@@/g, (_, i) => displayMaths[Number(i)]);
+  html = html.replace(/@@UQ_IC_(\d+)@@/g, (_, i) => inlineCodes[Number(i)]);
+  html = html.replace(/@@UQ_CB_(\d+)@@/g, (_, i) => codeBlocks[Number(i)]);
+  return html;
 }
 
 function renderMathIn(el) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v7.2.13-full-audit';
+const CACHE_NAME = 'uniquiz-pwa-v7.2.15-ai-profiles';
 const CORE_ASSETS = [
   './',
   './index.html',
