@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v7.2.8-android-pro';
+const CACHE_NAME = 'uniquiz-pwa-v7.2.10-android-nav-fix';
 const CORE_ASSETS = [
   './',
   './index.html',

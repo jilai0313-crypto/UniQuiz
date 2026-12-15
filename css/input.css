@@ -251,7 +251,7 @@ html.dark .ios-top-shield {
 }
 /* Gemini 同款无模糊锐利渐隐顶栏：彻底消除顶栏底边线、.bg-white 透底与 iOS 顶部 1px 亚像素缝隙 */
 #global-header {
-  top: -1px !important;
+  top: 0 !important;
   padding-top: calc(env(safe-area-inset-top, 0px) + 1px) !important;
   background-color: transparent !important;
   background-image: linear-gradient(to bottom, #f8fafc 0%, rgba(248, 250, 252, 0.94) 74%, rgba(248, 250, 252, 0) 100%) !important;
@@ -298,19 +298,32 @@ html.dark #global-header {
     right: 0 !important;
     bottom: 0 !important;
     width: 100% !important;
-    padding: 6px 10px max(8px, env(safe-area-inset-bottom, 0px)) 10px !important;
-    border-radius: 22px 22px 0 0 !important;
-    background-color: rgba(255, 255, 255, 0.92) !important;
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
-    border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
-    box-shadow: 0 -6px 24px -6px rgba(15, 23, 42, 0.08) !important;
-    -webkit-transform: translate3d(0, 0, 0) !important;
-    transform: translate3d(0, 0, 0) !important;
-    will-change: transform;
+    padding: 6px 10px max(10px, env(safe-area-inset-bottom, 0px)) 10px !important;
+    border-radius: 20px 20px 0 0 !important;
+    background-color: #faf8f3 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-top: 1px solid rgba(15, 23, 42, 0.09) !important;
+    box-shadow: 0 -4px 18px -4px rgba(15, 23, 42, 0.08) !important;
+    -webkit-transform: none !important;
+    transform: none !important;
+    will-change: auto !important;
+  }
+  /* 仅 iOS Safari/WebKit 启用液态毛玻璃与 translate3d 锁底，绝不污染安卓 Chromium/WebView 合成层 */
+  @supports (-webkit-touch-callout: none) {
+    #mobile-bottom-nav {
+      background-color: rgba(250, 248, 243, 0.92) !important;
+      -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+      backdrop-filter: saturate(180%) blur(18px) !important;
+      -webkit-transform: translate3d(0, 0, 0) !important;
+      transform: translate3d(0, 0, 0) !important;
+    }
+    html.dark #mobile-bottom-nav {
+      background-color: rgba(18, 22, 32, 0.92) !important;
+    }
   }
   html.dark #mobile-bottom-nav {
-    background-color: rgba(15, 20, 34, 0.92) !important;
+    background-color: #141926 !important;
     border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
     box-shadow: 0 -8px 28px -6px rgba(0, 0, 0, 0.55) !important;
   }

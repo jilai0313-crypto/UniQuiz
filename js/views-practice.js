@@ -616,14 +616,27 @@ function goQuestion(delta) {
   if (typeof flushPendingSave === 'function') flushPendingSave();
   const nextIdx = state.session.index + delta;
   if (nextIdx >= 0 && nextIdx < state.session.queue.length) {
+    const prevY = window.scrollY;
+    const oldCard = document.getElementById('question-swipe-card');
+    const oldCardTop = oldCard ? (oldCard.getBoundingClientRect().top + prevY) : 0;
     state.session.index = nextIdx;
     state.session.slideDir = delta > 0 ? 'next' : 'prev';
     questionShownAt = Date.now();
     lastPracticeRenderAt = Date.now();
     saveState();
-    if (window.scrollY > 4) window.scrollTo(0, 0);
     render();
-    if (window.scrollY > 4) window.scrollTo(0, 0);
+    const newCard = document.getElementById('question-swipe-card');
+    const newCardTop = newCard ? (newCard.getBoundingClientRect().top + window.scrollY) : oldCardTop;
+    const headerEl = document.getElementById('global-header');
+    const headerH = (headerEl && !headerEl.classList.contains('hidden')) ? headerEl.getBoundingClientRect().height : 0;
+    const idealCardY = Math.max(0, Math.round(newCardTop - headerH - 10));
+    // 关键：如果用户把页面稍微往下滑了（藏掉顶栏或在题卡舒适区刷题），切题时保持当前滚动位置，不再硬扯回页面顶部 0px！
+    // 只有之前往下滑得很深（例如看完了长解析），才回到新题卡顶部。
+    const targetY = prevY > idealCardY + 48 ? idealCardY : prevY;
+    if (Math.abs(window.scrollY - targetY) > 2) window.scrollTo(0, targetY);
+    requestAnimationFrame(() => {
+      if (Math.abs(window.scrollY - targetY) > 2) window.scrollTo(0, targetY);
+    });
   }
 }
 
