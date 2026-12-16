@@ -1,4 +1,4 @@
-const CACHE_NAME = 'axiom-pwa-v7.4.2-claude-eyecare';
+const CACHE_NAME = 'axiom-pwa-v7.4.3-classic-eyecare';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -116,7 +116,7 @@ function applyTheme() {
   const isDark = mode === 'dark' || (mode === 'system' && darkMediaQuery && darkMediaQuery.matches);
   document.documentElement.classList.toggle('dark', Boolean(isDark));
   const meta = document.getElementById('meta-theme-color');
-  if (meta) meta.setAttribute('content', isDark ? '#191816' : '#f3efe6');
+  if (meta) meta.setAttribute('content', isDark ? '#0d111a' : '#f4f2ec');
   const nativeBridge = window.AxiomNative || window.UniQuizNative;
   if (nativeBridge && typeof nativeBridge.setTheme === 'function') { try { nativeBridge.setTheme(Boolean(isDark)); } catch (_) {} }
 

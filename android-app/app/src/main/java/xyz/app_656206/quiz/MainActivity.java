@@ -78,14 +78,14 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
-        rootContainer.setBackgroundColor(Color.parseColor("#F3EFE6"));
+        rootContainer.setBackgroundColor(Color.parseColor("#F4F2EC"));
 
         webView = new WebView(this);
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
-        webView.setBackgroundColor(Color.parseColor("#F3EFE6"));
+        webView.setBackgroundColor(Color.parseColor("#F4F2EC"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         rootContainer.addView(webView);
         setContentView(rootContainer);
@@ -130,7 +130,7 @@ public class MainActivity extends AppCompatActivity {
 
         String ua = ws.getUserAgentString();
         if (ua != null && !ua.contains("AxiomNative")) {
-            ws.setUserAgentString(ua + " AxiomNative/7.4.1");
+            ws.setUserAgentString(ua + " AxiomNative/7.4.3");
         }
 
         CookieManager cm = CookieManager.getInstance();
@@ -226,8 +226,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyNativeTheme(boolean isDark) {
         runOnUiThread(() -> {
-            int bg = Color.parseColor(isDark ? "#191816" : "#F3EFE6");
-            int nav = Color.parseColor(isDark ? "#22201D" : "#FAF7F0");
+            int bg = Color.parseColor(isDark ? "#0D111A" : "#F4F2EC");
+            int nav = Color.parseColor(isDark ? "#141926" : "#FAF8F3");
             if (rootContainer != null) rootContainer.setBackgroundColor(bg);
             if (webView != null) webView.setBackgroundColor(bg);
             getWindow().setStatusBarColor(bg);
