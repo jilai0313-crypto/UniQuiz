@@ -116,7 +116,7 @@ function renderWelcomeGate() {
           <i data-lucide="graduation-cap" class="w-7 h-7"></i>
         </div>
         <div class="space-y-2">
-          <h1 class="text-2xl font-bold tracking-tight text-slate-900">UniQuiz · 大学智能刷题空间 <span class="text-sm font-semibold text-indigo-600">Pro</span></h1>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900">Axiom · 大学智能刷题空间</h1>
           <p class="text-sm text-slate-500 leading-relaxed">多端自动同步、断网离线秒开；支持班级共享题库、手写演草板与 AI 错因解析。</p>
         </div>
         <div class="grid grid-cols-3 gap-2 text-left">

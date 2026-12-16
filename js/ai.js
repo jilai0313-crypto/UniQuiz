@@ -149,7 +149,7 @@ function parseCustomHeaders(raw) {
       return out;
     }
   } catch (_) {
-    throw new Error('自定义请求头必须是合法的 JSON 对象，例如 {"X-Title":"UniQuiz"}');
+    throw new Error('自定义请求头必须是合法的 JSON 对象，例如 {"X-Title":"Axiom"}');
   }
   return {};
 }

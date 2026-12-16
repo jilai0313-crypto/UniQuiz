@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uniquiz-pwa-v7.3.3-scroll-lock-hig';
+const CACHE_NAME = 'axiom-pwa-v7.4.1-claude-eyecare';
 const CORE_ASSETS = [
   './',
   './index.html',

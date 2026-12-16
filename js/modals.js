@@ -28,6 +28,27 @@ function _popOverlayHistoryIfNeeded() {
   }
 }
 
+if (typeof window !== 'undefined') {
+  window.AxiomHandleBack = window.UniQuizHandleBack = () => {
+    const modalRoot = document.getElementById('modal-root');
+    if (modalRoot && !modalRoot.classList.contains('hidden')) {
+      closeModal(true);
+      return true;
+    }
+    const sheetRoot = document.getElementById('sheet-root');
+    if (sheetRoot && !sheetRoot.classList.contains('hidden') && typeof closeCourseTypeSheet === 'function') {
+      closeCourseTypeSheet();
+      return true;
+    }
+    const conceptRoot = document.getElementById('concept-drawer-root');
+    if (conceptRoot && !conceptRoot.classList.contains('hidden') && typeof closeConceptDrawer === 'function') {
+      closeConceptDrawer();
+      return true;
+    }
+    return false;
+  };
+}
+
 if (typeof window !== 'undefined' && !window._uqBackHandlerBound) {
   window._uqBackHandlerBound = true;
   window.addEventListener('popstate', () => {
@@ -243,7 +264,7 @@ function openTemplateModal() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'UniQuiz_示例题库模板.json';
+    a.download = 'Axiom_示例题库模板.json';
     a.click();
     URL.revokeObjectURL(url);
     showToast('已下载示例模板 .json', 'success');
@@ -1269,7 +1290,7 @@ function openAuthModal(defaultTab = 'login') {
   const renderAuthContent = () => {
     const cloudReady = hasCloudConfig();
     const sqlSnippet = `-- =====================================================================
--- UniQuiz V5 云端三表架构升级脚本（个人私有库 + 班级/分享码共享库 + 独立进度）
+-- Axiom 云端三表架构升级脚本（个人私有库 + 班级/分享码共享库 + 独立进度）
 -- 使用方法：打开 Supabase 后台 -> SQL Editor -> New query -> 全选粘贴 -> Run
 -- =====================================================================
 
@@ -1548,7 +1569,7 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
               <span class="uq-ios-section-label">管理员监控</span>
               <span class="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
                 <span style="width:7px;height:7px;border-radius:9999px;background:${isOnline ? '#10b981' : '#f59e0b'};display:inline-block;"></span>
-                <span>${isOnline ? '在线 · ' + (state.cloudSchema || 'v5').toUpperCase() : '离线模式'}</span>
+                <span>${isOnline ? '云端在线' : '离线模式'}</span>
               </span>
             </div>
             <div class="uq-ios-group">
@@ -1608,7 +1629,7 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
                 <i data-lucide="download-cloud" class="w-4 h-4 text-slate-400 shrink-0"></i>
               </button>
               <button type="button" id="btn-copy-sql" class="uq-ios-row w-full flex items-center justify-between gap-3 text-left">
-                <span class="text-[14px] font-medium">复制 V5 建表 SQL</span>
+                <span class="text-[14px] font-medium">复制云端建表 SQL</span>
                 <i data-lucide="code-2" class="w-4 h-4 text-slate-400 shrink-0"></i>
               </button>
             </div>
@@ -1660,7 +1681,7 @@ grant execute on function public.subscribe_by_code(text) to authenticated;`;
       <div class="uq-ios-sheet">
         <div class="uq-ios-header">
           <div></div>
-          <div class="uq-ios-title">${isLoggedIn ? '账号与同步' : (tab === 'register' ? '注册账号' : '登录 UniQuiz')}</div>
+          <div class="uq-ios-title">${isLoggedIn ? '账号与同步' : (tab === 'register' ? '注册账号' : '登录 Axiom')}</div>
           <button type="button" id="modal-close-x" class="uq-ios-close-btn" aria-label="关闭">
             <i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i>
           </button>

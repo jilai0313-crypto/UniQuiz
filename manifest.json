@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "UniQuiz Pro · 大学全课程智能刷题库",
-  "short_name": "UniQuiz",
+  "name": "Axiom · 大学全课程智能刷题空间",
+  "short_name": "Axiom",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f4f2ec",
-  "theme_color": "#f4f2ec",
+  "background_color": "#f3efe6",
+  "theme_color": "#f3efe6",
   "description": "大学全课程刷题、错题本、艾宾浩斯复习、Retina 演草板、AI 助教与多端增量云同步学习应用",
   "icons": [
     {

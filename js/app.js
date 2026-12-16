@@ -938,7 +938,7 @@ function bindBankEvents() {
     document.getElementById('btn-export-json')?.addEventListener('click', () => {
       const blob = new Blob([JSON.stringify({ version: 5, exportedAt: new Date().toISOString(), ...buildSyncPayload() }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = `uniquiz_backup_${todayKey(0)}.json`; a.click(); URL.revokeObjectURL(url);
+      const a = document.createElement('a'); a.href = url; a.download = `axiom_backup_${todayKey(0)}.json`; a.click(); URL.revokeObjectURL(url);
       showToast('已导出完整备份 JSON', 'success');
     });
 

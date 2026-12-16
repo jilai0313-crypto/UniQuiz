@@ -1,0 +1,71 @@
+name: Build Axiom Native Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-android-apk.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Prepare App Icons from PWA Assets
+        run: |
+          mkdir -p android-app/app/src/main/res/mipmap-xxxhdpi
+          if [ -f icon-192.png ]; then
+            cp icon-192.png android-app/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+            cp icon-192.png android-app/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+          elif [ -f apple-touch-icon.png ]; then
+            cp apple-touch-icon.png android-app/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+            cp apple-touch-icon.png android-app/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+          fi
+
+      - name: Prepare Release Keystore
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android-app/axiom-release.jks
+          else
+            keytool -genkeypair -v \
+              -keystore android-app/axiom-release.jks \
+              -storepass axiom2026 \
+              -alias axiom \
+              -keypass axiom2026 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Axiom, OU=App, O=Axiom, L=CN, ST=CN, C=CN"
+          fi
+
+      - name: Build Release APK
+        working-directory: android-app
+        env:
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS || 'axiom2026' }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'axiom' }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS || 'axiom2026' }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Copy & Rename APK
+        run: |
+          cp android-app/app/build/outputs/apk/release/app-release.apk Axiom-Android-Native.apk
+          ls -lh Axiom-Android-Native.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Axiom-Android-Native-APK
+          path: Axiom-Android-Native.apk
+          retention-days: 30

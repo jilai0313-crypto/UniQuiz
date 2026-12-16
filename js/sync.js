@@ -116,7 +116,9 @@ function applyTheme() {
   const isDark = mode === 'dark' || (mode === 'system' && darkMediaQuery && darkMediaQuery.matches);
   document.documentElement.classList.toggle('dark', Boolean(isDark));
   const meta = document.getElementById('meta-theme-color');
-  if (meta) meta.setAttribute('content', isDark ? '#0d111a' : '#f4f2ec');
+  if (meta) meta.setAttribute('content', isDark ? '#191816' : '#f3efe6');
+  const nativeBridge = window.AxiomNative || window.UniQuizNative;
+  if (nativeBridge && typeof nativeBridge.setTheme === 'function') { try { nativeBridge.setTheme(Boolean(isDark)); } catch (_) {} }
 
   const btn = document.getElementById('btn-theme-toggle');
   if (btn) {
@@ -1037,7 +1039,7 @@ async function subscribeByShareCode(rawCode) {
       msg = txt;
     }
     if (txt.includes('Could not find the function') || (txt.includes('subscribe_by_code') && txt.includes('schema cache'))) {
-      throw new Error('云端尚未升级 V5 共享函数，请先在「云端配置」复制 V5 升级 SQL 到 Supabase 执行');
+      throw new Error('云端尚未升级共享函数，请先在「云端配置」复制云端建表 SQL 并执行');
     }
     throw new Error(msg ? `加入失败 (${res.status})：${msg}` : `加入失败 (${res.status})`);
   }

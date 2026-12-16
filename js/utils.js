@@ -51,7 +51,7 @@ const SAMPLE_TEMPLATE_BUNDLE = {
       source: '格式示例',
       type: 'single_choice',
       module: 'choice',
-      stem: '在 UniQuiz V5 中，如何将新课程题库一键同步到你的 iPhone、iPad、安卓手机和电脑？',
+      stem: '在 Axiom 中，如何将新课程题库一键同步到你的 iPhone、iPad、安卓手机和电脑？',
       options: [
         '必须手动把文件传到每台设备',
         '在任意一台已登录设备的「题库 → JSON 导入」上传 .json 文件或用「AI 智能导题」即可自动云同步',
@@ -71,7 +71,7 @@ const SAMPLE_TEMPLATE_BUNDLE = {
       source: '格式示例',
       type: 'short_answer',
       module: 'other',
-      stem: '简述 UniQuiz V5 共享题库与个人进度的隔离机制。',
+      stem: '简述 Axiom 共享题库与个人进度的隔离机制。',
       options: [],
       answer: ['题库内容按课程独立存储在 course_banks 表中（创建者可凭分享码或班级码共享，同学只读订阅并可克隆为私有副本）；每个人的刷题记录、错题本和个人笔记完全私有，保存在各自设备本地缓存与个人进度表中。'],
       keyPoints: ['题库按课独立存储、支持分享码/班级码只读订阅与按版本增量拉取', '个人刷题记录、错题本、笔记完全私有且本地离线可用'],
@@ -533,7 +533,7 @@ function extractPythonCodeFromQuestion(q) {
   if (m) return sanitizePythonCode(m[1].trim());
   const lines = (q.stem || '').split('\n').slice(1).filter(l => l.trim());
   if (lines.length) return sanitizePythonCode(lines.join('\n'));
-  return '# 在这里输入或修改 Python 代码实跑验证\nprint("Hello UniQuiz!")';
+  return '# 在这里输入或修改 Python 代码实跑验证\nprint("Hello Axiom!")';
 }
 
 const PY_WORKER_FALLBACK_SRC = `
@@ -677,7 +677,7 @@ function extractCodeFromQuestion(q, lang) {
   });
   if (lines.length) return lines.join('\n');
   return lang === 'c'
-    ? '#include <stdio.h>\nint main() {\n    printf("Hello UniQuiz!\\n");\n    return 0;\n}'
+    ? '#include <stdio.h>\nint main() {\n    printf("Hello Axiom!\\n");\n    return 0;\n}'
     : extractPythonCodeFromQuestion(q);
 }
 
