@@ -2514,12 +2514,12 @@ html.dark {
 
 /* 左上角高级极简学士帽图标按钮（无文字、38x38 与右侧功能球等高对称） */
 .brand-cap-btn {
-  width: 38px !important;
-  height: 38px !important;
-  min-width: 38px !important;
-  max-width: 38px !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  max-width: 44px !important;
   padding: 0 !important;
-  border-radius: 9999px !important;
+  border-radius: 14px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -2544,8 +2544,8 @@ html.dark .brand-cap-btn {
   box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.45), inset 0 0.5px 0 rgba(255, 255, 255, 0.08) !important;
 }
 .brand-cap-svg {
-  width: 20px !important;
-  height: 20px !important;
+  width: 28px !important;
+  height: 28px !important;
   display: block !important;
 }
 
