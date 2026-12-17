@@ -1,4 +1,4 @@
-const CACHE_NAME = 'axiom-pwa-v7.6.2-silky-native';
+const CACHE_NAME = 'axiom-pwa-v7.6.3-silky-native';
 const CORE_ASSETS = [
   './',
   './index.html',

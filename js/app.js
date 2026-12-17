@@ -1438,10 +1438,12 @@ function render() {
     if (lockH) root.style.minHeight = lockH + 'px';
     root.innerHTML = renderPractice();
     bindPracticeEvents();
+    const renderTouchSeq = window.__uqUserTouchSeq || 0;
     if (lockH) {
       requestAnimationFrame(() => {
         root.style.minHeight = '';
-        if (!window.__uqPendingSolutionScroll) {
+        const userMoved = window.__uqUserTouchActive || (window.__uqUserTouchSeq || 0) !== renderTouchSeq || (Date.now() - (window.__uqLastUserScrollAt || 0) < 280);
+        if (!window.__uqPendingSolutionScroll && !userMoved) {
           const curY = typeof getAppScrollTop === 'function' ? getAppScrollTop() : window.scrollY;
           if (Math.abs(curY - prevScrollY) > 2) {
             if (typeof setAppScrollTop === 'function') setAppScrollTop(prevScrollY, false);
@@ -1469,7 +1471,8 @@ function render() {
     const curQ = curQid ? state.questions.find(item => item.id === curQid) : null;
     annotateConceptsInElement(root, curQ ? curQ.courseId : null);
   }
-  if (state.activeView === 'practice' && !state.session.slideDir && !window.__uqPendingSolutionScroll) {
+  const userScrollingNow = window.__uqUserTouchActive || (Date.now() - (window.__uqLastUserScrollAt || 0) < 280);
+  if (state.activeView === 'practice' && !state.session.slideDir && !window.__uqPendingSolutionScroll && !userScrollingNow) {
     const curY = typeof getAppScrollTop === 'function' ? getAppScrollTop() : window.scrollY;
     if (Math.abs(curY - prevScrollY) > 2) {
       if (typeof setAppScrollTop === 'function') setAppScrollTop(prevScrollY, false);
@@ -1479,11 +1482,38 @@ function render() {
   state.session.slideDir = '';
 }
 
-// ==================== iPadOS 妙控键盘输入滚动防抖保护 ====================
+// ==================== V7.6.3 全局用户手势/滚动追踪（禁止代码抢占惯性滚动） ====================
+(function setupUserTouchScrollTracker() {
+  if (typeof window === 'undefined' || window.__uqTouchTrackerBound) return;
+  window.__uqTouchTrackerBound = true;
+  window.__uqUserTouchActive = false;
+  window.__uqUserTouchSeq = 0;
+  window.__uqLastUserScrollAt = 0;
+  window.addEventListener('touchstart', () => {
+    window.__uqUserTouchActive = true;
+    window.__uqUserTouchSeq += 1;
+  }, { passive: true, capture: true });
+  window.addEventListener('touchmove', () => {
+    window.__uqUserTouchActive = true;
+    window.__uqLastUserScrollAt = Date.now();
+  }, { passive: true, capture: true });
+  const onTouchRelease = () => {
+    window.__uqUserTouchActive = false;
+    window.__uqLastUserScrollAt = Date.now();
+  };
+  window.addEventListener('touchend', onTouchRelease, { passive: true, capture: true });
+  window.addEventListener('touchcancel', onTouchRelease, { passive: true, capture: true });
+  window.addEventListener('wheel', () => {
+    window.__uqLastUserScrollAt = Date.now();
+  }, { passive: true, capture: true });
+})();
+
+// ==================== iPadOS 妙控键盘输入滚动防抖保护（严格限定 iPad，绝不干扰 iPhone 惯性滚动） ====================
 (function setupIpadKeyboardScrollGuard() {
-  const isAppleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (!isAppleTouch) return;
+  const isIPhone = /iPhone|iPod/.test(navigator.userAgent);
+  const isIpad = !isIPhone && (/iPad/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  if (!isIpad) return;
 
   let lockedScrollY = null;
   let activeField = null;

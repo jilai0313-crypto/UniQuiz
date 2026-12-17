@@ -411,7 +411,7 @@ html.dark .course-card-floating {
 @keyframes cardSlideInPrev { from { opacity: 0.45; transform: translate3d(-38%, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 .slide-next { animation: cardSlideInNext 0.24s cubic-bezier(0.22, 1, 0.36, 1) both !important; }
 .slide-prev { animation: cardSlideInPrev 0.24s cubic-bezier(0.22, 1, 0.36, 1) both !important; }
-#question-swipe-card { will-change: transform, opacity; touch-action: pan-y; }
+#question-swipe-card { touch-action: pan-y; }
 
 #dash-tool-dock { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 #dash-tool-slider {

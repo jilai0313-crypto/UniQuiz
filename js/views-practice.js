@@ -571,10 +571,13 @@ function renderPractice() {
 }
 
 function scrollToSolutionPanel() {
+  const startTouchSeq = window.__uqUserTouchSeq || 0;
   window.__uqPendingSolutionScroll = true;
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       window.__uqPendingSolutionScroll = false;
+      // 如果用户手指已经开始自己滑动，绝不抢回滚动条
+      if (window.__uqUserTouchActive || (window.__uqUserTouchSeq || 0) !== startTouchSeq) return;
       const el = document.getElementById('solution-panel');
       if (!el) return;
       if (typeof isAppShellScrollActive === 'function' && isAppShellScrollActive()) {
@@ -605,9 +608,11 @@ function scrollToSolutionPanel() {
       const visibleH = Math.max(240, visibleBottom - headerBottom);
       const needScroll = rect.bottom > visibleBottom - 16 || rect.top > headerBottom + visibleH * 0.52;
       if (needScroll) {
+        const curY = window.scrollY || window.pageYOffset || 0;
         const desiredTop = headerBottom + 16;
-        const targetY = Math.max(0, (window.scrollY || window.pageYOffset || 0) + rect.top - desiredTop);
-        if (Math.abs(targetY - (window.scrollY || 0)) > 16) {
+        const targetY = Math.max(0, curY + rect.top - desiredTop);
+        // 只向下平滑滚动到解析区，绝不把已经往下滑的用户往回拉
+        if (targetY > curY + 16) {
           window.scrollTo({ top: targetY, behavior: 'smooth' });
         }
       }
@@ -1261,7 +1266,6 @@ function bindPracticeEvents() {
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
       swipeStartTime = Date.now();
-      swipeCard.style.transition = 'none';
     }, { passive: true });
 
     swipeCard.addEventListener('touchmove', e => {
@@ -1269,11 +1273,14 @@ function bindPracticeEvents() {
       const dx = e.touches[0].clientX - touchStartX;
       const dy = e.touches[0].clientY - touchStartY;
       if (swipeLock === null) {
-        if (Math.abs(dx) < 18 && Math.abs(dy) < 12) return;
-        swipeLock = (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy) * 1.85) ? 'h' : 'v';
+        if (Math.abs(dx) < 18 && Math.abs(dy) < 10) return;
+        swipeLock = (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy) * 1.9) ? 'h' : 'v';
+        if (swipeLock === 'h') {
+          swipeCard.style.willChange = 'transform, opacity';
+          swipeCard.style.transition = 'none';
+        }
       }
       if (swipeLock !== 'h') return;
-      e.preventDefault();
 
       const atFirst = state.session.index === 0 && dx > 0;
       const atLast = state.session.index >= state.session.queue.length - 1 && dx < 0;
@@ -1281,7 +1288,7 @@ function bindPracticeEvents() {
       const op = Math.max(0.72, 1 - Math.abs(curDx) / 560);
       swipeCard.style.transform = `translate3d(${curDx}px, 0, 0)`;
       swipeCard.style.opacity = String(op);
-    }, { passive: false });
+    }, { passive: true });
 
     const endSwipe = () => {
       if (swipeIgnored || swipeLock !== 'h') {
@@ -1305,9 +1312,16 @@ function bindPracticeEvents() {
           goQuestion(dir);
         }, 95);
       } else {
-        swipeCard.style.transition = 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease';
+        swipeCard.style.transition = 'transform 220ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease';
         swipeCard.style.transform = 'translate3d(0px, 0, 0)';
         swipeCard.style.opacity = '1';
+        setTimeout(() => {
+          if (swipeLock === null) {
+            swipeCard.style.transition = '';
+            swipeCard.style.transform = '';
+            swipeCard.style.willChange = '';
+          }
+        }, 230);
       }
     };
 

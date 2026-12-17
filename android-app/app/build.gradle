@@ -10,8 +10,8 @@ android {
         applicationId "xyz.app_656206.quiz"
         minSdk 24
         targetSdk 35
-        versionCode 762
-        versionName "7.6.2"
+        versionCode 763
+        versionName "7.6.3"
     }
 
     signingConfigs {
