@@ -476,26 +476,7 @@ function renderPractice() {
             </div>
           </div>
 
-          ${(!state.session.isExam && state.session.showSettings) ? `
-            <div class="pt-2.5 border-t border-slate-100 space-y-2.5 text-xs fade-in">
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none"><input type="checkbox" id="toggle-instant" class="rounded text-indigo-600" ${state.prefs.instantGrade ? 'checked' : ''} /><span>单选即判</span></label>
-                <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none"><input type="checkbox" id="toggle-autonext" class="rounded text-indigo-600" ${state.prefs.autoNextOnCorrect ? 'checked' : ''} /><span>答对自动下题</span></label>
-                <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none"><input type="checkbox" id="toggle-study-mode" class="rounded text-indigo-600" ${state.session.studyMode ? 'checked' : ''} /><span>背题模式</span></label>
-                <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none"><input type="checkbox" id="toggle-flashcard" class="rounded text-indigo-600" ${state.prefs.flashcardHideAnswer ? 'checked' : ''} /><span>背题翻转遮答案</span></label>
-                <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none"><input type="checkbox" id="toggle-shuffle" class="rounded text-indigo-600" ${state.session.shuffleOptions ? 'checked' : ''} /><span>选项乱序</span></label>
-                <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none"><input type="checkbox" id="toggle-focus" class="rounded text-indigo-600" ${state.prefs.focusMode ? 'checked' : ''} /><span>专注全屏</span></label>
-                <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer select-none"><input type="checkbox" id="toggle-sound" class="rounded text-indigo-600" ${state.prefs.soundEnabled ? 'checked' : ''} /><span>提示音</span></label>
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-slate-500">字号：</span>
-                  ${[['sm','小'],['base','标准'],['lg','大']].map(([k,l]) => `<button type="button" data-font-sz="${k}" class="px-2 py-0.5 rounded border ${state.prefs.fontSize === k ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white border-slate-200 text-slate-600'}">${l}</button>`).join('')}
-                </div>
-                <button type="button" id="btn-reset-session" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 font-medium">重做本套</button>
-              </div>
-            </div>
-          ` : ''}
+          
         </div>
 
         ${state.session.showNav ? `
@@ -517,26 +498,16 @@ function renderPractice() {
 
         ${practiceTypeBarHtml}
         <div id="question-swipe-card" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm ${slideAnim}">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full border ${typeInfo.color}">${escapeHtml(typeof getQuestionSubType === 'function' ? getQuestionSubType(q) : typeInfo.label)}</span>
-              <span class="text-xs font-medium text-slate-600">${escapeHtml(course.name)}</span>
-              ${q.chapter ? `<span class="text-xs text-slate-400">· ${escapeHtml(q.chapter)}</span>` : ''}
-              ${(q.tags || []).map(tg => `<span class="text-[11px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">#${escapeHtml(tg)}</span>`).join('')}
+          <div class="flex items-center justify-between gap-2 mb-3.5">
+            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${typeInfo.color}">${escapeHtml(typeof getQuestionSubType === 'function' ? getQuestionSubType(q) : typeInfo.label)}</span>
+              <span class="text-xs font-medium text-slate-500 truncate">${escapeHtml(course.name)}${q.chapter ? ` · ${escapeHtml(q.chapter)}` : ''}</span>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" id="btn-toggle-flag" title="标记存疑 (M)" class="uq-q-act-btn w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.flagged ? 'bg-amber-50 border-amber-300 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-600'}">
-                <i data-lucide="flag" class="w-4 h-4 shrink-0"></i><span class="uq-q-act-label">存疑</span><kbd class="uq-kbd-mini !ml-0">M</kbd>
-              </button>
-              <button type="button" id="btn-toggle-wrong" title="加入/移出错题本 (W)" class="uq-q-act-btn w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.inWrongBook ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-rose-600'}">
-                <i data-lucide="bookmark-x" class="w-4 h-4 shrink-0"></i><span class="uq-q-act-label">错题</span><kbd class="uq-kbd-mini !ml-0">W</kbd>
-              </button>
-              <button type="button" id="btn-toggle-fav" title="收藏 (S)" class="uq-q-act-btn w-9 h-9 rounded-xl border flex items-center justify-center transition ${rec.favorite ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-white border-slate-200 text-slate-400 hover:text-amber-500'}">
-                <i data-lucide="star" class="w-4 h-4 shrink-0"></i><span class="uq-q-act-label">收藏</span><kbd class="uq-kbd-mini !ml-0">S</kbd>
-              </button>
-              <button type="button" id="btn-inline-edit-q" title="${isOwner ? '就地纠错 (E)' : '共享课只读：点击克隆副本或反馈纠错'}" class="uq-q-act-btn w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-indigo-600 flex items-center justify-center transition">
-                <i data-lucide="${isOwner ? 'pencil' : 'git-fork'}" class="w-4 h-4 shrink-0"></i><span class="uq-q-act-label">${isOwner ? '纠错' : '克隆'}</span><kbd class="uq-kbd-mini !ml-0">E</kbd>
-              </button>
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button type="button" id="btn-toggle-flag" title="标记存疑 (M)" class="uq-q-mini-btn ${rec.flagged ? 'text-amber-600 bg-amber-50' : 'text-slate-400 hover:text-amber-600'}"><i data-lucide="flag" class="w-4 h-4"></i></button>
+              <button type="button" id="btn-toggle-wrong" title="加入/移出错题本 (W)" class="uq-q-mini-btn ${rec.inWrongBook ? 'text-rose-600 bg-rose-50' : 'text-slate-400 hover:text-rose-600'}"><i data-lucide="bookmark-x" class="w-4 h-4"></i></button>
+              <button type="button" id="btn-toggle-fav" title="收藏 (S)" class="uq-q-mini-btn ${rec.favorite ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:text-amber-500'}"><i data-lucide="star" class="w-4 h-4"></i></button>
+              <button type="button" id="btn-inline-edit-q" title="${isOwner ? '就地纠错 (E)' : '共享课只读：点击克隆副本'}" class="uq-q-mini-btn text-slate-400 hover:text-indigo-600"><i data-lucide="${isOwner ? 'pencil' : 'git-fork'}" class="w-4 h-4"></i></button>
             </div>
           </div>
 
@@ -601,7 +572,7 @@ function renderPractice() {
 
 function scrollToSolutionPanel() {
   window.__uqPendingSolutionScroll = true;
-  setTimeout(() => {
+  requestAnimationFrame(() => {
     window.__uqPendingSolutionScroll = false;
     const el = document.getElementById('solution-panel');
     if (!el) return;
@@ -610,24 +581,19 @@ function scrollToSolutionPanel() {
       if (!root) return;
       const rootRect = root.getBoundingClientRect();
       const elRect = el.getBoundingClientRect();
-      const visibleBottom = rootRect.bottom - 12;
-      if (elRect.bottom > visibleBottom || elRect.top > rootRect.top + rootRect.height * 0.58) {
-        const desiredTop = rootRect.top + Math.min(rootRect.height * 0.25, 160);
-        const delta = elRect.top - desiredTop;
-        if (delta > 8) {
-          root.scrollTo({ top: root.scrollTop + delta, behavior: 'smooth' });
-        }
+      if (elRect.top > rootRect.bottom - 88) {
+        const delta = elRect.top - (rootRect.bottom - Math.min(220, rootRect.height * 0.36));
+        if (delta > 12) root.scrollTo({ top: root.scrollTop + delta, behavior: 'smooth' });
       }
       return;
     }
     const rect = el.getBoundingClientRect();
     const vh = window.innerHeight || 800;
-    if (rect.bottom > vh - 20 || rect.top > vh * 0.58) {
-      const desiredTop = Math.min(vh * 0.25, 160);
-      const delta = rect.top - desiredTop;
-      if (delta > 8) window.scrollBy({ top: delta, behavior: 'smooth' });
+    if (rect.top > vh - 96) {
+      const delta = rect.top - (vh - Math.min(220, vh * 0.36));
+      if (delta > 12) window.scrollBy({ top: delta, behavior: 'smooth' });
     }
-  }, 80);
+  });
 }
 
 function goQuestion(delta) {
@@ -838,10 +804,98 @@ function bindPracticeEvents() {
 
   document.getElementById('btn-cancel-autonext')?.addEventListener('click', () => { cancelAutoNext(); render(); scrollToSolutionPanel(); });
   document.getElementById('btn-reveal-flashcard')?.addEventListener('click', () => { ans.revealedFlashcard = true; render(); scrollToSolutionPanel(); });
+  const openPracticeSettingsSheet = () => {
+    const rowSwitch = (id, label, desc, checked) => `
+      <label class="uq-ios-row flex items-center justify-between gap-3 cursor-pointer">
+        <div class="min-w-0">
+          <div class="text-[14px] font-medium">${label}</div>
+          ${desc ? `<div class="text-[11.5px] text-slate-500 mt-0.5">${desc}</div>` : ''}
+        </div>
+        <span class="uq-ios-switch-wrap shrink-0">
+          <input type="checkbox" id="${id}" ${checked ? 'checked' : ''} />
+          <span class="uq-ios-switch-track"></span>
+        </span>
+      </label>
+    `;
+    openModal(`
+      <div class="uq-ios-sheet">
+        <div class="uq-ios-header">
+          <div></div>
+          <div class="uq-ios-title">刷题设置</div>
+          <button type="button" id="modal-cancel-x" class="uq-ios-close-btn" aria-label="关闭"><i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i></button>
+        </div>
+        <div class="uq-ios-body space-y-4">
+          <div>
+            <div class="uq-ios-section-head"><span class="uq-ios-section-label">答题体验</span></div>
+            <div class="uq-ios-group">
+              ${rowSwitch('ps-instant', '单选即判', '选中选项后立即判分并展开解析', state.prefs.instantGrade)}
+              ${rowSwitch('ps-autonext', '答对自动下题', '客观题答对后短暂延迟自动切下一题', state.prefs.autoNextOnCorrect)}
+              ${rowSwitch('ps-shuffle', '选项乱序', '打乱未作答题目的选项顺序', state.session.shuffleOptions)}
+              ${rowSwitch('ps-sound', '提示音', '答题正误播放轻柔音效', state.prefs.soundEnabled)}
+            </div>
+          </div>
+          <div>
+            <div class="uq-ios-section-head"><span class="uq-ios-section-label">阅读与背题</span></div>
+            <div class="uq-ios-group">
+              ${rowSwitch('ps-study', '背题模式', '直接展示答案与解析，适合考前速记', state.session.studyMode)}
+              ${rowSwitch('ps-flashcard', '背题翻转遮答案', '先主动回忆，点击后再揭晓解析', state.prefs.flashcardHideAnswer)}
+              ${rowSwitch('ps-focus', '专注全屏', '隐藏顶栏与底栏，沉浸式刷题', state.prefs.focusMode)}
+              <div class="uq-ios-row flex items-center justify-between gap-3">
+                <span class="text-[14px] font-medium">题目字号</span>
+                <div class="uq-ios-seg uq-ios-seg-3 uq-ios-seg-compact">
+                  ${[['sm','小'],['base','标准'],['lg','大']].map(([k,l]) => `<button type="button" data-ps-font="${k}" class="uq-ios-seg-btn ${state.prefs.fontSize === k ? 'active' : ''}">${l}</button>`).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="uq-ios-group">
+            <button type="button" id="ps-reset-session" class="uq-action-sheet-btn danger justify-center font-semibold">重做本套练习</button>
+          </div>
+        </div>
+      </div>
+    `);
+    document.getElementById('modal-cancel-x')?.addEventListener('click', closeModal);
+    const bindSw = (id, fn, isPref = true) => {
+      document.getElementById(id)?.addEventListener('change', e => {
+        fn(e.target.checked);
+        if (isPref && typeof touchPrefs === 'function') touchPrefs();
+        saveState();
+        render();
+      });
+    };
+    bindSw('ps-instant', v => { state.prefs.instantGrade = v; });
+    bindSw('ps-autonext', v => { state.prefs.autoNextOnCorrect = v; });
+    bindSw('ps-study', v => { state.session.studyMode = v; }, false);
+    bindSw('ps-flashcard', v => { state.prefs.flashcardHideAnswer = v; });
+    bindSw('ps-focus', v => { state.prefs.focusMode = v; });
+    bindSw('ps-sound', v => { state.prefs.soundEnabled = v; });
+    document.getElementById('ps-shuffle')?.addEventListener('change', e => {
+      state.session.shuffleOptions = e.target.checked;
+      Object.keys(state.session.answers).forEach(id => { if (!state.session.answers[id].submitted) state.session.answers[id].optionOrder = null; });
+      saveState();
+      render();
+    });
+    document.querySelectorAll('[data-ps-font]').forEach(b => b.addEventListener('click', () => {
+      state.prefs.fontSize = b.dataset.psFont;
+      if (typeof touchPrefs === 'function') touchPrefs();
+      saveState();
+      document.querySelectorAll('[data-ps-font]').forEach(x => x.classList.toggle('active', x === b));
+      render();
+    }));
+    document.getElementById('ps-reset-session')?.addEventListener('click', () => {
+      closeModal();
+      setTimeout(() => openConfirmModal('重新开始本套练习？', '将清空当前这组题的已选答案并回到第 1 题（错题本与笔记不受影响）。', () => {
+        cancelAutoNext();
+        state.session.index = 0; state.session.answers = {}; state.session.showSettings = false;
+        questionShownAt = Date.now();
+        saveState(); showToast('已重置到第 1 题', 'info'); render();
+      }), 240);
+    });
+  };
+
   document.getElementById('btn-toggle-settings')?.addEventListener('click', () => {
-    state.session.showSettings = !state.session.showSettings;
-    if (state.session.showSettings) state.session.showNav = false;
-    render();
+    state.session.showNav = false;
+    openPracticeSettingsSheet();
   });
   document.getElementById('btn-toggle-nav')?.addEventListener('click', () => {
     state.session.showNav = !state.session.showNav;
@@ -939,8 +993,28 @@ function bindPracticeEvents() {
       const origIdx = Number(btn.dataset.optOrig);
       ans.eliminated = ans.eliminated.filter(x => x !== origIdx);
       if (q.type === 'multi_choice') {
-        ans.userChoice = ans.userChoice.includes(origIdx) ? ans.userChoice.filter(x => x !== origIdx) : [...ans.userChoice, origIdx];
-        saveState(); render();
+        const wasSelected = ans.userChoice.includes(origIdx);
+        ans.userChoice = wasSelected ? ans.userChoice.filter(x => x !== origIdx) : [...ans.userChoice, origIdx];
+        saveState();
+        // 原地 0ms 局部更新多选样式，彻底避免整页销毁重绘与滚动跳动
+        const selectedNow = !wasSelected;
+        btn.classList.toggle('bg-indigo-50', selectedNow);
+        btn.classList.toggle('border-indigo-500', selectedNow);
+        btn.classList.toggle('ring-2', selectedNow);
+        btn.classList.toggle('ring-indigo-100', selectedNow);
+        btn.classList.toggle('bg-white', !selectedNow);
+        btn.classList.toggle('border-slate-200', !selectedNow);
+        btn.classList.remove('opacity-45', 'line-through');
+        const badge = btn.querySelector('span');
+        if (badge) {
+          badge.classList.toggle('bg-indigo-600', selectedNow);
+          badge.classList.toggle('text-white', selectedNow);
+          badge.classList.toggle('bg-slate-100', !selectedNow);
+          badge.classList.toggle('text-slate-600', !selectedNow);
+        }
+        const submitBtn = document.getElementById('btn-submit-answer');
+        if (submitBtn) submitBtn.disabled = ans.userChoice.length === 0;
+        if (typeof triggerMicroHaptic === 'function') triggerMicroHaptic(5);
       } else {
         ans.userChoice = [origIdx];
         saveState();
@@ -1088,17 +1162,29 @@ function bindPracticeEvents() {
     debouncedSaveProgress();
   });
 
-  document.getElementById('btn-toggle-flag')?.addEventListener('click', () => {
+  document.getElementById('btn-toggle-flag')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget;
     const r = getRecord(qid); r.flagged = !r.flagged; r.updatedAt = Date.now();
-    state.records[qid] = r; saveState(); showToast(r.flagged ? '已标记为存疑' : '已取消存疑', 'info'); render();
+    state.records[qid] = r; saveState();
+    btn.className = `uq-q-mini-btn ${r.flagged ? 'text-amber-600 bg-amber-50' : 'text-slate-400 hover:text-amber-600'}`;
+    if (typeof updateNavBadges === 'function') updateNavBadges();
+    showToast(r.flagged ? '已标记为存疑' : '已取消存疑', 'info');
   });
-  document.getElementById('btn-toggle-wrong')?.addEventListener('click', () => {
+  document.getElementById('btn-toggle-wrong')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget;
     const r = getRecord(qid); r.inWrongBook = !r.inWrongBook; if (r.inWrongBook && !r.nextReviewAt) r.nextReviewAt = Date.now(); r.updatedAt = Date.now();
-    state.records[qid] = r; saveState(); showToast(r.inWrongBook ? '已加入错题本' : '已移出错题本', 'info'); render();
+    state.records[qid] = r; saveState();
+    btn.className = `uq-q-mini-btn ${r.inWrongBook ? 'text-rose-600 bg-rose-50' : 'text-slate-400 hover:text-rose-600'}`;
+    if (typeof updateNavBadges === 'function') updateNavBadges();
+    showToast(r.inWrongBook ? '已加入错题本' : '已移出错题本', 'info');
   });
-  document.getElementById('btn-toggle-fav')?.addEventListener('click', () => {
+  document.getElementById('btn-toggle-fav')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget;
     const r = getRecord(qid); r.favorite = !r.favorite; r.updatedAt = Date.now();
-    state.records[qid] = r; saveState(); showToast(r.favorite ? '已收藏' : '已取消收藏', 'info'); render();
+    state.records[qid] = r; saveState();
+    btn.className = `uq-q-mini-btn ${r.favorite ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:text-amber-500'}`;
+    if (typeof updateNavBadges === 'function') updateNavBadges();
+    showToast(r.favorite ? '已收藏' : '已取消收藏', 'info');
   });
   document.getElementById('btn-inline-edit-q')?.addEventListener('click', () => { cancelAutoNext(); openQuestionModal(q); });
 
@@ -1164,16 +1250,16 @@ function bindPracticeEvents() {
       const dx = e.touches[0].clientX - touchStartX;
       const dy = e.touches[0].clientY - touchStartY;
       if (swipeLock === null) {
-        if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
-        swipeLock = (Math.abs(dx) >= 16 && Math.abs(dx) > Math.abs(dy) * 1.35) ? 'h' : 'v';
+        if (Math.abs(dx) < 18 && Math.abs(dy) < 12) return;
+        swipeLock = (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy) * 1.85) ? 'h' : 'v';
       }
       if (swipeLock !== 'h') return;
       e.preventDefault();
 
       const atFirst = state.session.index === 0 && dx > 0;
       const atLast = state.session.index >= state.session.queue.length - 1 && dx < 0;
-      curDx = (atFirst || atLast) ? dx * 0.24 : dx;
-      const op = Math.max(0.62, 1 - Math.abs(curDx) / 520);
+      curDx = (atFirst || atLast) ? dx * 0.2 : dx * 0.72;
+      const op = Math.max(0.72, 1 - Math.abs(curDx) / 560);
       swipeCard.style.transform = `translate3d(${curDx}px, 0, 0)`;
       swipeCard.style.opacity = String(op);
     }, { passive: false });
@@ -1192,13 +1278,13 @@ function bindPracticeEvents() {
 
       if (trigger) {
         const dir = curDx < 0 ? 1 : -1;
-        const exitX = dir > 0 ? '-42%' : '42%';
-        swipeCard.style.transition = 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease';
+        const exitX = dir > 0 ? '-24%' : '24%';
+        swipeCard.style.transition = 'transform 105ms cubic-bezier(0.22, 1, 0.36, 1), opacity 105ms ease';
         swipeCard.style.transform = `translate3d(${exitX}, 0, 0)`;
         swipeCard.style.opacity = '0';
         setTimeout(() => {
           goQuestion(dir);
-        }, 155);
+        }, 95);
       } else {
         swipeCard.style.transition = 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease';
         swipeCard.style.transform = 'translate3d(0px, 0, 0)';

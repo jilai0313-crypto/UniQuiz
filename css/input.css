@@ -2717,3 +2717,265 @@ html.dark .brand-cap-btn {
   height: 28px !important;
   display: block !important;
 }
+
+/* ==================== V7.5.0 大厂级丝滑手感、物理阻尼反馈与 GPU 减负引擎 ==================== */
+/* 1. 全局零延迟触控 & 消除移动端默认蓝灰点击闪烁（正文与输入框保持可选） */
+button,
+a,
+[role="button"],
+.opt-btn,
+.uq-ios-row,
+.mob-nav-btn,
+.nav-btn,
+.practice-type-chip,
+.uq-ios-seg-btn,
+.uq-action-sheet-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 2. 统一克制的苹果级按压微缩放阻尼反馈（即时跟手、不发飘） */
+button:not(:disabled),
+.opt-btn:not(:disabled),
+.uq-ios-btn-primary,
+.uq-ios-btn-secondary,
+.brand-cap-btn,
+#btn-theme-toggle.header-icon-btn,
+#btn-account-entry.header-glass-circle,
+.practice-type-chip {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease !important;
+}
+button:not(:disabled):active,
+.uq-ios-btn-primary:active,
+.uq-ios-btn-secondary:active,
+.practice-type-chip:active {
+  transform: scale(0.972);
+}
+.opt-btn:not(:disabled):active {
+  transform: scale(0.985);
+}
+.uq-ios-row:active,
+.uq-action-sheet-btn:active {
+  background-color: rgba(100, 92, 78, 0.09) !important;
+}
+html.dark .uq-ios-row:active,
+html.dark .uq-action-sheet-btn:active {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+#mobile-bottom-nav .mob-nav-btn {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.16s ease !important;
+}
+#mobile-bottom-nav .mob-nav-btn:active {
+  transform: scale(0.92) !important;
+  opacity: 0.9 !important;
+}
+
+/* 3. 移动端 GPU 合成层减负：去掉按钮与抽屉遮罩上的重度高斯模糊叠加，保障 120Hz 满帧滑动 */
+#btn-theme-toggle.header-icon-btn,
+#btn-account-entry.header-glass-circle {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(250, 248, 243, 0.92) !important;
+}
+html.dark #btn-theme-toggle.header-icon-btn,
+html.dark #btn-account-entry.header-glass-circle {
+  background: rgba(26, 32, 46, 0.92) !important;
+}
+.uq-sheet-backdrop {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(15, 23, 42, 0.46) !important;
+}
+.uq-sheet-panel {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: #faf8f3 !important;
+  transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1) !important;
+}
+html.dark .uq-sheet-panel {
+  background: #1c1c1e !important;
+}
+
+/* 4. 弹窗苹果原生弹簧入场/退场曲线（仅 GPU transform + opacity） */
+#modal-root {
+  transition: opacity 0.2s cubic-bezier(0.32, 0.72, 0, 1) !important;
+}
+#modal-panel {
+  transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease !important;
+  will-change: transform, opacity;
+}
+
+/* 5. 切 Tab 轻量硬件加速淡入（消除硬闪与漂移） */
+@keyframes uqViewEnter {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+#app-root.uq-view-enter {
+  animation: uqViewEnter 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 6. 长列表卡片自动裁剪（错题本/题库/课程卡片千题不卡顿） */
+.course-card-item,
+.wrong-item-card,
+.bank-q-card,
+.concept-card-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 136px;
+}
+
+/* ==================== V7.5.1 消除局部重绘全屏闪烁 & 错题卡片顺滑裁剪 ==================== */
+.fade-in {
+  animation: none !important;
+}
+
+/* ==================== V7.6.0 全站模块 Apple HIG 极简统一样式 ==================== */
+.uq-ios-seg-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.uq-filter-pill {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 0.5px solid rgba(100, 92, 78, 0.16);
+  background: #faf8f3;
+  color: #262420;
+  font-size: 13px;
+  font-weight: 500;
+  outline: none;
+}
+html.dark .uq-filter-pill {
+  background: #1b2232 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #e8ecf4 !important;
+}
+.uq-toggle-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: rgba(100, 92, 78, 0.065);
+  border: 0.5px solid rgba(100, 92, 78, 0.10);
+  color: #45413b;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.uq-toggle-pill.active {
+  background: rgba(79, 70, 229, 0.10);
+  border-color: rgba(79, 70, 229, 0.28);
+  color: #4338ca;
+  font-weight: 600;
+}
+html.dark .uq-toggle-pill {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #bac3d6;
+}
+html.dark .uq-toggle-pill.active {
+  background: rgba(99, 102, 241, 0.22);
+  border-color: rgba(129, 140, 248, 0.4);
+  color: #c7d2fe;
+}
+.uq-toggle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: rgba(100, 92, 78, 0.24);
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.uq-toggle-pill.active .uq-toggle-dot {
+  background: #4f46e5;
+  transform: scale(1.1);
+}
+html.dark .uq-toggle-pill.active .uq-toggle-dot {
+  background: #818cf8;
+}
+
+/* Fix precompiled Tailwind missing sr-only & pl-9 */
+.uq-toggle-pill {
+  position: relative;
+}
+.uq-toggle-pill input[type="checkbox"] {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  pointer-events: none !important;
+}
+#bank-search-input {
+  padding-left: 36px !important;
+  padding-right: 32px !important;
+}
+
+/* ==================== V7.6.1 刷题页极简行内轻图标 + 原生 iOS 拨动开关 ==================== */
+.uq-q-mini-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+.uq-q-mini-btn:active {
+  transform: scale(0.92);
+}
+.uq-ios-switch-wrap {
+  position: relative;
+  display: inline-block;
+  width: 46px;
+  height: 27px;
+}
+.uq-ios-switch-wrap input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.uq-ios-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: rgba(120, 120, 128, 0.24);
+  transition: background-color 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+html.dark .uq-ios-switch-track {
+  background: rgba(120, 120, 128, 0.38);
+}
+.uq-ios-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 23px;
+  height: 23px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.uq-ios-switch-wrap input:checked + .uq-ios-switch-track {
+  background: #4f46e5;
+}
+html.dark .uq-ios-switch-wrap input:checked + .uq-ios-switch-track {
+  background: #6366f1;
+}
+.uq-ios-switch-wrap input:checked + .uq-ios-switch-track::after {
+  transform: translate3d(19px, 0, 0);
+}
+
+.uq-ios-seg-compact { width: 168px; flex-shrink: 0; }
+.uq-ios-seg-compact .uq-ios-seg-btn { height: 28px; min-height: 28px; font-size: 12px; padding: 0 6px; }

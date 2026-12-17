@@ -130,7 +130,7 @@ public class MainActivity extends AppCompatActivity {
 
         String ua = ws.getUserAgentString();
         if (ua != null && !ua.contains("AxiomNative")) {
-            ws.setUserAgentString(ua + " AxiomNative/7.4.3");
+            ws.setUserAgentString(ua + " AxiomNative/7.6.1");
         }
 
         CookieManager cm = CookieManager.getInstance();

@@ -12,80 +12,78 @@ function renderWrongBook() {
     return true;
   });
 
-  const itemsHtml = list.map(q => {
+  const wbLimit = Math.max(30, Number(state.wbLimit || 30));
+  const visibleList = list.slice(0, wbLimit);
+  const remainingWb = Math.max(0, list.length - visibleList.length);
+  const itemsHtml = visibleList.map(q => {
     const c = getCourseById(q.courseId);
     const rec = getRecord(q.id);
     const t = TYPE_META[q.type] || TYPE_META.single_choice;
     return `
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div class="min-w-0 flex-1 space-y-1.5">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full border ${t.color}">${t.label}</span>
-            <span class="text-xs font-medium text-slate-600">${escapeHtml(c.name)}</span>
-            ${rec.wrongCount > 0 ? `<span class="text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-medium">错 ${rec.wrongCount} 次</span>` : ''}
-            ${state.wbTab === 'wrong' && rec.repetitions > 0 ? `<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">已连对 ${rec.repetitions} 次</span>` : ''}
+      <div data-wb-card="${q.id}" class="wrong-item-card bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${t.color}">${t.label}</span>
+            <span class="text-xs font-medium text-slate-600 truncate">${escapeHtml(c.name)}</span>
           </div>
-          <div class="rich-content text-sm text-slate-800 line-clamp-3">${renderRichText(q.stem)}</div>
-          ${q.note ? `<div class="text-xs text-indigo-700 bg-indigo-50/70 px-3 py-1.5 rounded-lg">笔记：${escapeHtml(q.note)}</div>` : ''}
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${rec.wrongCount > 0 ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-medium">错 ${rec.wrongCount} 次</span>` : ''}
+            ${state.wbTab === 'wrong' && rec.repetitions > 0 ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">连对 ${rec.repetitions}</span>` : ''}
+          </div>
         </div>
-        <div class="flex sm:flex-col items-center gap-2 shrink-0">
-          <button type="button" data-wb-redo="${q.id}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">重做</button>
-          <button type="button" data-wb-remove="${q.id}" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium">
-            ${state.wbTab === 'wrong' ? '移出' : state.wbTab === 'favorite' ? '取藏' : '取消存疑'}
+        <div class="rich-content text-[14px] leading-relaxed text-slate-800 line-clamp-3">${renderRichText(q.stem)}</div>
+        ${q.note ? `<div class="text-xs text-indigo-700 bg-indigo-50/70 px-3 py-2 rounded-xl">笔记：${escapeHtml(q.note)}</div>` : ''}
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button type="button" data-wb-remove="${q.id}" class="text-xs font-medium text-slate-400 hover:text-rose-600 px-1.5 py-1 rounded-lg transition">
+            ${state.wbTab === 'wrong' ? '移出错题本' : state.wbTab === 'favorite' ? '取消收藏' : '取消存疑'}
           </button>
+          <button type="button" data-wb-redo="${q.id}" class="px-4 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm">重做此题</button>
         </div>
       </div>
     `;
   }).join('');
 
   return `
-    <div class="space-y-4 fade-in">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-            <button type="button" data-wb-tab="wrong" class="px-3 py-1.5 rounded-lg ${state.wbTab === 'wrong' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">错题本</button>
-            <button type="button" data-wb-tab="flagged" class="px-3 py-1.5 rounded-lg ${state.wbTab === 'flagged' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">存疑题</button>
-            <button type="button" data-wb-tab="favorite" class="px-3 py-1.5 rounded-lg ${state.wbTab === 'favorite' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">收藏夹</button>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="btn-print-wb" ${list.length ? '' : 'disabled'} class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 text-xs font-semibold flex items-center gap-1">
-              <i data-lucide="printer" class="w-3.5 h-3.5"></i> 打印 / 导出 PDF
-            </button>
-            <button type="button" id="btn-redo-all-wb" ${list.length ? '' : 'disabled'} class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-semibold">
-              一键重做 (${list.length})
-            </button>
-          </div>
+    <div class="space-y-4">
+      <div class="flex items-center justify-between gap-2 px-0.5">
+        <div class="min-w-0">
+          <h2 class="font-bold text-lg text-slate-900 tracking-tight">错题与收藏</h2>
+          <p class="text-xs text-slate-500">当前筛选共 ${list.length} 题</p>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-          <div class="flex flex-wrap items-center gap-2">
-            <select id="wb-course-filter" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50">
-              <option value="all">全部课程</option>
-              ${state.courses.map(c => `<option value="${c.id}" ${state.wbCourse === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
-            </select>
-            <select id="wb-type-filter" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50">
-              <option value="all">全部题型</option>
-              ${Object.entries(TYPE_META).map(([k, v]) => `<option value="${k}" ${state.wbType === k ? 'selected' : ''}>${v.label}</option>`).join('')}
-            </select>
-          </div>
-          ${state.wbTab === 'wrong' ? (() => {
-            const curStreak = typeof state.prefs.wrongClearStreak === 'number'
-              ? state.prefs.wrongClearStreak
-              : (state.prefs.removeWrongOnCorrect ? 1 : 2);
-            return `
-            <label class="flex items-center gap-1.5 text-slate-600 select-none">
-              <span>自动消错：</span>
-              <select id="select-wrong-clear-streak" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700">
-                <option value="1" ${curStreak === 1 ? 'selected' : ''}>答对 1 次移出</option>
-                <option value="2" ${curStreak === 2 ? 'selected' : ''}>连对 2 次移出（推荐）</option>
-                <option value="3" ${curStreak === 3 ? 'selected' : ''}>连对 3 次移出</option>
-                <option value="0" ${curStreak === 0 ? 'selected' : ''}>仅手动移出</option>
-              </select>
-            </label>`;
-          })() : ''}
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="btn-redo-all-wb" ${list.length ? '' : 'disabled'} class="px-3.5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold shadow-sm">
+            一键重做 (${list.length})
+          </button>
+          <button type="button" id="btn-wb-more-actions" title="更多操作" class="uq-icon-square-btn">
+            <i data-lucide="more-horizontal" stroke-width="1.75" class="w-4 h-4"></i>
+          </button>
         </div>
       </div>
-      <div class="space-y-3">
+
+      <div class="uq-ios-seg uq-ios-seg-3">
+        <button type="button" data-wb-tab="wrong" class="uq-ios-seg-btn ${state.wbTab === 'wrong' ? 'active' : ''}">错题本</button>
+        <button type="button" data-wb-tab="flagged" class="uq-ios-seg-btn ${state.wbTab === 'flagged' ? 'active' : ''}">存疑题</button>
+        <button type="button" data-wb-tab="favorite" class="uq-ios-seg-btn ${state.wbTab === 'favorite' ? 'active' : ''}">收藏夹</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <select id="wb-course-filter" class="uq-filter-pill">
+          <option value="all">全部课程</option>
+          ${state.courses.map(c => `<option value="${c.id}" ${state.wbCourse === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+        </select>
+        <select id="wb-type-filter" class="uq-filter-pill">
+          <option value="all">全部题型</option>
+          ${Object.entries(TYPE_META).map(([k, v]) => `<option value="${k}" ${state.wbType === k ? 'selected' : ''}>${v.label}</option>`).join('')}
+        </select>
+      </div>
+
+      <div id="wb-list-wrap" class="space-y-3">
         ${itemsHtml || `<div class="bg-white rounded-2xl border border-dashed border-slate-300 py-14 text-center text-slate-500 text-sm">当前列表为空</div>`}
+        ${remainingWb > 0 ? `
+          <button type="button" id="btn-wb-load-more" class="w-full py-3 rounded-2xl bg-white border border-slate-200 text-indigo-600 text-xs font-semibold shadow-sm hover:bg-slate-50">
+            加载更多（还有 ${remainingWb} 题）
+          </button>
+        ` : ''}
       </div>
     </div>
   `;
@@ -102,9 +100,10 @@ function bindWrongBookEvents() {
     return true;
   });
 
-  document.querySelectorAll('[data-wb-tab]').forEach(btn => btn.addEventListener('click', () => { state.wbTab = btn.dataset.wbTab; render(); }));
-  document.getElementById('wb-course-filter')?.addEventListener('change', e => { state.wbCourse = e.target.value; render(); });
-  document.getElementById('wb-type-filter')?.addEventListener('change', e => { state.wbType = e.target.value; render(); });
+  document.querySelectorAll('[data-wb-tab]').forEach(btn => btn.addEventListener('click', () => { state.wbTab = btn.dataset.wbTab; state.wbLimit = 30; render(); }));
+  document.getElementById('wb-course-filter')?.addEventListener('change', e => { state.wbCourse = e.target.value; state.wbLimit = 30; render(); });
+  document.getElementById('wb-type-filter')?.addEventListener('change', e => { state.wbType = e.target.value; state.wbLimit = 30; render(); });
+  document.getElementById('btn-wb-load-more')?.addEventListener('click', () => { state.wbLimit = Math.max(30, Number(state.wbLimit || 30)) + 30; render(); });
   document.getElementById('select-wrong-clear-streak')?.addEventListener('change', e => {
     const val = Number(e.target.value);
     state.prefs.wrongClearStreak = Number.isFinite(val) ? val : 2;
@@ -118,6 +117,79 @@ function bindWrongBookEvents() {
     const ids = getList().map(q => q.id);
     const title = state.wbTab === 'wrong' ? '错题本专项重做' : state.wbTab === 'flagged' ? '存疑题复查' : '收藏夹复习';
     startSession(ids, title, false, 'wb:' + state.wbTab, true);
+  });
+
+  const openWrongBookPrintModal = () => {
+    const items = getList();
+    if (!items.length) { showToast('当前列表为空', 'info'); return; }
+    const title = state.wbTab === 'wrong' ? '个人错题集' : state.wbTab === 'flagged' ? '存疑题目汇总' : '个人收藏题集';
+    openModal(`
+      <div class="uq-ios-sheet">
+        <div class="uq-ios-header">
+          <div></div>
+          <div class="uq-ios-title">打印 / 导出 PDF</div>
+          <button type="button" id="modal-cancel-x" class="uq-ios-close-btn" aria-label="关闭"><i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i></button>
+        </div>
+        <div class="uq-ios-body space-y-3">
+          <p class="text-[13px] text-slate-500 px-1">当前共 ${items.length} 题，选择排版版本后调起打印窗口，选「另存为 PDF」即可保存。</p>
+          <div class="uq-ios-group">
+            <button type="button" id="btn-print-with-ans" class="uq-action-sheet-btn"><i data-lucide="book-open-check" class="w-4 h-4 text-indigo-600"></i><span>含答案解析速背版</span></button>
+            <button type="button" id="btn-print-blank" class="uq-action-sheet-btn border-t border-slate-100"><i data-lucide="file-text" class="w-4 h-4 text-slate-600"></i><span>纯题目空白重做卷</span></button>
+          </div>
+        </div>
+      </div>
+    `);
+    document.getElementById('modal-cancel-x')?.addEventListener('click', closeModal);
+    document.getElementById('btn-print-with-ans')?.addEventListener('click', () => { closeModal(); printQuestionSheet(items, title, true); });
+    document.getElementById('btn-print-blank')?.addEventListener('click', () => { closeModal(); printQuestionSheet(items, title, false); });
+  };
+
+  document.getElementById('btn-wb-more-actions')?.addEventListener('click', () => {
+    const curStreak = typeof state.prefs.wrongClearStreak === 'number'
+      ? state.prefs.wrongClearStreak
+      : (state.prefs.removeWrongOnCorrect ? 1 : 2);
+    const streakText = curStreak === 0 ? '仅手动移出' : curStreak === 1 ? '答对 1 次移出' : `连对 ${curStreak} 次移出`;
+    openModal(`
+      <div class="uq-ios-sheet">
+        <div class="uq-ios-header">
+          <div></div>
+          <div class="uq-ios-title">错题本选项</div>
+          <button type="button" id="modal-cancel-x" class="uq-ios-close-btn" aria-label="关闭"><i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i></button>
+        </div>
+        <div class="uq-ios-body space-y-4">
+          <div class="uq-ios-group">
+            <button type="button" id="wb-sheet-print" class="uq-action-sheet-btn">
+              <i data-lucide="printer" class="w-4 h-4 text-indigo-600"></i>
+              <span>打印 / 导出 PDF</span>
+            </button>
+          </div>
+          <div>
+            <div class="uq-ios-section-head">
+              <span class="uq-ios-section-label">自动消错策略（当前：${streakText}）</span>
+            </div>
+            <div class="uq-ios-group">
+              ${[[1, '答对 1 次自动移出'], [2, '连对 2 次自动移出（推荐）'], [3, '连对 3 次自动移出'], [0, '仅手动移出']].map(([v, label]) => `
+                <button type="button" data-wb-streak="${v}" class="uq-ios-row w-full flex items-center justify-between text-left text-[14px]">
+                  <span class="${curStreak === v ? 'font-semibold text-indigo-600' : ''}">${label}</span>
+                  <span class="uq-ios-check ${curStreak === v ? 'active' : ''}">${curStreak === v ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+    document.getElementById('modal-cancel-x')?.addEventListener('click', closeModal);
+    document.getElementById('wb-sheet-print')?.addEventListener('click', () => { closeModal(); setTimeout(openWrongBookPrintModal, 260); });
+    document.querySelectorAll('[data-wb-streak]').forEach(b => b.addEventListener('click', () => {
+      const val = Number(b.dataset.wbStreak);
+      state.prefs.wrongClearStreak = val;
+      state.prefs.removeWrongOnCorrect = val === 1;
+      if (typeof touchPrefs === 'function') touchPrefs();
+      saveState();
+      closeModal();
+      showToast(val === 0 ? '已设为仅手动移出错题' : `已设为连对 ${val} 次自动移出`, 'info');
+    }));
   });
 
   document.getElementById('btn-print-wb')?.addEventListener('click', () => {
@@ -148,7 +220,28 @@ function bindWrongBookEvents() {
       else if (state.wbTab === 'favorite') r.favorite = false;
       else r.flagged = false;
       r.updatedAt = Date.now();
-      state.records[qid] = r; saveState(); showToast('已更新', 'success'); render();
+      state.records[qid] = r;
+      saveState();
+      if (typeof updateNavBadges === 'function') updateNavBadges();
+      const card = btn.closest('[data-wb-card]');
+      const remainCnt = getList().length;
+      const redoBtn = document.getElementById('btn-redo-all-wb');
+      if (redoBtn) {
+        redoBtn.textContent = `一键重做 (${remainCnt})`;
+        redoBtn.disabled = remainCnt === 0;
+      }
+      if (card) {
+        card.style.transition = 'opacity 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+        card.style.opacity = '0';
+        card.style.transform = 'translate3d(-18px, 0, 0) scale(0.98)';
+        setTimeout(() => {
+          card.remove();
+          if (remainCnt === 0) render();
+        }, 170);
+      } else {
+        render();
+      }
+      showToast('已移出列表', 'success');
     });
   });
 }
@@ -421,19 +514,16 @@ function renderBank() {
 
   if (state.bankTab === 'list') {
     contentHtml = `
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <div class="relative w-full sm:w-72">
-            <input type="text" id="bank-search-input" value="${escapeHtml(state.bankSearch)}" placeholder="搜索题干 / 章节 / #标签（支持拼音连续输入）..." class="w-full pl-3 pr-8 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 outline-none focus:border-indigo-400" />
-            <button type="button" id="btn-clear-bank-search" class="${state.bankSearch ? '' : 'hidden'} absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+      <div class="space-y-4">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1 min-w-0">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input type="text" id="bank-search-input" value="${escapeHtml(state.bankSearch)}" placeholder="搜索题干、章节或 #标签…" class="w-full pl-9 pr-8 py-2.5 rounded-2xl border border-slate-200 text-sm bg-white outline-none focus:border-indigo-400 shadow-sm" />
+            <button type="button" id="btn-clear-bank-search" class="${state.bankSearch ? '' : 'hidden'} absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="btn-export-json" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">导出完整备份</button>
-            <button type="button" id="btn-restore-json" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">恢复备份</button>
-            <input type="file" id="restore-json-file" accept=".json" class="hidden" />
-            <button type="button" id="btn-open-subscribe-modal" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold flex items-center gap-1"><i data-lucide="users" class="w-3.5 h-3.5"></i> 凭码加入</button>
-            <button type="button" id="btn-new-question" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增单题</button>
-          </div>
+          <button type="button" id="btn-new-question" class="px-3.5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1 shrink-0 shadow-sm"><i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增</button>
+          <button type="button" id="btn-bank-more-actions" title="备份与加入" class="uq-icon-square-btn shrink-0"><i data-lucide="more-horizontal" stroke-width="1.75" class="w-4 h-4"></i></button>
+          <input type="file" id="restore-json-file" accept=".json" class="hidden" />
         </div>
         <div id="bank-results-region" class="space-y-4">
           ${renderBankResultsInner()}
@@ -909,18 +999,23 @@ function bindBankEvents() {
     const searchInp = document.getElementById('bank-search-input');
     if (searchInp) {
       let composing = false;
+      let searchTimer = null;
+      const runSearch = () => {
+        if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+        state.bankPage = 1;
+        refreshBankResultsRegionOnly();
+      };
       searchInp.addEventListener('compositionstart', () => { composing = true; });
       searchInp.addEventListener('compositionend', e => {
         composing = false;
         state.bankSearch = e.target.value;
-        state.bankPage = 1;
-        refreshBankResultsRegionOnly();
+        runSearch();
       });
       searchInp.addEventListener('input', e => {
         state.bankSearch = e.target.value;
-        if (composing) return; // 中文拼音合成期间不重绘，丝滑选词
-        state.bankPage = 1;
-        refreshBankResultsRegionOnly();
+        if (composing) return;
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(runSearch, 120);
       });
     }
     document.getElementById('btn-clear-bank-search')?.addEventListener('click', () => {
@@ -935,6 +1030,35 @@ function bindBankEvents() {
 
     document.getElementById('btn-open-subscribe-modal')?.addEventListener('click', () => openSubscribeModal());
     document.getElementById('btn-new-question')?.addEventListener('click', () => openQuestionModal(null));
+    const doExportBackup = () => {
+      const payload = { version: 7, exportedAt: new Date().toISOString(), courses: state.courses, questions: state.questions, records: state.records, dailyStats: state.dailyStats, prefs: state.prefs };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `axiom_backup_${todayKey(0)}.json`; a.click(); URL.revokeObjectURL(url);
+      showToast('已导出完整 JSON 备份', 'success');
+    };
+    document.getElementById('btn-bank-more-actions')?.addEventListener('click', () => {
+      openModal(`
+        <div class="uq-ios-sheet">
+          <div class="uq-ios-header">
+            <div></div>
+            <div class="uq-ios-title">题库工具</div>
+            <button type="button" id="modal-cancel-x" class="uq-ios-close-btn" aria-label="关闭"><i data-lucide="x" stroke-width="2.2" class="w-4 h-4"></i></button>
+          </div>
+          <div class="uq-ios-body space-y-3">
+            <div class="uq-ios-group">
+              <button type="button" id="bank-sheet-join" class="uq-action-sheet-btn"><i data-lucide="users" class="w-4 h-4 text-indigo-600"></i><span>凭码加入共享课程</span></button>
+              <button type="button" id="bank-sheet-export" class="uq-action-sheet-btn border-t border-slate-100"><i data-lucide="download" class="w-4 h-4 text-slate-600"></i><span>导出完整 JSON 备份</span></button>
+              <button type="button" id="bank-sheet-restore" class="uq-action-sheet-btn border-t border-slate-100"><i data-lucide="upload" class="w-4 h-4 text-slate-600"></i><span>从 JSON 备份恢复</span></button>
+            </div>
+          </div>
+        </div>
+      `);
+      document.getElementById('modal-cancel-x')?.addEventListener('click', closeModal);
+      document.getElementById('bank-sheet-join')?.addEventListener('click', () => { closeModal(); setTimeout(() => openSubscribeCourseModal(), 250); });
+      document.getElementById('bank-sheet-export')?.addEventListener('click', () => { closeModal(); doExportBackup(); });
+      document.getElementById('bank-sheet-restore')?.addEventListener('click', () => { closeModal(); document.getElementById('restore-json-file')?.click(); });
+    });
     document.getElementById('btn-export-json')?.addEventListener('click', () => {
       const blob = new Blob([JSON.stringify({ version: 5, exportedAt: new Date().toISOString(), ...buildSyncPayload() }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1658,14 +1782,43 @@ document.addEventListener('keydown', e => {
   }
 });
 
+const _tabScrollPositions = Object.create(null);
+function triggerMicroHaptic(ms = 6) {
+  try {
+    if (navigator && typeof navigator.vibrate === 'function' && document.documentElement.classList.contains('uq-android')) {
+      navigator.vibrate(ms);
+    }
+  } catch (_) {}
+}
+function switchTabSmoothly(targetView) {
+  if (!targetView) return;
+  triggerMicroHaptic(6);
+  const curY = typeof getAppScrollTop === 'function' ? getAppScrollTop() : window.scrollY;
+  if (state.activeView === targetView) {
+    if (curY > 8) {
+      if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true);
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    return;
+  }
+  _tabScrollPositions[state.activeView] = curY;
+  cancelAutoNext();
+  if (typeof flushPendingSave === 'function') flushPendingSave();
+  state.activeView = targetView;
+  render();
+  const rootEl = document.getElementById('app-root');
+  if (rootEl) {
+    rootEl.classList.remove('uq-view-enter');
+    void rootEl.offsetWidth;
+    rootEl.classList.add('uq-view-enter');
+  }
+  const savedY = Number(_tabScrollPositions[targetView] || 0);
+  if (typeof setAppScrollTop === 'function') setAppScrollTop(savedY, false);
+  else window.scrollTo(0, savedY);
+}
+
 document.querySelectorAll('[data-nav]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    cancelAutoNext();
-    if (typeof flushPendingSave === 'function') flushPendingSave();
-    state.activeView = btn.dataset.nav;
-    render();
-    if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+  btn.addEventListener('click', () => switchTabSmoothly(btn.dataset.nav));
 });
 
 document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {

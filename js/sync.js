@@ -111,9 +111,13 @@ let state = {
 // ==================== 主题与音效引擎 ====================
 const darkMediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-function applyTheme() {
+let _lastAppliedThemeKey = '';
+function applyTheme(force = false) {
   const mode = (state.prefs && state.prefs.theme) || 'system';
   const isDark = mode === 'dark' || (mode === 'system' && darkMediaQuery && darkMediaQuery.matches);
+  const themeKey = `${mode}|${isDark ? 1 : 0}`;
+  if (!force && themeKey === _lastAppliedThemeKey) return;
+  _lastAppliedThemeKey = themeKey;
   document.documentElement.classList.toggle('dark', Boolean(isDark));
   const meta = document.getElementById('meta-theme-color');
   if (meta) meta.setAttribute('content', isDark ? '#0d111a' : '#f4f2ec');
@@ -1205,13 +1209,46 @@ function persistCurrentSession() {
 }
 
 // 读写分离持久化：平时刷题/打字/改设置仅写几十 KB 的轻量进度表，题库发生变更时才写题库表
+let _asyncProgTimer = null;
+let _asyncProgDirty = false;
+function flushAsyncProgressNow() {
+  if (_asyncProgTimer) {
+    clearTimeout(_asyncProgTimer);
+    _asyncProgTimer = null;
+  }
+  if (_asyncProgDirty) {
+    _asyncProgDirty = false;
+    saveProgressStorageOnly();
+  }
+}
+function scheduleAsyncProgressSave() {
+  _asyncProgDirty = true;
+  if (_asyncProgTimer) return;
+  _asyncProgTimer = setTimeout(() => {
+    _asyncProgTimer = null;
+    if (_asyncProgDirty) {
+      _asyncProgDirty = false;
+      saveProgressStorageOnly();
+    }
+  }, 16);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushAsyncProgressNow);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushAsyncProgressNow();
+  });
+}
+
 function saveState(forceSaveBanks = false) {
   if (typeof StoreIndex !== 'undefined') StoreIndex.invalidate();
   persistCurrentSession();
   if (forceSaveBanks || localBanksMutated) {
     saveBanksStorageOnly();
+    flushAsyncProgressNow();
+    saveProgressStorageOnly();
+  } else {
+    scheduleAsyncProgressSave();
   }
-  saveProgressStorageOnly();
   scheduleCloudSync();
 }
 
@@ -1230,6 +1267,7 @@ function flushPendingSave() {
   if (debouncedSaveProgress && typeof debouncedSaveProgress.flush === 'function') {
     debouncedSaveProgress.flush();
   }
+  flushAsyncProgressNow();
   if (typeof flushScratchpadStorage === 'function') {
     flushScratchpadStorage();
   }

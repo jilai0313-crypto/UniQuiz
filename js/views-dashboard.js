@@ -524,7 +524,7 @@ function bindDashboardEvents() {
       state.activeView = 'practice';
       resumeExamTimerIfNeeded();
       render();
-      if (typeof setAppScrollTop === 'function') setAppScrollTop(0, true); else window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (typeof setAppScrollTop === 'function') setAppScrollTop(0, false); else window.scrollTo(0, 0);
     }
   });
 
