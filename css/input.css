@@ -2979,3 +2979,17 @@ html.dark .uq-ios-switch-wrap input:checked + .uq-ios-switch-track {
 
 .uq-ios-seg-compact { width: 168px; flex-shrink: 0; }
 .uq-ios-seg-compact .uq-ios-seg-btn { height: 28px; min-height: 28px; font-size: 12px; padding: 0 6px; }
+
+/* ==================== V7.6.2 iOS WebClip/PWA 底部露白缝隙修复 ==================== */
+body {
+  padding-bottom: 0 !important;
+}
+@media (display-mode: standalone) {
+  html.uq-ios {
+    min-height: 100vh !important;
+  }
+  html.uq-ios body {
+    min-height: 100vh !important;
+    padding-bottom: 0 !important;
+  }
+}

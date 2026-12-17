@@ -573,26 +573,45 @@ function renderPractice() {
 function scrollToSolutionPanel() {
   window.__uqPendingSolutionScroll = true;
   requestAnimationFrame(() => {
-    window.__uqPendingSolutionScroll = false;
-    const el = document.getElementById('solution-panel');
-    if (!el) return;
-    if (typeof isAppShellScrollActive === 'function' && isAppShellScrollActive()) {
-      const root = document.getElementById('app-root');
-      if (!root) return;
-      const rootRect = root.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      if (elRect.top > rootRect.bottom - 88) {
-        const delta = elRect.top - (rootRect.bottom - Math.min(220, rootRect.height * 0.36));
-        if (delta > 12) root.scrollTo({ top: root.scrollTop + delta, behavior: 'smooth' });
+    requestAnimationFrame(() => {
+      window.__uqPendingSolutionScroll = false;
+      const el = document.getElementById('solution-panel');
+      if (!el) return;
+      if (typeof isAppShellScrollActive === 'function' && isAppShellScrollActive()) {
+        const root = document.getElementById('app-root');
+        if (!root) return;
+        const rootRect = root.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const visibleH = rootRect.height || 600;
+        const needScroll = elRect.bottom > rootRect.bottom - 12 || elRect.top > rootRect.top + visibleH * 0.52;
+        if (needScroll) {
+          const desiredTop = rootRect.top + Math.min(88, visibleH * 0.14);
+          const delta = elRect.top - desiredTop;
+          if (delta > 16) root.scrollTo({ top: root.scrollTop + delta, behavior: 'smooth' });
+        }
+        return;
       }
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    const vh = window.innerHeight || 800;
-    if (rect.top > vh - 96) {
-      const delta = rect.top - (vh - Math.min(220, vh * 0.36));
-      if (delta > 12) window.scrollBy({ top: delta, behavior: 'smooth' });
-    }
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      const headerEl = document.getElementById('global-header');
+      const headerBottom = (headerEl && headerEl.offsetHeight > 0 && !state.prefs.focusMode)
+        ? headerEl.getBoundingClientRect().bottom
+        : 0;
+      const navEl = document.getElementById('mobile-bottom-nav');
+      const navH = (navEl && navEl.offsetHeight > 0 && !state.prefs.focusMode)
+        ? navEl.getBoundingClientRect().height
+        : 0;
+      const visibleBottom = vh - navH;
+      const visibleH = Math.max(240, visibleBottom - headerBottom);
+      const needScroll = rect.bottom > visibleBottom - 16 || rect.top > headerBottom + visibleH * 0.52;
+      if (needScroll) {
+        const desiredTop = headerBottom + 16;
+        const targetY = Math.max(0, (window.scrollY || window.pageYOffset || 0) + rect.top - desiredTop);
+        if (Math.abs(targetY - (window.scrollY || 0)) > 16) {
+          window.scrollTo({ top: targetY, behavior: 'smooth' });
+        }
+      }
+    });
   });
 }
 
